@@ -77,7 +77,15 @@ export const FONTS = {
 };
 
 const KEY = 'retromium.settings';
-const DEFAULTS = { theme: 'midnight', editorScheme: 'match', font: 'vt323', fontSize: 20 };
+const DEFAULTS = { theme: 'midnight', editorScheme: 'match', font: 'vt323', fontSize: 20, filter: 'none' };
+
+// Screen filters: how the handheld's screen looks (see gfx.js setFilter and the CSS).
+export const FILTERS = {
+  none: { label: 'Sharp pixels' },
+  crt: { label: 'CRT TV (scanlines)' },
+  lcd: { label: 'Handheld LCD (ghosting)' },
+  dmg: { label: 'Pea-green 4-color' },
+};
 
 export function loadSettings() {
   try {
@@ -125,6 +133,7 @@ export function settingsForm(s, onChange) {
     <label>EDITOR COLORS<select data-k="editorScheme">${opt(THEMES, s.editorScheme, `<option value="match"${s.editorScheme === 'match' ? ' selected' : ''}>Match app theme</option>`)}</select></label>
     <label>EDITOR FONT<select data-k="font">${opt(FONTS, s.font)}</select></label>
     <label>FONT SIZE <span data-out="size">${s.fontSize}px</span><input type="range" min="10" max="30" data-k="fontSize" value="${s.fontSize}"></label>
+    <label>SCREEN FILTER<select data-k="filter">${opt(FILTERS, s.filter)}</select></label>
     <div class="theme-swatches">${Object.entries(THEMES).map(([k, t]) => `<button class="theme-swatch" data-theme-pick="${k}" title="${t.label}" style="background:${t.bg};border-color:${t.accent}"><span style="background:${t.accent}"></span><span style="background:${t['accent-2']}"></span><span style="background:${t['syn-keyword']}"></span></button>`).join('')}</div>`;
   const update = (k, v) => {
     s = { ...s, [k]: v };

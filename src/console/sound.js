@@ -13,7 +13,7 @@
 //  ends, then comes back: the same trick handheld games used.
 // =====================================================================
 
-import { CHANNELS, PATTERN_ROWS, ROWS_PER_BEAT, NOTE_OFF, DEFAULT_WAVE, cellIndex } from './specs.js';
+import { CHANNELS, PATTERN_ROWS, ROWS_PER_BEAT, NOTE_OFF, DEFAULT_WAVE, cellIndex, SFX_BASE_NOTE } from './specs.js';
 
 const NOTE_OFFSETS = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 const DUTIES = [0.125, 0.25, 0.5, 0.75];
@@ -301,6 +301,56 @@ export class Sound {
       chan.musicNodes.clear();
     }
     m.onStep?.(-1, -1);
+  }
+
+  // =====================================================================
+  //  SOUND EFFECTS (made in the SFX tab)
+  //  One oscillator plays the whole effect. At every step we change its
+  //  pitch and volume on the audio clock, exactly on time.
+  // =====================================================================
+
+  /** Which channel an effect plays on if the game doesn't say. */
+  static sfxChannel(fx) {
+    return fx.inst === 5 ? 3 : fx.inst === 4 ? 2 : 1;
+  }
+
+  /** Play a sound effect: { speed, inst, len, pitch[], vol[] }. Returns its length in seconds. */
+  playSfx(fx, ch) {
+    if (!this.ctx || !fx) return 0;
+    ch = clamp((ch ?? -1) < 0 ? Sound.sfxChannel(fx) : ch | 0, 0, CHANNELS - 1);
+    const ctx = this.ctx, chan = this.channels[ch];
+    const len = clamp(fx.len | 0, 1, fx.pitch.length);
+    const dt = Math.max(1, fx.speed) / 60;               // seconds per step
+    const t0 = ctx.currentTime + 0.005, end = t0 + len * dt;
+    this.quiet(ch);
+
+    let src, setPitch;
+    if (fx.inst === 5) {                                  // noise: pitch = how fast we read the noise
+      src = ctx.createBufferSource();
+      src.buffer = this.noiseBuffer;
+      src.loop = true;
+      setPitch = (midi, t) => src.playbackRate.setValueAtTime(clamp(midiToFreq(midi) / 1046, 0.05, 8), t);
+    } else {
+      src = ctx.createOscillator();
+      src.setPeriodicWave(fx.inst === 4 ? this.waveTable : this.pulseWaves[fx.inst & 3]);
+      setPitch = (midi, t) => src.frequency.setValueAtTime(midiToFreq(midi), t);
+    }
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t0);
+    for (let i = 0; i < len; i++) {
+      const t = t0 + i * dt;
+      setPitch(SFX_BASE_NOTE + fx.pitch[i], t);
+      g.gain.setTargetAtTime(clamp(fx.vol[i] / 15, 0, 1), t, 0.003);  // tiny smoothing: no clicks
+    }
+    g.gain.setTargetAtTime(0, end, 0.004);
+    src.connect(g);
+    g.connect(chan.bus);
+    src.start(t0);
+    src.stop(end + 0.05);
+    chan.nodes.add(src);
+    src.onended = () => { chan.nodes.delete(src); g.disconnect(); };
+    this._duck(ch, end + 0.03);
+    return end - t0;
   }
 
   /** Set the wave channel's shape: 32 numbers from 0 to 15. */

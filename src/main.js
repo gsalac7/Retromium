@@ -16,8 +16,11 @@ import { SpriteEditor } from './editors/sprite-editor.js';
 import { MapEditor } from './editors/map-editor.js';
 import { LearnPanel } from './editors/learn.js';
 import { MusicEditor } from './editors/music-editor.js';
+import { SfxEditor } from './editors/sfx-editor.js';
 import { publishCart } from './publish.js';
 import { dialog, toast, insertCartAnimation } from './ui.js';
+import { cartToPng, extractCart } from './cart-png.js';
+import { PixelSurface, paintSprite } from './editors/shared.js';
 import { loadSettings, saveSettings, applySettings, settingsForm } from './settings.js';
 
 const $ = (sel) => document.querySelector(sel);
@@ -41,7 +44,7 @@ const spriteEditor = new SpriteEditor(store, {
   palettes: $('#palettes'), master: $('#master'), flags: $('#spr-flags'), tools: $('#spr-tools'),
 });
 const mapEditor = new MapEditor(store, {
-  map: $('#map-canvas'), sheet: $('#map-sheet'), status: $('#map-status'), tileNum: $('#map-tile'),
+  map: $('#map-canvas'), sheet: $('#map-sheet'), status: $('#map-status'), tileNum: $('#map-tile'), tools: $('#map-tools'),
 });
 const learnPanel = new LearnPanel({
   list: $('#lesson-list'),
@@ -58,7 +61,8 @@ const learnPanel = new LearnPanel({
   },
 });
 const musicEditor = new MusicEditor(store, $('#panel-music'), sound);
-const editors = { learn: learnPanel, code: codeEditor, sprites: spriteEditor, map: mapEditor, music: musicEditor };
+const sfxEditor = new SfxEditor(store, $('#panel-sfx'), sound);
+const editors = { learn: learnPanel, code: codeEditor, sprites: spriteEditor, map: mapEditor, music: musicEditor, sfx: sfxEditor };
 let activeTab = 'code';
 
 function showTab(name) {
@@ -96,6 +100,9 @@ const runtime = new Runtime({
   },
   onState: (running) => {
     document.body.classList.toggle('running', running);
+    document.body.classList.remove('paused');
+    const pb = document.querySelector('#dbg-pause');
+    if (pb) pb.textContent = '⏸ PAUSE';
     input.enabled = running;
   },
 });
@@ -139,9 +146,54 @@ const padEls = [...document.querySelectorAll('[data-btn]')];
   requestAnimationFrame(syncPad);
 })();
 
+// ---------- the debugger ----------
+// Pause the game, run it one frame at a time, and see what's inside it.
+const debugPanel = $('#debug-panel');
+function setPaused(on) {
+  if (!runtime.running) return;
+  runtime.setPaused(on);
+  document.body.classList.toggle('paused', runtime.paused);
+  $('#dbg-pause').textContent = runtime.paused ? '▶ RESUME' : '⏸ PAUSE';
+}
+function stepFrame() {
+  if (!runtime.running) return;
+  if (!runtime.paused) setPaused(true);
+  runtime.step();
+  renderDebug();
+}
+$('#btn-debug').addEventListener('click', () => {
+  debugPanel.hidden = !debugPanel.hidden;
+  $('#btn-debug').classList.toggle('active', !debugPanel.hidden);
+  renderDebug();
+});
+$('#dbg-pause').addEventListener('click', () => setPaused(!runtime.paused));
+$('#dbg-step').addEventListener('click', stepFrame);
+$('#dbg-hitbox').addEventListener('change', (e) => { runtime.showHitboxes = e.target.checked; });
+
+const fmt = (v) => {
+  if (typeof v === 'number') return Number.isInteger(v) ? String(v) : v.toFixed(2);
+  if (typeof v === 'string') return JSON.stringify(v);
+  try { return JSON.stringify(v, (k, x) => (typeof x === 'number' && !Number.isInteger(x) ? +x.toFixed(2) : x)); } catch { return String(v); }
+};
+function renderDebug() {
+  if (debugPanel.hidden) return;
+  const st = runtime.stats;
+  const budget = 1000 / 60;
+  const ms = (v) => `<span class="${v > budget * 0.5 ? 'slow' : ''}">${v.toFixed(2)}ms</span>`;
+  $('#dbg-stats').innerHTML = runtime.running
+    ? `FPS ${runtime.paused ? '--' : st.fps} · FRAME ${runtime.frame}<br>UPDATE ${ms(st.updateMs)} · DRAW ${ms(st.drawMs)}`
+    : 'NOT RUNNING: press RUN';
+  const rows = [...runtime.watches].map(([k, v]) => `<tr><td>${escapeHtml(k)}</td><td>${escapeHtml(fmt(v))}</td></tr>`);
+  $('#dbg-watch').innerHTML = rows.join('');
+}
+const escapeHtml = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+setInterval(renderDebug, 200);
+
 // ---------- keyboard shortcuts ----------
 window.addEventListener('keydown', (e) => {
   const mod = e.ctrlKey || e.metaKey;
+  if (e.key === 'F6' && runtime.running) { e.preventDefault(); setPaused(!runtime.paused); return; }
+  if (e.key === 'F7' && runtime.running) { e.preventDefault(); stepFrame(); return; }
   if (mod && e.key === 'Enter') { e.preventDefault(); run(); return; }
   if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); store.saveNow(); return; }
   if (isEditable(e.target)) return; // (Esc in the editor belongs to Vim)
@@ -210,27 +262,79 @@ const fileActions = {
   },
   open() { $('#file-input').click(); },
   save() {
-    const blob = new Blob([JSON.stringify(toJSON(store.cart))], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `${store.cart.name.replace(/[^a-z0-9_-]+/gi, '-') || 'cart'}.rcart.json`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    download(new Blob([JSON.stringify(toJSON(store.cart))], { type: 'application/json' }), '.rcart.json');
+  },
+  async savePng() {
+    try {
+      await document.fonts?.ready;
+      const png = await cartToPng(store.cart, labelPicture());
+      download(new Blob([png], { type: 'image/png' }), '.rcart.png');
+      log('saved a cartridge picture. The whole game is hidden inside it: open it with FILE → Open cart.', 'dim');
+    } catch (err) {
+      toast(`Couldn't make the picture: ${err.message}`, 'error');
+    }
   },
 };
+
+function download(blob, ext) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${store.cart.name.replace(/[^a-z0-9_-]+/gi, '-') || 'cart'}${ext}`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// The picture on the cartridge label: the game's screen if it's running,
+// otherwise the first screen of the map (or the sprite sheet if the map is empty).
+function labelPicture() {
+  if (runtime.running) return $('#screen');
+  const surf = new PixelSurface(160, 144);
+  const cart = store.cart;
+  const mapUsed = cart.map.some((t) => t);
+  for (let ty = 0; ty < 18; ty++) {
+    for (let tx = 0; tx < 20; tx++) {
+      const n = mapUsed ? cart.map[ty * 128 + tx] : (ty < 16 && tx < 16 ? ty * 16 + tx : 0);
+      if (n) paintSprite(surf, cart, n, tx * 8, ty * 8);
+      else surf.fillRect(tx * 8, ty * 8, 8, 8, [27, 24, 40]);
+    }
+  }
+  surf.commit();
+  return surf.canvas;
+}
+
+// Open a cart from a .rcart.json file or a cartridge .png
+async function openFile(file) {
+  try {
+    const isPng = file.type === 'image/png' || /\.png$/i.test(file.name);
+    const cart = isPng ? await extractCart(new Uint8Array(await file.arrayBuffer())) : fromJSON(JSON.parse(await file.text()));
+    await loadCart(cart);
+    log(`opened "${store.cart.name}"`, 'dim');
+  } catch (err) {
+    toast(`Couldn't open that cart: ${err.message}`, 'error');
+  }
+}
 for (const item of fileList.querySelectorAll('[data-file]')) {
   item.addEventListener('click', () => { setMenu(false); fileActions[item.dataset.file](); });
 }
 $('#file-input').addEventListener('change', async (e) => {
   const file = e.target.files[0];
   e.target.value = '';
+  if (file) openFile(file);
+});
+
+// Drag a cart file (.json or cartridge .png) anywhere onto the page to load it.
+window.addEventListener('dragover', (e) => {
+  if (![...e.dataTransfer.types].includes('Files')) return;
+  e.preventDefault();
+  document.body.classList.add('dropping');
+});
+window.addEventListener('dragleave', (e) => { if (!e.relatedTarget) document.body.classList.remove('dropping'); });
+window.addEventListener('drop', (e) => {
+  document.body.classList.remove('dropping');
+  const file = e.dataTransfer.files[0];
   if (!file) return;
-  try {
-    await loadCart(fromJSON(JSON.parse(await file.text())));
-    log(`opened "${store.cart.name}"`, 'dim');
-  } catch (err) {
-    toast(`Couldn't open that cart: ${err.message}`, 'error');
-  }
+  e.preventDefault();
+  openFile(file);
 });
 
 // ---------- PUBLISH: one HTML file that plays the game anywhere ----------
@@ -265,13 +369,18 @@ syncVimBtn();
 
 // Settings: app theme, editor colors, editor font
 let settings = loadSettings();
-const editorEls = () => [$('#code-editor'), $('#panel-music')];
-applySettings(settings, editorEls());
+const editorEls = () => [$('#code-editor'), $('#panel-music'), $('#panel-sfx')];
+const applyAll = () => {
+  applySettings(settings, editorEls());
+  gfx.setFilter(settings.filter);
+  $('#screen-wrap').dataset.filter = settings.filter;
+};
+applyAll();
 $('#btn-settings').addEventListener('click', async () => {
   const form = settingsForm(settings, (next) => {
     settings = next;
     saveSettings(settings);
-    applySettings(settings, editorEls());
+    applyAll();
     editors[activeTab].render();
   });
   const done = dialog({ title: 'SETTINGS', confirm: 'DONE', cancel: null });
@@ -281,7 +390,7 @@ $('#btn-settings').addEventListener('click', async () => {
 
 // ---------- fullscreen ----------
 $('#btn-fullscreen').addEventListener('click', () => {
-  $('#screen').requestFullscreen?.().catch(() => toast('Fullscreen is not available here', 'error'));
+  $('#screen-wrap').requestFullscreen?.().catch(() => toast('Fullscreen is not available here', 'error'));
 });
 
 // ---------- game controllers ----------

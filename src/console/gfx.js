@@ -40,11 +40,47 @@ export class Gfx {
     }
   }
 
+  /**
+   * Screen filters, applied when the frame is shown:
+   *   'none'  exact colors
+   *   'dmg'   only 4 shades of green, like the very first handhelds
+   *   'lcd'   "ghosting": pixels change color slowly, like an old LCD
+   *   'crt'   (handled by CSS: scanlines and glow over the canvas)
+   */
+  setFilter(name) {
+    this.filter = name;
+    this.ghost = null;
+    if (name === 'dmg' && !this.dmgLut) {
+      const GREENS = ['#0f380f', '#306230', '#8bac0f', '#9bbc0f'].map(hexToRGB);
+      this.dmgLut = new Uint32Array(MASTER_PALETTE.map((hex) => {
+        const [r, g, b] = hexToRGB(hex);
+        const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;   // brightness, 0-1
+        const [R, G, B] = GREENS[Math.min(3, Math.floor(lum * 4))];
+        return ((255 << 24) | (B << 16) | (G << 8) | R) >>> 0;
+      }));
+    }
+  }
+
   /** Copy the framebuffer to the canvas ("vblank"). */
   present() {
     if (!this.ctx) return;
-    const { fb, out, lut } = this;
-    for (let i = 0; i < fb.length; i++) out[i] = lut[fb[i]];
+    const { fb, out } = this;
+    const lut = this.filter === 'dmg' ? this.dmgLut : this.lut;
+    if (this.filter === 'lcd') {
+      // each pixel moves only 55% of the way to its new color per frame
+      const n = fb.length;
+      if (!this.ghost) { this.ghost = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const c = lut[fb[i]]; this.ghost.set([c & 255, (c >> 8) & 255, (c >> 16) & 255], i * 3); } }
+      const gh = this.ghost;
+      for (let i = 0, j = 0; i < n; i++, j += 3) {
+        const c = lut[fb[i]];
+        gh[j] += ((c & 255) - gh[j]) * 0.55;
+        gh[j + 1] += (((c >> 8) & 255) - gh[j + 1]) * 0.55;
+        gh[j + 2] += (((c >> 16) & 255) - gh[j + 2]) * 0.55;
+        out[i] = ((255 << 24) | (gh[j + 2] << 16) | (gh[j + 1] << 8) | gh[j]) >>> 0;
+      }
+    } else {
+      for (let i = 0; i < fb.length; i++) out[i] = lut[fb[i]];
+    }
     this.ctx.putImageData(this.image, 0, 0);
   }
 

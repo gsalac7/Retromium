@@ -83,3 +83,16 @@ export const cellIndex = (pattern, ch, row) => ((pattern * CHANNELS + ch) * PATT
 
 // The wave channel's default shape: a triangle (32 steps, 0-15).
 export const DEFAULT_WAVE = Array.from({ length: 32 }, (_, i) => (i < 16 ? i : 31 - i));
+
+// Sound effects: 32 effects, each a little "piano roll" of up to 32 steps.
+// Every step has a pitch (0-63, counted in semitones from C2) and a volume (0-15).
+// speed = frames per step (1 = fastest). inst picks the sound:
+export const SFX_COUNT = 32;
+export const SFX_STEPS = 32;
+export const SFX_BASE_NOTE = 36;   // pitch 0 = C2 (MIDI 36)
+export const SFX_PITCHES = 64;
+export const SFX_INSTRUMENTS = ['PULSE 12%', 'PULSE 25%', 'PULSE 50%', 'PULSE 75%', 'WAVE', 'NOISE'];
+export const newSfx = () => ({
+  speed: 4, inst: 2, len: 16,
+  pitch: new Array(SFX_STEPS).fill(24), vol: new Array(SFX_STEPS).fill(0),
+});

@@ -26,6 +26,7 @@
       <button class="pixel-btn" data-tab="sprites">SPRITES</button>
       <button class="pixel-btn" data-tab="map">MAP</button>
       <button class="pixel-btn" data-tab="music">MUSIC</button>
+      <button class="pixel-btn" data-tab="sfx">SFX</button>
     </nav>
     <div class="prefs">
       <button class="pixel-btn" id="btn-vim" title="Toggle Vim keybindings in the code editor">VIM</button>
@@ -43,10 +44,11 @@
           <button role="menuitem" data-file="new">New cart</button>
           <button role="menuitem" data-file="open">Open cart…</button>
           <button role="menuitem" data-file="save">Save cart…</button>
+          <button role="menuitem" data-file="savePng">Save as cartridge picture (.png)…</button>
         </div>
       </div>
       <button class="pixel-btn run" id="btn-publish" title="Download this game as one HTML file anyone can play: no Retromium needed">PUBLISH</button>
-      <input type="file" id="file-input" accept=".json,application/json" hidden>
+      <input type="file" id="file-input" accept=".json,.png,application/json,image/png" hidden>
     </div>
   </header>
 
@@ -93,7 +95,18 @@
           <code>play(ch,"C4 E4 . G4 -",{bpm,vol,loop})</code><br>
           <code>quiet(ch)</code> <code>wave([32× 0-15])</code><br>
           <code>music(n)</code> play song n · <code>music()</code> stop<br>
+          <code>sfx(n)</code> play sound effect n (SFX tab)<br>
           <span class="dim">ch 0,1 pulse · 2 wave · 3 noise<br>"." rest · "-" hold</span></p>
+
+          <h3>SAVE DATA</h3>
+          <p><code>save(key,value)</code> keep a value for next time<br>
+          <code>load(key,fallback)</code> get it back<br>
+          <span class="dim">e.g. <code>best = load("best", 0)</code></span></p>
+
+          <h3>DEBUGGING</h3>
+          <p><code>watch(name,value)</code> show in DEBUG panel<br>
+          <code>hitbox(x,y,w,h,c)</code> outline a hitbox<br>
+          <span class="dim">F6 pause · F7 step one frame</span></p>
 
           <h3>MATH &amp; MISC</h3>
           <p><code>rnd(n)</code> <code>rndi(n)</code> <code>flr</code> <code>ceil</code> <code>abs</code> <code>min</code> <code>max</code>
@@ -115,10 +128,17 @@
           <canvas id="spr-canvas" class="pixelated framed" width="256" height="256"></canvas>
           <div class="color-slots" id="spr-colors"></div>
           <div class="tool-row" id="spr-tools">
+            <span class="tool-label">SIZE</span>
+            <button class="pixel-btn small" data-size="1" title="Edit one 8x8 sprite">8×8</button>
+            <button class="pixel-btn small" data-size="2" title="Edit a 2x2 block of sprites as one 16x16 picture">16×16</button>
+            <button class="pixel-btn small" data-size="4" title="Edit a 4x4 block of sprites as one 32x32 picture">32×32</button>
+            <span class="tool-break"></span>
             <button class="pixel-btn small" data-tool="pen" title="Pen (P)">PEN</button>
+            <button class="pixel-btn small" data-tool="line" title="Line (L)">LINE</button>
+            <button class="pixel-btn small" data-tool="rect" title="Rectangle (R)">RECT</button>
             <button class="pixel-btn small" data-tool="fill" title="Fill (F)">FILL</button>
-            <button class="pixel-btn small" data-act="flipx" title="Flip horizontally">FLIP H</button>
-            <button class="pixel-btn small" data-act="flipy" title="Flip vertically">FLIP V</button>
+            <button class="pixel-btn small" data-act="flipx" title="Flip horizontally (H)">FLIP H</button>
+            <button class="pixel-btn small" data-act="flipy" title="Flip vertically (V)">FLIP V</button>
             <button class="pixel-btn small" data-act="rotate" title="Rotate clockwise">ROT</button>
             <button class="pixel-btn small" data-act="left" title="Shift left">&lt;</button>
             <button class="pixel-btn small" data-act="right" title="Shift right">&gt;</button>
@@ -127,11 +147,11 @@
             <button class="pixel-btn small" data-act="copy" title="Copy (Ctrl+C)">COPY</button>
             <button class="pixel-btn small" data-act="paste" title="Paste (Ctrl+V)">PASTE</button>
             <button class="pixel-btn small" data-act="undo" title="Undo (Ctrl+Z)">UNDO</button>
-            <button class="pixel-btn small danger" data-act="clear" title="Clear sprite">CLEAR</button>
+            <button class="pixel-btn small danger" data-act="clear" title="Clear sprite (or the whole block)">CLEAR</button>
           </div>
           <div class="panel-title small">FLAGS</div>
           <div class="flags" id="spr-flags"></div>
-          <p class="hint">Left click draws · right click erases · 1-4 pick color · [ ] prev/next sprite</p>
+          <p class="hint">Left click draws · right click erases · 1-4 pick color · [ ] prev/next sprite. In 16×16 or 32×32 mode, tools, copy/paste, palettes and flags apply to the whole block; draw it with <code>spr(n, x, y, {w: 2, h: 2})</code>.</p>
         </div>
         <div class="col">
           <div class="panel-title">SHEET</div>
@@ -151,8 +171,21 @@
       <div class="panel" id="panel-map" hidden>
         <div class="col">
           <div class="panel-title">MAP <span id="map-status" class="status"></span></div>
+          <div class="tool-row wide" id="map-tools">
+            <button class="pixel-btn small" data-tool="pen" title="Pen: paint the brush (P)">PEN</button>
+            <button class="pixel-btn small" data-tool="rect" title="Rectangle: drag to fill an area (R)">RECT</button>
+            <button class="pixel-btn small" data-tool="fill" title="Fill: flood a connected area (F)">FILL</button>
+            <button class="pixel-btn small" data-tool="select" title="Select a region to copy, cut or delete (S)">SELECT</button>
+            <button class="pixel-btn small" data-act="copy" title="Copy the selection as a stamp (Ctrl+C)">COPY</button>
+            <button class="pixel-btn small" data-act="cut" title="Cut the selection (Ctrl+X)">CUT</button>
+            <button class="pixel-btn small" data-act="delete" title="Erase the selection (Delete)">DEL</button>
+            <button class="pixel-btn small" data-act="undo" title="Undo (Ctrl+Z)">UNDO</button>
+            <span class="tool-label">SHOW</span>
+            <button class="pixel-btn small" data-act="flags" title="Show each tile's sprite flags as colored stripes (G)">FLAGS</button>
+            <button class="pixel-btn small" data-act="screens" title="Show screen borders and screen numbers">SCREENS</button>
+          </div>
           <canvas id="map-canvas" class="pixelated framed" width="640" height="384"></canvas>
-          <p class="hint">Left click paints · right click erases · Alt+click picks a tile · scroll wheel or arrow keys move (Shift = faster) · dashed lines = one screen (20×18 tiles)</p>
+          <p class="hint">Left click paints · right click erases · Alt+click picks a tile · drag across the sheet for a multi-tile stamp · SELECT then COPY to stamp part of the map · Esc = single tile · wheel or arrows scroll (Shift = faster) · dashed lines = one screen (20×18 tiles)</p>
         </div>
         <div class="col">
           <div class="panel-title">TILE <span id="map-tile"></span></div>
@@ -162,6 +195,8 @@
       </div>
       <!-- ================= MUSIC ================= -->
       <div class="panel music-panel" id="panel-music" hidden></div>
+      <!-- ================= SFX ================= -->
+      <div class="panel sfx-panel" id="panel-sfx" hidden></div>
     </section>
 
     <!-- ================= THE HANDHELD ================= -->
@@ -169,7 +204,10 @@
       <div class="device">
         <div class="bezel">
           <div class="bezel-top"><span class="led"></span><span>8-BIT COLOR DISPLAY</span></div>
-          <canvas id="screen"></canvas>
+          <div class="screen-wrap" id="screen-wrap" data-filter="none">
+            <canvas id="screen"></canvas>
+            <div class="screen-fx"></div>
+          </div>
         </div>
         <div class="brand">RETROMIUM<span> color</span></div>
         <div class="controls">
@@ -198,6 +236,17 @@
         <button class="pixel-btn" id="btn-fullscreen" title="Play fullscreen (Esc to exit)">⛶ FULL</button>
         <label class="volume">VOL <input type="range" id="volume" min="0" max="1" step="0.05" value="0.5"></label>
         <span class="pad-status" id="pad-status" title="Plug in or press a button on a gamepad to connect it">🎮 NO PAD</span>
+        <button class="pixel-btn" id="btn-debug" title="Debugger: pause, step frames, watch variables, see hitboxes">🐞 DEBUG</button>
+      </div>
+      <div class="debug-panel" id="debug-panel" hidden>
+        <div class="debug-bar">
+          <button class="pixel-btn small" id="dbg-pause" title="Pause / resume the game (F6)">⏸ PAUSE</button>
+          <button class="pixel-btn small" id="dbg-step" title="Run exactly one frame (F7)">⏭ STEP</button>
+          <label class="music-check" title="Draw the boxes your game reports with hitbox(x, y, w, h)"><input type="checkbox" id="dbg-hitbox"> HITBOXES</label>
+        </div>
+        <div class="debug-stats" id="dbg-stats"></div>
+        <table class="debug-watch" id="dbg-watch"></table>
+        <p class="hint">Call <code>watch("name", value)</code> in update() to list a value here, and <code>hitbox(x, y, w, h)</code> to outline a collision box.</p>
       </div>
       <div class="shell-picker" id="shell-picker">SHELL</div>
       <div class="log" id="log"></div>

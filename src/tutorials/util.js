@@ -3,6 +3,7 @@
 import { emptyCart } from '../cart.js';
 import { MAP_W, PATTERN_ROWS, NOTE_OFF, cellIndex } from '../console/specs.js';
 import { noteToMidi } from '../console/sound.js';
+import { presetSfx } from '../editors/sfx-editor.js';
 
 /** A fresh cart with code and (optionally) custom palettes: [[s0,s1,s2,s3], ...8]. */
 export function makeCart(name, code, palettes) {
@@ -92,3 +93,38 @@ export function seq(text) {
 
 /** Repeat a seq() chunk: rep("C2/2 C6/2", 8). */
 export const rep = (text, n) => Array(n).fill(text).join(' ');
+
+/**
+ * Put sound effects in a cart. Each entry is a preset name ("LASER", "COIN"...)
+ * or { inst, speed, pitch: [...], vol: [...] } with one pitch/volume per step.
+ * Pitch 0 = C2, 12 = C3, 24 = C4 (middle C), 36 = C5. Volume 0-15.
+ */
+export function sfxList(cart, list) {
+  list.forEach((def, n) => {
+    if (typeof def === 'string') { cart.sfx[n] = presetSfx(def); return; }
+    const f = cart.sfx[n];
+    f.inst = def.inst ?? 2;
+    f.speed = def.speed ?? 3;
+    f.len = def.pitch.length;
+    def.pitch.forEach((p, i) => { f.pitch[i] = p; });
+    def.vol.forEach((v, i) => { f.vol[i] = v; });
+  });
+}
+
+/** Build several 8x8 sprites at once: { n: [pal, rows] }. */
+export function sprites(cart, table) {
+  for (const [n, [pal, rows]] of Object.entries(table)) sprite(cart, +n, pal, rows);
+}
+
+/** Draw a sprite of any size (a multiple of 8 both ways) from rows of digits, starting at sprite n. */
+export function spriteBlock(cart, n, pal, rows) {
+  const w = rows[0].length / 8, h = rows.length / 8;
+  if (!Number.isInteger(w) || !Number.isInteger(h) || rows.some((r) => r.length !== rows[0].length)) {
+    throw new Error(`sprite block ${n}: rows must all be the same length, a multiple of 8 (got ${rows.map((r) => r.length)})`);
+  }
+  for (let ty = 0; ty < h; ty++) {
+    for (let tx = 0; tx < w; tx++) {
+      sprite(cart, n + ty * 16 + tx, pal, rows.slice(ty * 8, ty * 8 + 8).map((r) => r.slice(tx * 8, tx * 8 + 8)));
+    }
+  }
+}

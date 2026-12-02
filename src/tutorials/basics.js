@@ -1,0 +1,612 @@
+// =====================================================================
+//  BASICS: reading lessons for people who have never made a game.
+//  No cart to load: each one explains an idea, with small code
+//  examples you can paste into the CODE tab and try.
+// =====================================================================
+
+const lesson = (id, title, summary, doc) => ({ id, title, genre: 'Basics', level: 'Read me', summary, doc });
+
+export const BASICS = [
+  lesson('b-what', 'What is a game?', 'The game loop, and the three things every game does 60 times a second.', [
+    ['h1', 'What is a game, to a computer?'],
+    ['p', 'A video game looks like a moving world, but to the computer it\'s a <b>flip-book</b>. Sixty times every second it draws a new still picture, each one slightly different from the last. Your eyes blend them into motion.'],
+    ['p', 'Between pictures, the game does a tiny bit of thinking. Every game ever made repeats the same three steps, forever:'],
+    ['table', [
+      ['Step', 'Question it answers', 'Example'],
+      ['<b>1. Input</b>', 'What is the player pressing?', '"Right is held down"'],
+      ['<b>2. Update</b>', 'How does the world change this frame?', '"Move the hero 1 pixel right"'],
+      ['<b>3. Draw</b>', 'What does the world look like now?', '"Clear the screen, draw the hero at x = 41"'],
+    ]],
+    ['p', 'This repeating cycle is called the <b>game loop</b>, and one trip around it is a <b>frame</b>. Retromium runs the loop for you. You just fill in what happens:'],
+    ['code', `function init()   { /* once, when the game starts: set things up */ }
+function update() { /* 60 times a second: read buttons, move things */ }
+function draw()   { /* after each update: paint the picture */ }`],
+    ['tip', 'Keep <b>thinking</b> in <code>update()</code> and <b>painting</b> in <code>draw()</code>. If you change a score inside <code>draw()</code>, you\'ll have a hard time finding bugs later.'],
+
+    ['h2', 'The game remembers things in variables'],
+    ['p', 'Between frames, the game needs to remember where everything is: the hero\'s position, the score, how many lives are left. Those memories are <b>variables</b>. The whole "world" of a game is really just a bunch of numbers that <code>update()</code> changes a little every frame.'],
+    ['code', `let x = 10;                 // the hero's position
+
+function update() {
+  if (btn("right")) x += 1;  // holding right? move 1 pixel
+}
+
+function draw() {
+  cls(0);                    // wipe last frame's picture
+  rectfill(x, 60, 8, 8, 8);  // a red square where the hero is
+}`],
+    ['p', 'Paste that into the CODE tab (replace everything), press <b>RUN</b>, and hold the right arrow. You just made something move: that\'s the heart of every game.'],
+
+    ['h2', 'Why 60 times a second?'],
+    ['p', 'Fewer pictures per second looks choppy; 60 is smooth on almost every screen. Retromium calls <code>update()</code> exactly 60 times a second on every computer, so "1 pixel per frame" is always 60 pixels per second. Because of this, games often measure time in <b>frames</b>: 60 frames is one second, 30 is half a second.'],
+
+    ['h2', 'Where to go next'],
+    ['p', 'Read the Basics lessons in order, or jump to whatever you\'re curious about. When something clicks, load a tutorial game and look for the idea in its code.'],
+  ]),
+
+  lesson('b-pixels', 'Pixels and coordinates', 'The screen as a grid of numbers, where (0, 0) is, and how colors work.', [
+    ['h1', 'Pixels, coordinates and colors'],
+    ['p', 'The Retromium screen is a grid of tiny squares called <b>pixels</b>: 160 across and 144 down. Every pixel has an address, a pair of numbers <code>(x, y)</code>:'],
+    ['ul', [
+      '<code>x</code> counts across from the <b>left</b> edge: 0 to 159.',
+      '<code>y</code> counts down from the <b>top</b> edge: 0 to 143.',
+      '<code>(0, 0)</code> is the top-left corner. <code>(159, 143)</code> is the bottom-right.',
+    ]],
+    ['tip', 'In school maths, y goes <i>up</i>. On screens it goes <b>down</b>. So moving up means <i>subtracting</i> from y: <code>y -= 1</code>. Almost every beginner trips on this once!'],
+    ['code', `pset(0, 0, 8);        // one red pixel in the top-left corner
+pset(80, 72, 5);      // one white pixel in the middle
+line(0, 143, 159, 0, 12);   // a yellow line from bottom-left to top-right`],
+
+    ['h2', 'Colors are numbers'],
+    ['p', 'Retromium has 32 colors, numbered 0 to 31. You can see them all in the COLORS chart at the bottom of the cheat sheet in the CODE tab. Every drawing function takes a color number as its last argument:'],
+    ['code', `cls(1);                        // fill the screen with color 1 (dark gray)
+rectfill(10, 10, 30, 20, 8);   // x, y, width, height, color: a red box
+circfill(80, 72, 15, 12);      // center x, center y, radius, color: a yellow ball
+print("HI!", 70, 100, 5);      // text, x, y, color`],
+    ['p', 'Old consoles had a fixed set of colors too. Limits like this give a game a consistent look, and save you from choosing between millions of shades.'],
+
+    ['h2', 'Drawing order matters'],
+    ['p', 'Each drawing call paints <b>on top</b> of what\'s already there, like layers of paint. So draw the background first, then the characters, then the score:'],
+    ['code', `function draw() {
+  cls(18);                       // 1. sky
+  rectfill(0, 120, 160, 24, 15); // 2. ground
+  circfill(x, 110, 8, 8);        // 3. the player
+  print("SCORE 10", 2, 2, 5);    // 4. HUD on top of everything
+}`],
+
+    ['h2', 'Sprites: little pictures'],
+    ['p', 'Drawing everything with rectangles gets old fast. A <b>sprite</b> is a small picture, 8×8 pixels, that you draw once in the SPRITES tab and stamp anywhere with one call:'],
+    ['code', `spr(1, x, y);                        // sprite #1 at (x, y)
+spr(1, x, y, { flipX: true });       // mirrored, for facing left
+spr(16, x, y, { w: 2, h: 2 });       // a 16x16 character made of 4 sprites`],
+    ['p', 'More about sprites and palettes in <b>The editors</b> lesson.'],
+
+    ['h2', 'Moving the "camera"'],
+    ['p', 'A level bigger than the screen is drawn the same way, just shifted. <code>camera(cx, cy)</code> moves everything you draw afterwards by <code>-cx, -cy</code>, so the screen becomes a window looking at part of a bigger world. Call <code>camera(0, 0)</code> before drawing the score so it stays put.'],
+  ]),
+
+  lesson('b-js', 'JavaScript in 15 minutes', 'Just enough code: variables, if, loops, functions, lists and objects.', [
+    ['h1', 'JavaScript in 15 minutes'],
+    ['p', 'Retromium games are written in <b>JavaScript</b>, the language of web browsers. You only need a handful of its features to make real games. Try each example in the CODE tab: use <code>log(...)</code> to print things in the panel under the console.'],
+
+    ['h2', 'Variables: remembering things'],
+    ['code', `let lives = 3;          // a number
+let name = "ZARA";      // text (a "string"), in quotes
+let alive = true;       // true or false (a "boolean")
+const SPEED = 2;        // const = a value that never changes
+
+lives = lives - 1;      // change it: now 2
+lives -= 1;             // shorter way to say the same: now 1
+lives++;                // add one: now 2`],
+    ['p', 'Use <code>let</code> for things that change and <code>const</code> for settings that don\'t. Writing settings in CAPITALS (like <code>SPEED</code>) is a common habit, so they\'re easy to find and tweak.'],
+
+    ['h2', 'if: making decisions'],
+    ['code', `if (lives <= 0) {
+  state = "gameover";
+} else if (lives === 1) {
+  print("LAST LIFE!", 50, 2, 8);
+} else {
+  print("LIVES " + lives, 2, 2, 5);
+}`],
+    ['table', [
+      ['Write', 'Means'],
+      ['<code>a === b</code>', 'a equals b (use three =)'],
+      ['<code>a !== b</code>', 'a is not b'],
+      ['<code>a < b</code>, <code>a <= b</code>', 'less than, less than or equal'],
+      ['<code>a && b</code>', 'both are true'],
+      ['<code>a || b</code>', 'at least one is true'],
+      ['<code>!a</code>', 'not a'],
+    ]],
+    ['tip', '<code>=</code> <b>stores</b> a value; <code>===</code> <b>compares</b>. Writing <code>if (lives = 0)</code> sets lives to 0 instead of checking it. A classic bug!'],
+
+    ['h2', 'Functions: naming a chunk of work'],
+    ['code', `function hurt(amount) {
+  lives -= amount;
+  sfx(3);
+  if (lives <= 0) state = "gameover";
+}
+
+hurt(1);   // run it
+
+function distance(x1, y1, x2, y2) {
+  return sqrt((x2 - x1) ** 2 + (y2 - y1) ** 2);   // return hands a value back
+}`],
+    ['p', 'Functions keep code tidy: you write the "how" once and then just say <code>hurt(1)</code> wherever it\'s needed. <code>init</code>, <code>update</code> and <code>draw</code> are functions too; Retromium calls them for you.'],
+
+    ['h2', 'Loops: doing something many times'],
+    ['code', `for (let i = 0; i < 10; i++) {
+  circfill(10 + i * 14, 72, 5, 12);   // 10 coins in a row
+}`],
+    ['p', 'Read it as: start <code>i</code> at 0; while <code>i</code> is less than 10, run the block, then add 1 to <code>i</code>. Loops are how you draw rows of things or check every enemy.'],
+
+    ['h2', 'Arrays: lists of things'],
+    ['code', `let scores = [120, 80, 300];
+scores[0];            // 120 (counting starts at 0!)
+scores.length;        // 3
+scores.push(50);      // add to the end: [120, 80, 300, 50]
+
+for (const s of scores) log(s);   // visit each one`],
+
+    ['h2', 'Objects: things with properties'],
+    ['code', `let player = { x: 20, y: 100, hp: 5, facing: "right" };
+player.x += 2;        // read and change a property
+log(player.hp);`],
+    ['p', 'Put them together and you have the shape of most game code: <b>a list of objects</b>, updated in a loop.'],
+    ['code', `let enemies = [];
+
+function update() {
+  if (rnd(1) < 0.02) enemies.push({ x: 160, y: rnd(144) });  // sometimes add one
+  for (const e of enemies) e.x -= 1;                        // move them all
+  enemies = enemies.filter((e) => e.x > -8);                // forget those off-screen
+}
+
+function draw() {
+  cls(0);
+  for (const e of enemies) rectfill(e.x, e.y, 6, 6, 8);
+}`],
+    ['p', '<code>filter</code> keeps only the items for which the little function returns true. <code>(e) => e.x > -8</code> is a short way of writing a function, called an <b>arrow function</b>.'],
+
+    ['h2', 'Errors are normal'],
+    ['p', 'When you make a mistake, the game stops and shows the error under the console with a line number. Click it to jump there. Read the message: it usually says exactly what\'s wrong ("x is not defined" means you used a variable you never created). Every programmer sees dozens of these a day.'],
+  ]),
+
+  lesson('b-move', 'Making things move', 'Position, velocity, acceleration, gravity and friction: motion that feels good.', [
+    ['h1', 'Making things move'],
+    ['p', 'Movement in games builds up in three layers. Each one makes things feel more alive.'],
+
+    ['h2', 'Layer 1: position'],
+    ['p', 'Change <code>x</code> and <code>y</code> directly when a button is held. Simple and precise: perfect for menus, puzzle cursors and top-down games.'],
+    ['code', `if (btn("left")) x -= 2;
+if (btn("right")) x += 2;`],
+
+    ['h2', 'Layer 2: velocity'],
+    ['p', '<b>Velocity</b> is "how much the position changes each frame". Store it in its own variables, <code>vx</code> and <code>vy</code>, and add it to the position every frame. Now things can keep moving on their own: a thrown ball, a bullet, a jump.'],
+    ['code', `let x = 0, y = 70, vx = 1.5, vy = -0.5;
+
+function update() {
+  x += vx;      // 1.5 pixels right every frame
+  y += vy;      // half a pixel up every frame
+}`],
+    ['p', 'Bouncing off a wall is just flipping the sign: <code>vx = -vx</code>.'],
+
+    ['h2', 'Layer 3: acceleration'],
+    ['p', '<b>Acceleration</b> changes the velocity a little every frame. Gravity is the classic example: it pulls the velocity downwards, so a jump rises, slows, stops and falls back in a nice curve.'],
+    ['code', `const GRAVITY = 0.25;
+let y = 100, vy = 0;
+
+function update() {
+  if (btnp("a") && y >= 100) vy = -5;   // jump: a sudden upward velocity
+  vy += GRAVITY;                         // gravity pulls it back down
+  y += vy;
+  if (y > 100) { y = 100; vy = 0; }      // landed on the "ground"
+}`],
+    ['p', 'Try changing <code>GRAVITY</code> to 0.1 (moon jump) or 0.5 (heavy). Tiny numbers make big differences in how a game feels.'],
+
+    ['h2', 'Speeding up and slowing down'],
+    ['p', 'Characters that start and stop instantly feel stiff. Instead, push the velocity towards a target speed, and use <b>friction</b> to slow down when no button is held:'],
+    ['code', `const ACCEL = 0.2, MAX = 2, FRICTION = 0.85;
+
+if (btn("right")) vx = min(vx + ACCEL, MAX);
+else if (btn("left")) vx = max(vx - ACCEL, -MAX);
+else vx *= FRICTION;          // multiply by less than 1: slows smoothly
+x += vx;`],
+
+    ['h2', 'Moving at an angle'],
+    ['p', 'To move in any direction at a set speed (towards the player, or the way a ship is facing), use an <b>angle</b>. You don\'t need to understand trigonometry to use it:'],
+    ['code', `const angle = atan2(target.y - y, target.x - x);   // which way is the target?
+vx = cos(angle) * SPEED;   // cos gives the "across" part of the direction
+vy = sin(angle) * SPEED;   // sin gives the "down" part`],
+    ['p', 'Angles here are in <b>radians</b>: a full circle is <code>PI * 2</code> (about 6.28), not 360.'],
+
+    ['h2', 'See it in the tutorials'],
+    ['ul', [
+      '<b>Bricklight</b>: velocity and bouncing.',
+      '<b>Mossy Peaks</b>: acceleration, friction, gravity and jumps that feel great.',
+      '<b>Neon Runner</b>: variable jump height, coyote time and jump buffering.',
+    ]],
+  ]),
+
+  lesson('b-collide', 'Collisions', 'Do two things touch? Boxes, circles and tiles.', [
+    ['h1', 'Collisions: do two things touch?'],
+    ['p', 'Games are full of questions like "did the bullet hit the enemy?" and "is the player standing on the floor?". The answers come from simple geometry, using shapes much simpler than the sprites you see.'],
+
+    ['h2', 'Boxes (the most common)'],
+    ['p', 'Give each thing an invisible rectangle, a <b>hitbox</b>: its <code>x</code>, <code>y</code>, width <code>w</code> and height <code>h</code>. Two boxes overlap when they overlap <b>across</b> AND <b>down</b>:'],
+    ['code', `function overlap(a, b) {
+  return a.x < b.x + b.w && b.x < a.x + a.w &&
+         a.y < b.y + b.h && b.y < a.y + a.h;
+}
+
+if (overlap(player, coin)) { score++; coin.taken = true; }`],
+    ['p', 'This is called <b>AABB</b> collision ("axis-aligned bounding box"). It\'s fast, and good enough for almost everything.'],
+    ['tip', 'Make the player\'s hitbox a little <b>smaller</b> than its sprite, and pickups a little <b>bigger</b>. Players forgive near-misses that save them, never hits that look like they shouldn\'t have counted.'],
+
+    ['h2', 'Circles'],
+    ['p', 'Two circles touch when the distance between their centers is less than their radiuses added together. Squaring both sides avoids a slow square root:'],
+    ['code', `const dx = a.x - b.x, dy = a.y - b.y;
+if (dx * dx + dy * dy < (a.r + b.r) ** 2) { /* touching */ }`],
+
+    ['h2', 'Tiles'],
+    ['p', 'For walls and floors drawn with the MAP tab, there\'s no list of objects to compare against. Instead, ask the map what\'s at a point:'],
+    ['code', `function solid(px, py) {
+  const tile = mget(flr(px / 8), flr(py / 8));   // which tile is under this pixel?
+  return fget(tile, 0);                          // does its sprite have flag 0 ("solid")?
+}`],
+    ['p', 'Mark wall sprites with flag 0 in the SPRITES tab, and <code>solid()</code> works for any level you paint.'],
+
+    ['h2', 'Responding: move, check, undo'],
+    ['p', 'Knowing you hit a wall isn\'t enough; you have to stop. The simplest reliable method is to move on <b>one axis at a time</b>: move across, and if that put you in a wall, step back. Then move down, and do the same.'],
+    ['code', `x += vx;
+if (solid(x, y) || solid(x + 7, y) || solid(x, y + 7) || solid(x + 7, y + 7)) {
+  x -= vx;   // undo the sideways move
+  vx = 0;
+}
+y += vy;
+if (/* same four corners */) { y -= vy; vy = 0; }`],
+    ['p', 'Doing the axes separately means you know which side you hit, so you can slide along walls instead of sticking to them.'],
+
+    ['h2', 'Seeing your hitboxes'],
+    ['p', 'Call <code>hitbox(x, y, w, h)</code> in <code>update()</code>, run the game, open <b>🐞 DEBUG</b> and tick <b>HITBOXES</b>. The boxes are drawn on top of the game, so you can see exactly what\'s being compared. When a collision "feels wrong", this usually shows why in seconds.'],
+  ]),
+
+  lesson('b-states', 'Game states and scenes', 'Title screens, game over, pause menus: organising a game into states.', [
+    ['h1', 'Game states: title, play, game over'],
+    ['p', 'A real game is more than the action: there\'s a title screen, maybe a menu, the game itself, a pause screen, a game over screen. Each needs different input and drawing. The tidy way to handle this is a <b>state</b> variable:'],
+    ['code', `let state = "title";
+
+function update() {
+  if (state === "title") {
+    if (btnp("a")) startGame();
+  } else if (state === "play") {
+    updatePlayer();
+    updateEnemies();
+    if (lives <= 0) state = "over";
+  } else if (state === "over") {
+    if (btnp("a")) state = "title";
+  }
+}
+
+function draw() {
+  if (state === "title") drawTitle();
+  else if (state === "play") drawGame();
+  else drawGameOver();
+}`],
+    ['p', 'The game is always in exactly one state, and each state decides when to move to another. Drawn as boxes and arrows, this is called a <b>state machine</b>:'],
+    ['code', `  [title] --Z--> [play] --no lives--> [over]
+     ^                                  |
+     +---------------Z------------------+`],
+
+    ['h2', 'A start function'],
+    ['p', 'Put everything that resets a game in one function, like <code>startGame()</code>: score to 0, full lives, empty enemy list, player back at the start. Then "play again" is one line, and you can\'t forget to reset something.'],
+
+    ['h2', 'Timers inside states'],
+    ['p', 'Many states need a short wait: show "GET READY" for 2 seconds, ignore buttons for half a second on the game over screen so the player doesn\'t skip it by accident. Count frames:'],
+    ['code', `let timer = 0;
+
+// when entering the state:
+state = "ready"; timer = 0;
+
+// in update():
+if (state === "ready") {
+  timer++;
+  if (timer > 120) state = "play";   // 120 frames = 2 seconds
+}`],
+
+    ['h2', 'States are everywhere'],
+    ['p', 'The same idea works at every size: a whole game (title/play/over), a character (standing/running/jumping), an enemy\'s brain (patrol/chase/flee), a door (closed/opening/open). Whenever you find yourself writing lots of <code>if</code>s about what something is "doing", a state variable is usually the answer.'],
+    ['p', 'See <b>Emberfall</b> for scenes with transitions, <b>Starforge</b> for a turn-based game built as phases, and <b>Burrow</b> for enemies with moods.'],
+  ]),
+
+  lesson('b-feel', 'Animation and game feel', 'Frames, timers, easing and "juice": why some games feel great.', [
+    ['h1', 'Animation and game feel'],
+    ['p', 'Two games can have the same rules and still feel completely different: one dull, one delightful. The difference is <b>feel</b>, built from animation and small effects. Developers call the extra effects <b>juice</b>.'],
+
+    ['h2', 'Frame animation'],
+    ['p', 'Draw a few sprites for each step of a walk cycle (say sprites 1, 2, 3, 2) and switch between them over time. <code>frame()</code> counts frames since the game started, so dividing it slows the animation down:'],
+    ['code', `const WALK = [1, 2, 3, 2];
+const n = moving ? WALK[flr(frame() / 8) % WALK.length] : 1;   // a new picture every 8 frames
+spr(n, x, y, { flipX: facingLeft });`],
+    ['p', '<code>%</code> is the <b>remainder</b>: <code>10 % 4</code> is 2. It makes numbers wrap around, which is exactly what looping animations need.'],
+
+    ['h2', 'Smooth motion with lerp'],
+    ['p', '<code>lerp(a, b, k)</code> gives the value a fraction <code>k</code> of the way from <code>a</code> to <code>b</code>. Moving a fraction of the remaining distance every frame gives a smooth ease-out: fast at first, gently settling.'],
+    ['code', `camX = lerp(camX, player.x - 76, 0.1);   // the camera glides after the player`],
+
+    ['h2', 'Juice: small things that add a lot'],
+    ['table', [
+      ['Effect', 'How'],
+      ['<b>Screen shake</b> on hits', 'For a few frames, call <code>camera(rnd(4) - 2, rnd(4) - 2)</code>'],
+      ['<b>Hit flash</b>', 'Draw the sprite in white (<code>pal</code> option) for 2-3 frames'],
+      ['<b>Particles</b>', 'Spawn a few dots with random velocities that fade out'],
+      ['<b>Squash and stretch</b>', 'Draw a landing character wider and shorter for a moment'],
+      ['<b>Hit pause</b>', 'Skip <code>update()</code> for 3-4 frames on a big hit: it feels powerful'],
+      ['<b>Sound</b>', 'Every action gets a sound: <code>sfx(n)</code>'],
+      ['<b>Invincibility blink</b>', 'After being hurt, draw only on every other few frames'],
+    ]],
+    ['code', `// particles: a list of dots that fly out and fade
+for (let i = 0; i < 12; i++) {
+  parts.push({ x, y, vx: rnd(2) - 1, vy: rnd(2) - 1, life: 20 });
+}
+// update: move each, count down its life, remove dead ones
+// draw:   pset(p.x, p.y, 12) for each`],
+    ['tip', 'Add juice <b>after</b> the game works. A dull game with good rules can be made fun; a juicy game with broken rules can\'t.'],
+
+    ['h2', 'Forgiveness'],
+    ['p', 'Part of good feel is invisible: the game quietly helps. Slightly small hitboxes on the player, a jump that still works a few frames after running off a ledge ("coyote time"), a jump press remembered just before landing ("buffering"). Players never notice these, but they notice immediately when they\'re missing. See <b>Mossy Peaks</b> and <b>Neon Runner</b>.'],
+  ]),
+
+  lesson('b-editors', 'The editors: sprites, map, music, SFX', 'A tour of every tab and how it connects to your code.', [
+    ['h1', 'The editors'],
+    ['p', 'Retromium has a tool for each kind of thing a game needs. Everything you make is saved in the cart together with the code.'],
+
+    ['h2', 'SPRITES'],
+    ['ul', [
+      'The sheet holds <b>256 sprites</b> of 8×8 pixels. Click one to edit it. Draw with left click, erase with right click.',
+      '<b>SIZE</b> switches between editing one sprite, a 2×2 block (16×16) or a 4×4 block (32×32) as a single picture. Draw a block with <code>spr(n, x, y, { w: 2, h: 2 })</code>.',
+      'Tools: PEN, LINE, RECT, FILL, plus flip, rotate, shift, copy and paste for the whole block.',
+      'Each pixel stores a <b>slot</b> 0-3, not a color. Slot 0 is see-through. The sprite\'s <b>palette</b> (P0-P7) decides which of the 32 colors slots 1-3 become. Change a palette and every sprite using it changes. That\'s how one drawing can be a red enemy and a blue enemy.',
+      '<b>Flags</b>: 8 on/off switches per sprite (the colored buttons). They mean whatever you decide: flag 0 = "solid", flag 1 = "coin"... Your code reads them with <code>fget(n, flag)</code>.',
+    ]],
+
+    ['h2', 'MAP'],
+    ['ul', [
+      'A 128×64 grid of tiles. Each tile is just a sprite number. Pick a tile on the right, paint on the left.',
+      'Drag across several sprites in the sheet to paint a multi-tile <b>stamp</b>.',
+      'Tools: PEN, RECT (fill an area), FILL (flood a connected region), SELECT (then COPY or CUT to make a stamp, or DEL to erase).',
+      '<b>FLAGS</b> shows each tile\'s flags as colored stripes, which is handy for checking your walls really are solid. <b>SCREENS</b> shows where each 20×18-tile screen begins.',
+      'In code: <code>map()</code> draws it, <code>mget(x, y)</code> reads a tile, <code>mset(x, y, n)</code> changes one while the game runs (e.g. removing a coin).',
+    ]],
+
+    ['h2', 'MUSIC'],
+    ['p', 'A <b>tracker</b>: a grid where time runs downwards, with one column per sound channel. Type notes with your keyboard like a piano (Z S X D C... for the lower octave). Patterns are 32 rows long; a song plays a list of patterns in order. In code, <code>music(0)</code> plays song 0 and <code>music()</code> stops.'],
+
+    ['h2', 'SFX'],
+    ['p', 'Sound effects, drawn rather than composed. Each effect is up to 32 <b>steps</b>; drag on PITCH to draw the tune and on VOLUME to shape the loudness. Pick a sound (pulse waves sound bright and buzzy, NOISE is for hits and explosions) and a SPEED. The PRESETS buttons give you a starting point: try LASER, then drag the pitch line to make it your own.'],
+    ['code', `sfx(0);   // play effect 0 from the SFX tab`],
+    ['tip', 'Recipes: falling pitch = laser or "hurt"; rising pitch = jump or power-up; two quick high notes = coin; noise fading out = explosion; noise very short = footstep or hit.'],
+
+    ['h2', 'The handheld\'s screen'],
+    ['p', 'In <b>⚙ SETTINGS</b>, SCREEN FILTER makes the console look like a CRT TV (scanlines), a handheld LCD (with ghosting, where moving things leave a faint trail) or an old pea-green 4-shade screen. It only changes how things look, not your game.'],
+  ]),
+
+  lesson('b-sound', 'Sound and music', 'Channels, sound effects vs music, and making things sound right.', [
+    ['h1', 'Sound and music'],
+    ['p', 'Sound is half of how a game feels. A jump without a sound feels weak; the same jump with a rising "boing" feels springy.'],
+
+    ['h2', 'Four channels'],
+    ['p', 'Like real handhelds, Retromium\'s sound chip has <b>4 channels</b>, and each can play one sound at a time:'],
+    ['table', [
+      ['Channel', 'Sound', 'Good for'],
+      ['0, 1', 'Pulse wave', 'melodies, beeps, lasers, coins'],
+      ['2', 'Wave (any shape you draw)', 'bass lines, soft tones'],
+      ['3', 'Noise', 'drums, explosions, footsteps, hits'],
+    ]],
+    ['p', 'When a sound effect plays on a channel, the music on that channel goes quiet until it finishes. This is how old games mixed effects and music on so few channels, and why their soundtracks often leave one channel mostly free.'],
+
+    ['h2', 'Three ways to make sound'],
+    ['code', `sfx(2);                               // play effect 2 from the SFX tab
+music(0);                             // play song 0 from the MUSIC tab (music() stops it)
+sound(0, "C5", 0.1, 0.5);             // one note right now: channel, note, seconds, volume`],
+    ['p', 'Most games use <code>sfx</code> for effects and <code>music</code> for the soundtrack. <code>sound()</code> is handy for quick experiments and for sounds that change, like an engine whose pitch follows your speed (see Kart Kid). Notes can be names (<code>"C5"</code>, <code>"F#3"</code>) or numbers (60 = middle C, +12 per octave).'],
+
+    ['h2', 'Tips'],
+    ['ul', [
+      'Short is good. Most effects should be well under half a second.',
+      'Give the most important actions the most noticeable sounds: getting hurt must be unmistakable.',
+      'Vary sounds that repeat a lot (footsteps, shots), or they get annoying.',
+      'Keep the music quieter than the effects, so the effects carry information.',
+      'Silence is a tool: stopping the music when the player dies makes the moment land.',
+    ]],
+    ['p', 'See <b>Rhythm Ranger</b> for music generated by code, perfectly in sync with the game.'],
+  ]),
+
+  lesson('b-random', 'Randomness', 'rnd(), fair dice, weighted choices and procedural levels.', [
+    ['h1', 'Randomness'],
+    ['p', 'A little unpredictability keeps a game fresh: where enemies appear, what an item drop is, the layout of a level.'],
+    ['code', `rnd(10)      // a random decimal from 0 up to (not including) 10, e.g. 3.7215
+rndi(6)      // a random whole number 0, 1, 2, 3, 4 or 5
+rndi(6) + 1  // a dice roll: 1-6
+rnd(1) < 0.25          // true 25% of the time
+list[rndi(list.length)] // a random item from a list`],
+
+    ['h2', 'Weighted choices'],
+    ['p', 'Sometimes options shouldn\'t be equally likely: common enemies more than rare ones. Give each a weight and roll against the total:'],
+    ['code', `const DROPS = [{ item: "coin", w: 70 }, { item: "heart", w: 25 }, { item: "star", w: 5 }];
+let roll = rnd(100);                // weights add up to 100
+for (const d of DROPS) {
+  roll -= d.w;
+  if (roll < 0) return d.item;      // 70% coin, 25% heart, 5% star
+}`],
+
+    ['h2', 'Fair randomness'],
+    ['p', 'Truly random can feel unfair: three bad rolls in a row happen more often than people expect. Two common fixes:'],
+    ['ul', [
+      '<b>The bag</b>: put every option in a list, shuffle it, deal them out, refill when empty. Every option comes up once per bag (used in Tetrabyte).',
+      '<b>Guarantees</b>: track how long since something good happened and force it after a while.',
+    ]],
+
+    ['h2', 'Procedural generation'],
+    ['p', 'Using rules plus randomness to <i>make content</i> (levels, maps, items) is called procedural generation. Start simple: hand-design small chunks and pick them at random, adjusting for difficulty. Always make sure every generated level can actually be finished. See <b>Neon Runner</b>, <b>Burrow</b> and <b>Starforge</b>.'],
+    ['tip', 'For things that should look random but stay the same every frame (stars, window lights, grass specks), use a formula of the position instead of <code>rnd()</code>, such as <code>(x * 7 + y * 13) % 5</code>. Otherwise they flicker.'],
+  ]),
+
+  lesson('b-debug', 'Debugging', 'Finding and fixing bugs: errors, log, watch, hitboxes, pause and step.', [
+    ['h1', 'Debugging: finding what went wrong'],
+    ['p', 'A <b>bug</b> is when the game does something you didn\'t mean. All programmers spend lots of time debugging. The skill is less about being clever and more about <b>looking at what is actually happening</b> instead of guessing.'],
+
+    ['h2', 'When the game crashes'],
+    ['p', 'The screen shows CART CRASHED and the panel under the console shows the error and line. Click it to jump to that line in the code. Common messages:'],
+    ['table', [
+      ['Message', 'Usually means'],
+      ['<code>x is not defined</code>', 'A typo in a name, or you forgot <code>let x</code>'],
+      ['<code>Cannot read properties of undefined</code>', 'Something you expected (like <code>enemies[5]</code>) doesn\'t exist'],
+      ['<code>x is not a function</code>', 'A typo in a function name, or calling a number'],
+      ['<code>Unexpected token</code>', 'A missing bracket <code>)</code> <code>}</code> or comma somewhere above'],
+    ]],
+
+    ['h2', 'Print things: log()'],
+    ['code', `log("jumped! vy =", p.vy);`],
+    ['p', 'Shows up in the panel under the console. Simple and very effective: put one where you think the problem is and see if it runs, and with what values.'],
+
+    ['h2', 'The DEBUG panel'],
+    ['p', 'Press <b>🐞 DEBUG</b> under the console. While your game runs, it shows:'],
+    ['ul', [
+      '<b>FPS</b> (frames drawn per second, should be 60) and how many milliseconds <code>update()</code> and <code>draw()</code> take. A frame has 16.7 ms in total, so numbers in red mean you\'re using a lot.',
+      '<b>Watched values</b>: call <code>watch("name", value)</code> in <code>update()</code> and it\'s listed live, every frame. Much tidier than <code>log()</code> for things that change constantly.',
+      '<b>HITBOXES</b>: draws every box you report with <code>hitbox(x, y, w, h)</code>.',
+      '<b>PAUSE</b> (F6) freezes the game, and <b>STEP</b> (F7) runs exactly one frame. Step through a jump or a collision and watch the numbers change one frame at a time.',
+    ]],
+    ['code', `function update() {
+  ...
+  watch("player", { x: p.x, y: p.y });
+  watch("onGround", p.onGround);
+  hitbox(p.x, p.y, 8, 8);
+}`],
+
+    ['h2', 'A method that always works'],
+    ['ul', [
+      '<b>Make it happen again.</b> Find the steps that cause the bug every time.',
+      '<b>Say what you expected</b> and what happened instead, out loud or in a comment.',
+      '<b>Look, don\'t guess.</b> Watch the values involved. Where does a number first go wrong?',
+      '<b>Change one thing</b> at a time, then test again.',
+      '<b>Undo freely.</b> Ctrl/Cmd+Z in the code editor. Save a copy of your cart (FILE → Save cart) before big changes.',
+    ]],
+    ['tip', 'Explaining the problem to someone else, or even to a rubber duck on your desk, often makes the answer pop out. Programmers really do this: it\'s called "rubber duck debugging".'],
+  ]),
+
+  lesson('b-save', 'Saving and sharing', 'High scores with save/load, cartridge pictures, and publishing your game.', [
+    ['h1', 'Saving and sharing'],
+
+    ['h2', 'Saving inside your game'],
+    ['p', 'Games can remember things between plays (a high score, unlocked levels, settings) with two functions:'],
+    ['code', `best = load("best", 0);        // read it, or 0 if nothing was saved yet
+
+if (score > best) {
+  best = score;
+  save("best", best);           // kept even after closing the browser
+}`],
+    ['ul', [
+      'You can save numbers, text, true/false, lists and objects: <code>save("progress", { level: 3, coins: 40 })</code>.',
+      'Each cart has its own save slot, named after the cart (the CART box at the top).',
+      '<code>save("best", null)</code> forgets a value.',
+      'Save at sensible moments (end of a level, game over), not every frame.',
+    ]],
+
+    ['h2', 'Saving your cart (your work)'],
+    ['ul', [
+      'Your cart <b>autosaves</b> in this browser as you work.',
+      '<b>FILE → Save cart</b> downloads a <code>.rcart.json</code> file: a backup you can keep or send to someone who has Retromium.',
+      '<b>FILE → Save as cartridge picture</b> downloads a PNG that looks like a game cartridge, with a picture of your game on the label. The whole game is hidden inside the image file! Open it with FILE → Open cart, or just drag it onto the page.',
+    ]],
+    ['tip', 'How can a picture hold a game? A PNG file is made of labelled chunks, and image viewers skip chunks they don\'t recognise. Retromium adds one more chunk containing your compressed cart. Some websites strip extra chunks when you upload, so share the file itself.'],
+
+    ['h2', 'Sharing your game with anyone'],
+    ['p', '<b>PUBLISH</b> downloads a single <code>.html</code> file with the console and your game built in, and no editors. Anyone can double-click it to play in their browser, offline, on any computer. You can upload it to game sites like itch.io as an HTML game.'],
+  ]),
+
+  lesson('b-design', 'Designing your first game', 'Start tiny, find the fun, finish it. A practical plan.', [
+    ['h1', 'Designing your first game'],
+    ['p', 'The hardest part of making games isn\'t code: it\'s choosing what to make and actually finishing it. Here\'s a plan that works.'],
+
+    ['h2', '1. Start smaller than you think'],
+    ['p', 'Your first game should be something you could explain in one sentence and build in a weekend. "Catch the falling fruit, avoid the bombs." "Dodge asteroids for as long as you can." Big ideas (an RPG with a story!) are great for later, once you\'ve finished a few small ones.'],
+
+    ['h2', '2. Find the core loop'],
+    ['p', 'The <b>core loop</b> is what the player does over and over: <i>jump, land, jump</i>; <i>aim, shoot, dodge</i>; <i>move, match, clear</i>. Build only that first, with rectangles and no art, and play it. Is it at least a little fun? Fiddle with the numbers (speed, gravity, timing) until it is. If it isn\'t fun as rectangles, art won\'t save it.'],
+
+    ['h2', '3. Add a goal and a challenge'],
+    ['ul', [
+      '<b>Goal</b>: what is the player trying to do? Reach the exit, collect 10 gems, survive 60 seconds, beat a score.',
+      '<b>Challenge</b>: what makes that hard? Enemies, a timer, limited moves, getting faster.',
+      '<b>Feedback</b>: how does the player know how they\'re doing? Score, lives, sounds, effects.',
+    ]],
+
+    ['h2', '4. Make a list, in order'],
+    ['code', `1. square moves with arrows            <- playable!
+2. fruit falls from the top; catching it adds 1 to score
+3. bombs fall too; catching one = game over
+4. title screen and game over screen, press Z to restart
+5. speed up over time
+6. sprites for the player, fruit, bombs
+7. sounds: catch, explode, game over
+8. high score with save()/load()
+9. juice: particles, screen shake
+10. PUBLISH and send it to a friend`],
+    ['p', 'Each step leaves you with a working game. If you run out of time at step 6, you still have a finished game. Ideas that come up along the way go on a "maybe later" list, not into the current step.'],
+
+    ['h2', '5. Playtest'],
+    ['p', 'Watch someone else play without helping them. Where do they get confused? Where do they smile? Where do they get bored? You\'ll learn more in five minutes than in an hour of guessing.'],
+
+    ['h2', 'Borrow freely (ideas, not art)'],
+    ['p', 'Every game builds on ideas from older ones: the tutorial games here are classic genres. Copy <b>mechanics</b> you like, then twist one thing: what if the platformer\'s gravity flipped? What if the shooter was in slow motion? Make the art, names and music your own.'],
+
+    ['h2', 'Ideas for a first game'],
+    ['ul', [
+      'Catch-the-falling-things with a twist (a rhythm, a growing basket, colors to match).',
+      'A one-screen maze where the walls move every few seconds.',
+      'A dodging game where you control two characters at once.',
+      'A tiny platformer with three hand-made levels.',
+      'A "find the difference" or memory game with sprites.',
+    ]],
+  ]),
+
+  lesson('b-glossary', 'Glossary', 'Game development words, explained simply.', [
+    ['h1', 'Glossary'],
+    ['p', 'Words you\'ll see in the lessons, in code comments and around the game-making world.'],
+    ['table', [
+      ['Word', 'Meaning'],
+      ['<b>AABB</b>', 'Axis-aligned bounding box: an upright rectangle used for simple collision checks.'],
+      ['<b>A* (A star)</b>', 'A pathfinding method that finds the shortest route through a grid or maze (see Burrow).'],
+      ['<b>Array</b>', 'A list of values: <code>[1, 2, 3]</code>. Counting starts at 0.'],
+      ['<b>Bitmask</b>', 'A number used as a set of on/off switches, one per bit. Sprite flags are one.'],
+      ['<b>Camera</b>', 'Which part of a bigger world the screen shows. <code>camera(x, y)</code>.'],
+      ['<b>Cart</b>', 'A Retromium game: code, sprites, map, sound and music in one file.'],
+      ['<b>Chunk</b>', 'A hand-made piece of level that is placed during procedural generation.'],
+      ['<b>Collision</b>', 'Two things touching or overlapping.'],
+      ['<b>Coyote time</b>', 'A few frames after leaving a ledge when jumping still works.'],
+      ['<b>Delta / velocity</b>', 'How much something changes each frame (<code>vx</code>, <code>vy</code>).'],
+      ['<b>Easing</b>', 'Changing a value smoothly (slow-fast-slow) instead of at a constant rate.'],
+      ['<b>Flag</b>', 'An on/off property of a sprite, read with <code>fget</code>.'],
+      ['<b>Frame</b>', 'One picture of the game. Retromium runs 60 per second.'],
+      ['<b>FPS</b>', 'Frames per second.'],
+      ['<b>Game loop</b>', 'Input → update → draw, repeated every frame.'],
+      ['<b>Hitbox</b>', 'The invisible shape used for collisions.'],
+      ['<b>HUD</b>', 'Heads-up display: score, lives, health bars drawn on top of the game.'],
+      ['<b>Juice</b>', 'Extra feedback (shake, particles, sound) that makes actions feel good.'],
+      ['<b>Lerp</b>', 'Linear interpolation: a value part-way between two others.'],
+      ['<b>Palette</b>', 'A small set of colors. In Retromium, 4 slots picked from 32 colors.'],
+      ['<b>Parallax</b>', 'Background layers scrolling at different speeds to suggest depth.'],
+      ['<b>Particle</b>', 'A tiny short-lived dot or bit, used in groups for sparks, dust and explosions.'],
+      ['<b>Procedural</b>', 'Generated by rules and randomness instead of by hand.'],
+      ['<b>Radians</b>', 'The unit for angles in code. A full turn is <code>PI * 2</code>.'],
+      ['<b>Raycasting</b>', 'Drawing a 3D view by sending a "ray" out for each column of the screen (see Gloomhold).'],
+      ['<b>Sprite</b>', 'A small picture you draw once and place anywhere.'],
+      ['<b>Sprite sheet</b>', 'All of a game\'s sprites arranged in one big grid.'],
+      ['<b>State machine</b>', 'Something that is always in one of a few states, with rules for switching.'],
+      ['<b>Tile / tilemap</b>', 'A grid of small images that make up a level.'],
+      ['<b>Tracker</b>', 'A music editor where time runs down a grid of notes.'],
+      ['<b>Tunnelling</b>', 'A fast object passing through a thin wall between two frames.'],
+      ['<b>Utility AI</b>', 'AI that scores every possible action and picks the best (see Starforge).'],
+    ]],
+  ]),
+];

@@ -5,7 +5,7 @@
 //  [type, content] blocks that we turn into HTML here.
 // =====================================================================
 
-import { LESSONS } from '../tutorials/index.js';
+import { LESSONS, SECTIONS } from '../tutorials/index.js';
 
 const escape = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -33,28 +33,38 @@ export class LearnPanel {
     this.onLoad = onLoad;
     this.current = LESSONS[0].id;
 
-    LESSONS.forEach((lesson, i) => {
-      const b = document.createElement('button');
-      b.className = 'lesson-card';
-      b.dataset.id = lesson.id;
-      b.innerHTML = `<span class="lesson-num">${i === 0 ? '★' : i}</span>`
-        + `<span class="lesson-title">${lesson.title}</span>`
-        + `<span class="lesson-genre">${lesson.genre} · ${lesson.level}</span>`
-        + `<span class="lesson-summary">${lesson.summary}</span>`;
-      b.addEventListener('click', () => this.show(lesson.id));
-      list.append(b);
-    });
+    for (const section of SECTIONS) {
+      const h = document.createElement('div');
+      h.className = 'lesson-section';
+      h.textContent = section.title;
+      list.append(h);
+      section.lessons.forEach((lesson, i) => {
+        const b = document.createElement('button');
+        b.className = 'lesson-card' + (lesson.build ? '' : ' reading');
+        b.dataset.id = lesson.id;
+        const num = lesson.id === 'start' ? '★' : section.lessons[0].id === 'start' ? i : i + 1;
+        b.innerHTML = `<span class="lesson-num">${num}</span>`
+          + `<span class="lesson-title">${lesson.title}</span>`
+          + `<span class="lesson-genre">${lesson.build ? `${lesson.genre} · ${lesson.level}` : 'Reading · no cart'}</span>`
+          + `<span class="lesson-summary">${lesson.summary}</span>`;
+        b.addEventListener('click', () => this.show(lesson.id));
+        list.append(b);
+      });
+    }
   }
 
   show(id) {
     this.current = id;
     const lesson = LESSONS.find((l) => l.id === id);
     for (const b of this.list.children) b.classList.toggle('active', b.dataset.id === id);
+    const i = LESSONS.indexOf(lesson), next = LESSONS[i + 1];
     this.article.innerHTML = `<div class="lesson-bar">
         <span>${lesson.genre.toUpperCase()} · ${lesson.level.toUpperCase()}</span>
-        <button class="pixel-btn run" id="lesson-load">LOAD "${lesson.title.toUpperCase()}" CART</button>
-      </div>` + lesson.doc.map(renderBlock).join('');
-    this.article.querySelector('#lesson-load').addEventListener('click', () => this.onLoad(lesson));
+        ${lesson.build ? `<button class="pixel-btn run" id="lesson-load">LOAD "${lesson.title.toUpperCase()}" CART</button>` : ''}
+      </div>` + lesson.doc.map(renderBlock).join('')
+      + (next ? `<div class="lesson-next"><button class="pixel-btn" id="lesson-next">NEXT: ${next.title.toUpperCase()} →</button></div>` : '');
+    this.article.querySelector('#lesson-load')?.addEventListener('click', () => this.onLoad(lesson));
+    this.article.querySelector('#lesson-next')?.addEventListener('click', () => this.show(next.id));
     this.article.scrollTop = 0;
   }
 

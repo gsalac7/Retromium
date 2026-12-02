@@ -56,6 +56,7 @@ export function playerHtml(cart, engineSource) {
     patterns: Array.from(cart.patterns || []),
     songs: cart.songs || [],
     waveform: cart.waveform || null,
+    sfx: cart.sfx || [],
   };
   const title = htmlSafe(cart.name.toUpperCase());
   return `<!DOCTYPE html>
@@ -97,6 +98,7 @@ const cart = {
   spritePal: Uint8Array.from(DATA.spritePal), palettes: Uint8Array.from(DATA.palettes),
   map: Uint8Array.from(DATA.map),
   patterns: Uint8Array.from(DATA.patterns), songs: DATA.songs, waveform: DATA.waveform,
+  sfx: DATA.sfx,
 };
 const canvas = document.getElementById('screen');
 const gfx = new Gfx(canvas);

@@ -8,6 +8,7 @@
 
 import {
   SPRITE_COUNT, MAP_W, MAP_H, DEFAULT_PALETTES, PATTERN_COUNT, PATTERN_ROWS, CELL_BYTES, CHANNELS, SONG_COUNT, DEFAULT_WAVE,
+  SFX_COUNT, SFX_STEPS, SFX_PITCHES, SFX_INSTRUMENTS, newSfx,
 } from './console/specs.js';
 
 const PATTERN_BYTES = PATTERN_COUNT * CHANNELS * PATTERN_ROWS * CELL_BYTES;
@@ -54,6 +55,7 @@ export function emptyCart(name = 'untitled') {
     patterns: new Uint8Array(PATTERN_BYTES),     // music patterns (see specs.js)
     songs: Array.from({ length: SONG_COUNT }, newSong),
     waveform: DEFAULT_WAVE.slice(),              // the wave channel's shape
+    sfx: Array.from({ length: SFX_COUNT }, newSfx), // sound effects (see specs.js)
   };
 }
 
@@ -87,7 +89,23 @@ export function toJSON(cart) {
     patterns: hex(cart.patterns),
     songs: cart.songs,
     waveform: cart.waveform,
+    // each effect: speed, instrument, length, then pitches and volumes as hex strings
+    sfx: cart.sfx.map((f) => [f.speed, f.inst, f.len, hex(f.pitch), hex(f.vol)]),
   };
+}
+
+const clampInt = (v, lo, hi, def) => (Number.isFinite(+v) ? Math.min(hi, Math.max(lo, Math.round(+v))) : def);
+
+function sfxFromJSON(raw) {
+  const f = newSfx();
+  if (!Array.isArray(raw)) return f;
+  const [speed, inst, len, pitch, vol] = raw;
+  f.speed = clampInt(speed, 1, 60, 4);
+  f.inst = clampInt(inst, 0, SFX_INSTRUMENTS.length - 1, 2);
+  f.len = clampInt(len, 1, SFX_STEPS, 16);
+  f.pitch = Array.from(unpackHex(pitch || '', SFX_STEPS), (v) => Math.min(SFX_PITCHES - 1, v));
+  f.vol = Array.from(unpackHex(vol || '', SFX_STEPS), (v) => Math.min(15, v));
+  return f;
 }
 
 export function fromJSON(obj) {
@@ -109,6 +127,7 @@ export function fromJSON(obj) {
       return { bpm: Math.min(300, Math.max(40, +s.bpm || 120)), loop: s.loop !== false, order: s.order.map((n) => Math.min(PATTERN_COUNT - 1, Math.max(0, n | 0))) };
     });
   }
+  if (Array.isArray(obj.sfx)) cart.sfx = cart.sfx.map((def, i) => (obj.sfx[i] ? sfxFromJSON(obj.sfx[i]) : def));
   if (Array.isArray(obj.waveform) && obj.waveform.length === 32) cart.waveform = obj.waveform.map((v) => Math.min(15, Math.max(0, v | 0)));
   return cart;
 }

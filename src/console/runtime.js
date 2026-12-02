@@ -31,8 +31,19 @@ export function cartToRam(cart) {
     patterns: cart.patterns ? cart.patterns.slice() : new Uint8Array(0),
     songs: cart.songs ? cart.songs.map((s) => ({ ...s, order: s.order.slice() })) : [],
     waveform: cart.waveform ? cart.waveform.slice() : null,
+    sfx: cart.sfx ? cart.sfx.map((f) => ({ ...f, pitch: f.pitch.slice(), vol: f.vol.slice() })) : [],
+    name: cart.name || 'untitled',
   };
 }
+
+// save() / load() keep data between play sessions. In a browser that's
+// localStorage (one slot per cart name); anywhere else, plain memory.
+const memoryStore = new Map();
+const storage = {
+  get: (k) => (globalThis.localStorage ? globalThis.localStorage.getItem(k) : memoryStore.get(k) ?? null),
+  set: (k, v) => (globalThis.localStorage ? globalThis.localStorage.setItem(k, v) : memoryStore.set(k, v)),
+  remove: (k) => (globalThis.localStorage ? globalThis.localStorage.removeItem(k) : memoryStore.delete(k)),
+};
 
 export class Runtime {
   constructor({ gfx, input, sound, onError = () => {}, onLog = () => {}, onState = () => {} }) {
@@ -40,6 +51,14 @@ export class Runtime {
     this.running = false;
     this.frame = 0;
     this._tick = this._tick.bind(this);
+    // the debugger
+    this.paused = false;
+    this.showHitboxes = false;
+    this.watches = new Map();  // watch(name, value) from the game
+    this.hitboxes = [];        // hitbox(x, y, w, h) from the game, in screen pixels
+    this.stats = { fps: 0, updateMs: 0, drawMs: 0 };
+    this._fpsCount = 0;
+    this._fpsTime = 0;
   }
 
   /** Insert the cartridge and power on. Returns false if the cart crashed on start. */
@@ -50,6 +69,9 @@ export class Runtime {
     this.gfx.camera(0, 0);
     this.gfx.cls(0);
     this.frame = 0;
+    this.paused = false;
+    this.watches.clear();
+    this.hitboxes = [];
     this.input.reset();
     if (this.ram.waveform) this.sound.wave(this.ram.waveform);
 
@@ -91,16 +113,45 @@ export class Runtime {
   /** Advance exactly one tick (input -> update -> draw). Handy for tests and debugging. */
   step() {
     this.input.update();
-    if (!this._call('update')) return false;
-    this.frame++;
-    if (!this._call('draw')) return false;
+    if (!this._update()) return false;
+    if (!this._draw()) return false;
     this.gfx.present();
+    return true;
+  }
+
+  /** Pause or resume the game (the debugger's PAUSE button). */
+  setPaused(on) {
+    this.paused = !!on;
+    if (!on) this.last = performance.now();
+    if (on) this.sound.quiet();
+  }
+
+  _update() {
+    this.hitboxes = [];
+    const t0 = performance.now();
+    const ok = this._call('update');
+    this.stats.updateMs = performance.now() - t0;
+    if (ok) this.frame++;
+    return ok;
+  }
+
+  _draw() {
+    const t0 = performance.now();
+    if (!this._call('draw')) return false;
+    this.stats.drawMs = performance.now() - t0;
+    if (this.showHitboxes) {
+      const g = this.gfx, cx = g.camX, cy = g.camY;
+      g.camera(0, 0);
+      for (const h of this.hitboxes) g.rect(h.x, h.y, h.w, h.h, h.c);
+      g.camera(cx, cy);
+    }
     return true;
   }
 
   _tick(now) {
     if (!this.running) return;
     this.raf = requestAnimationFrame(this._tick);
+    if (this.paused) { this.last = now; this.acc = 0; return; }
     this.acc += Math.min(now - this.last, 100); // if the tab was hidden, don't try to catch up forever
     this.last = now;
     let steps = 0;
@@ -108,12 +159,18 @@ export class Runtime {
       this.acc -= STEP_MS;
       steps++;
       this.input.update();
-      if (!this._call('update')) return;
-      this.frame++;
+      if (!this._update()) return;
     }
     if (steps > 0) {
-      if (!this._call('draw')) return;
+      if (!this._draw()) return;
       this.gfx.present();
+      // frames actually drawn per second
+      this._fpsCount++;
+      if (now - this._fpsTime >= 1000) {
+        this.stats.fps = Math.round(this._fpsCount * 1000 / (now - this._fpsTime));
+        this._fpsCount = 0;
+        this._fpsTime = now;
+      }
     }
   }
 
@@ -159,6 +216,30 @@ export class Runtime {
       music: (n = -1) => {
         if (n < 0 || !this.ram.songs[n]) return snd.stopMusic?.();
         snd.playMusic?.(this.ram.songs[n], this.ram.patterns);
+      },
+      // sfx(n) plays sound effect n from the SFX tab (on its usual channel, or on ch)
+      sfx: (n, ch) => {
+        const fx = this.ram.sfx[n | 0];
+        if (!fx) throw new Error(`sfx(${n}): there are only ${this.ram.sfx.length} sound effects (0-${this.ram.sfx.length - 1})`);
+        snd.playSfx?.(fx, ch);
+      },
+      // save(key, value) keeps a value (number, text, list or object) even after the game is closed.
+      // load(key, fallback) gets it back, or fallback if nothing was saved yet. save(key, null) forgets it.
+      save: (key, value) => {
+        const k = `retromium.save.${this.ram.name}`;
+        const all = JSON.parse(storage.get(k) || '{}');
+        if (value === null || value === undefined) delete all[key];
+        else all[key] = value;
+        storage.set(k, JSON.stringify(all));
+      },
+      load: (key, fallback = null) => {
+        const all = JSON.parse(storage.get(`retromium.save.${this.ram.name}`) || '{}');
+        return key in all ? all[key] : fallback;
+      },
+      // debugging helpers: shown in the DEBUG panel under the console
+      watch: (name, value) => { this.watches.set(String(name), value); },
+      hitbox: (x, y, w, h, c = 8) => {
+        if (this.showHitboxes) this.hitboxes.push({ x: Math.floor(x - this.gfx.camX), y: Math.floor(y - this.gfx.camY), w, h, c });
       },
       btn: (b) => inp.btn(b),
       btnp: (b) => inp.btnp(b),

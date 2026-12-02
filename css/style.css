@@ -480,7 +480,44 @@ body.running .led { background: #ff4d5e; box-shadow: 0 0 8px #ff4d5e; }
 .music-help { font-size: 16px; line-height: 1.25; }
 
 /* ---------- fullscreen game screen ---------- */
-#screen:fullscreen { width: 100vw; height: 100vh; object-fit: contain; background: #000; border-radius: 0; }
+.screen-wrap { position: relative; }
+.screen-wrap:fullscreen { background: #000; }
+.screen-wrap:fullscreen #screen, .screen-wrap:fullscreen .screen-fx {
+  position: absolute; inset: 0; margin: auto; border-radius: 0;
+  width: min(100vw, calc(100vh * 160 / 144)); height: min(100vh, calc(100vw * 144 / 160));
+}
+
+/* ---------- screen filters (the pixel work is in gfx.js; these add the glass) ---------- */
+.screen-fx { position: absolute; inset: 0; pointer-events: none; border-radius: 2px; }
+/* CRT: dark scanlines between rows, a vignette, a little glow */
+.screen-wrap[data-filter=crt] .screen-fx {
+  background:
+    linear-gradient(rgba(0,0,0,0) 50%, rgba(0,0,0,0.32) 50%) 0 0 / 100% calc(100% / 144),
+    radial-gradient(ellipse at center, rgba(0,0,0,0) 62%, rgba(0,0,0,0.5) 100%);
+  box-shadow: inset 0 0 18px rgba(0,0,0,0.6);
+}
+.screen-wrap[data-filter=crt] #screen { filter: saturate(1.2) brightness(1.12) blur(0.35px); }
+/* LCD and the 4-green mode: a fine grid between pixels */
+.screen-wrap[data-filter=lcd] .screen-fx, .screen-wrap[data-filter=dmg] .screen-fx {
+  background:
+    linear-gradient(to right, rgba(0,0,0,0.16) 0 14%, rgba(0,0,0,0) 14%) 0 0 / calc(100% / 160) 100%,
+    linear-gradient(to bottom, rgba(0,0,0,0.16) 0 14%, rgba(0,0,0,0) 14%) 0 0 / 100% calc(100% / 144);
+}
+.screen-wrap[data-filter=lcd] #screen { filter: saturate(0.85) contrast(0.95); }
+body.paused .screen-fx::after {
+  content: 'PAUSED'; position: absolute; top: 6px; right: 6px; padding: 3px 5px;
+  font-family: var(--pixel); font-size: 8px; color: #0d0b14; background: var(--accent);
+}
+
+/* ---------- debugger ---------- */
+.debug-panel { display: flex; flex-direction: column; gap: 6px; padding: 8px; border: 2px solid var(--line); background: var(--panel); }
+.debug-bar { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.debug-stats { font-family: var(--pixel); font-size: 8px; color: var(--accent); line-height: 1.6; }
+.debug-stats .slow { color: #ff9a8a; }
+.debug-watch { font-family: var(--mono); font-size: 18px; border-collapse: collapse; width: 100%; }
+.debug-watch td { padding: 0 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.debug-watch td:first-child { color: var(--dim); width: 1%; white-space: nowrap; }
+.debug-watch td:last-child { color: var(--ink); word-break: break-all; }
 
 /* ---------- gamepad status ---------- */
 .pad-status { font-family: var(--pixel); font-size: 7px; color: var(--dim); opacity: 0.6; }
@@ -570,3 +607,21 @@ body.running .led { background: #ff4d5e; box-shadow: 0 0 8px #ff4d5e; }
 @keyframes clunk { 30% { transform: translateY(5px); } 60% { transform: translateY(-1px); } }
 #screen.flash { animation: screen-flash 0.6s; }
 @keyframes screen-flash { 0% { filter: brightness(4) saturate(0); } 100% { filter: none; } }
+
+/* ---------- SFX editor ---------- */
+.sfx-panel { gap: 16px; }
+.sfx-list { display: grid; grid-template-columns: repeat(2, 44px); gap: 4px; align-content: start; overflow-y: auto; flex-shrink: 0; }
+.sfx-slot { font-family: var(--pixel); font-size: 9px; padding: 6px 0; background: var(--code-bg); color: var(--dim); border: 2px solid var(--line); cursor: pointer; }
+.sfx-slot.used { color: var(--ink); }
+.sfx-slot.used::after { content: '•'; color: var(--accent-2); margin-left: 2px; }
+.sfx-slot.active { border-color: var(--accent); color: var(--accent); }
+.sfx-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
+.sfx-canvas { width: 512px; max-width: 100%; cursor: crosshair; touch-action: none; }
+.tool-label { font-family: var(--pixel); font-size: 8px; color: var(--dim); align-self: center; margin-right: 2px; }
+.tool-break { flex-basis: 100%; height: 0; }
+.tool-row.wide { max-width: 644px; }
+body.dropping::after { content: 'DROP A CART (.json or .png) TO LOAD IT'; position: fixed; inset: 12px; display: grid; place-items: center; border: 4px dashed var(--accent); background: rgba(0,0,0,0.55); color: var(--accent); font-family: var(--pixel); font-size: 14px; z-index: 999; pointer-events: none; }
+.lesson-section { font-family: var(--pixel); font-size: 8px; color: var(--dim); margin: 10px 2px 0; letter-spacing: 1px; }
+.lesson-section:first-child { margin-top: 0; }
+.lesson-card.reading .lesson-num { color: var(--accent-2); }
+.lesson-next { margin-top: 28px; padding-top: 14px; border-top: 2px solid var(--panel-3); display: flex; justify-content: flex-end; }

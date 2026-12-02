@@ -7,6 +7,8 @@ export const RGB = MASTER_PALETTE.map(hexToRGB);
 export const EMPTY_RGB = [27, 24, 40]; // how transparent pixels look in the editors
 export const EMPTY_CSS = 'rgb(27,24,40)';
 export const EMPTY_CSS_ALT = 'rgb(35,31,52)';
+// one color per sprite flag (0-7), used by the sprite editor and the map overlay
+export const FLAG_COLORS = ['#e8484d', '#f7c23a', '#6cc04a', '#4fb0e8', '#b070d8', '#ff9a8a', '#d8a070', '#fbf7f3'];
 
 /** An offscreen 1:1 pixel buffer you can scale up crisply onto a visible canvas. */
 export class PixelSurface {
@@ -67,15 +69,15 @@ export function sheetIndexFromEvent(e, canvas) {
   return row * SHEET_COLS + col;
 }
 
-/** Outline the selected sprite on a sheet canvas drawn at `scale`. */
-export function drawSheetSelection(ctx, n, scale) {
+/** Outline the selected sprite (or a block of w x h sprites) on a sheet canvas drawn at `scale`. */
+export function drawSheetSelection(ctx, n, scale, w = 1, h = w) {
   const size = 8 * scale;
   const x = (n % SHEET_COLS) * size, y = Math.floor(n / SHEET_COLS) * size;
   ctx.lineWidth = 2;
   ctx.strokeStyle = '#0d0b14';
-  ctx.strokeRect(x - 1, y - 1, size + 2, size + 2);
+  ctx.strokeRect(x - 1, y - 1, size * w + 2, size * h + 2);
   ctx.strokeStyle = '#f7c23a';
-  ctx.strokeRect(x + 1, y + 1, size - 2, size - 2);
+  ctx.strokeRect(x + 1, y + 1, size * w - 2, size * h - 2);
 }
 
 export const pad3 = (n) => '#' + String(n).padStart(3, '0');

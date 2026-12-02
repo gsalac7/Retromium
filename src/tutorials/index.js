@@ -6,6 +6,15 @@ import { lesson as platformer } from './platformer.js';
 import { lesson as adventure } from './adventure.js';
 import { lesson as rpg } from './rpg.js';
 import { lesson as raycaster } from './raycaster.js';
+import { lesson as bricklight } from './bricklight.js';
+import { lesson as tetrabyte } from './tetrabyte.js';
+import { lesson as pipes } from './pipe-dreamer.js';
+import { lesson as runner } from './neon-runner.js';
+import { lesson as burrow } from './burrow.js';
+import { lesson as starforge } from './starforge.js';
+import { lesson as kart } from './kart-kid.js';
+import { lesson as rhythm } from './rhythm-ranger.js';
+import { BASICS } from './basics.js';
 
 const gettingStarted = {
   id: 'start',
@@ -108,12 +117,21 @@ print("SCORE " + score, 2, 2, 5);`],
     ]],
 
     ['h2', 'Where to go next'],
+    ['p', 'New to making games? Read the <b>BASICS</b> lessons at the top of the list first: they explain the ideas behind everything here in plain words. Then pick any game below. The demo games are each small enough to read in one sitting.'],
     ['table', [['Lesson', 'You\'ll learn'],
       ['Star Lance', 'lists of objects, collisions, juice: the core of all action games'],
       ['Mossy Peaks', 'tile physics and game feel'],
       ['Hollow Grove', 'a world of rooms, combat, items'],
       ['Emberfall', 'scenes, transitions, dialog, data-driven RPG systems'],
-      ['Gloomhold', 'raycasting: 3D from a 2D map']]],
+      ['Gloomhold', 'raycasting: 3D from a 2D map'],
+      ['Bricklight', 'velocity, bouncing, levels from text, saving a high score'],
+      ['Tetrabyte', 'grids, rotation, timers'],
+      ['Pipe Dreamer', 'bitmasks and following paths'],
+      ['Neon Runner', 'scrolling worlds and procedural generation'],
+      ['Burrow', 'A* pathfinding and enemy moods'],
+      ['Starforge', 'turn-based phases, flood fill, utility AI'],
+      ['Kart Kid', 'perspective projection: pseudo-3D roads'],
+      ['Rhythm Ranger', 'timing, music in code, charts as data']]],
     ['h2', 'Editor tips'],
     ['ul', [
       '<b>Ctrl/Cmd+Enter</b> runs, <b>Esc</b> stops (when the editor isn\'t focused).',
@@ -124,4 +142,12 @@ print("SCORE " + score, 2, 2, 5);`],
   ],
 };
 
-export const LESSONS = [gettingStarted, shmup, platformer, adventure, rpg, raycaster];
+// The LEARN tab's list, in sections.
+export const SECTIONS = [
+  { title: 'BASICS: START HERE', lessons: BASICS },
+  { title: 'TUTORIAL GAMES', lessons: [gettingStarted, shmup, platformer, adventure, rpg, raycaster] },
+  { title: 'DEMO GAMES', lessons: [bricklight, tetrabyte, pipes, runner, burrow, starforge, kart, rhythm] },
+];
+
+// Every lesson, in order. Lessons without build() are reading only.
+export const LESSONS = SECTIONS.flatMap((s) => s.lessons);

@@ -1,31 +1,35 @@
 // =====================================================================
-//  sprite-editor.js: draw 8x8 sprites, pick palettes, set flags
+//  sprite-editor.js: draw sprites, pick palettes, set flags
 // ---------------------------------------------------------------------
 //  A sprite stores numbers 0-3, not colors. Its palette decides what
 //  those numbers look like. Change a palette and every sprite using it
 //  changes color: that's how old games made red/blue/green enemies
 //  from one drawing.
+//
+//  Every sprite is 8x8, but bigger characters are just neighbors on the
+//  sheet. The SIZE buttons let you edit a 2x2 (16x16) or 4x4 (32x32)
+//  block of sprites as one picture. Draw it with spr(n, x, y, {w: 2, h: 2}).
 // =====================================================================
 
-import { MASTER_PALETTE, PALETTE_COUNT, SPRITE_COUNT } from '../console/specs.js';
+import { MASTER_PALETTE, PALETTE_COUNT, SPRITE_COUNT, SHEET_COLS } from '../console/specs.js';
 import {
-  PixelSurface, renderSheet, sheetIndexFromEvent, drawSheetSelection, pad3, EMPTY_CSS, EMPTY_CSS_ALT,
+  PixelSurface, renderSheet, sheetIndexFromEvent, drawSheetSelection, pad3, EMPTY_CSS, EMPTY_CSS_ALT, FLAG_COLORS,
 } from './shared.js';
 
-const CELL = 32;           // size of one sprite pixel in the big editing grid
+const CANVAS = 256;        // the editing canvas is always 256x256 screen pixels
 const SHEET_SCALE = 3;     // sprite sheet zoom
-const FLAG_COLORS = ['#e8484d', '#f7c23a', '#6cc04a', '#4fb0e8', '#b070d8', '#ff9a8a', '#d8a070', '#fbf7f3'];
 
 export class SpriteEditor {
   constructor(store, els) {
     this.store = store;
     this.els = els;
-    this.cur = 1;            // selected sprite
+    this.cur = 1;            // selected sprite (top-left of the block)
+    this.size = 1;           // block size in sprites: 1, 2 or 4
     this.color = 1;          // palette slot we draw with (0-3)
     this.tool = 'pen';
     this.clipboard = null;
     this.undoStack = [];
-    this.strokeColor = null; // set while the mouse button is held
+    this.stroke = null;      // set while the mouse button is held
 
     this.ectx = els.edit.getContext('2d');
     this.sctx = els.sheet.getContext('2d');
@@ -35,14 +39,45 @@ export class SpriteEditor {
     this.bindEvents();
 
     store.on((kind) => {
-      if (kind === 'load') { this.undoStack = []; this.cur = 1; }
+      if (kind === 'load') { this.undoStack = []; this.cur = 1; this.clampBlock(); }
     });
   }
 
   get cart() { return this.store.cart; }
   get pal() { return this.cart.spritePal[this.cur]; }
-  get pixels() { return this.cart.sprites.subarray(this.cur * 64, this.cur * 64 + 64); }
+  get span() { return this.size * 8; }          // block width/height in pixels
   slotColor(p, s) { return MASTER_PALETTE[this.cart.palettes[p * 4 + s]]; }
+
+  // The sprites in the current block, row by row.
+  blockSprites() {
+    const out = [];
+    for (let r = 0; r < this.size; r++) for (let c = 0; c < this.size; c++) out.push(this.cur + r * SHEET_COLS + c);
+    return out;
+  }
+
+  // Read/write one pixel of the block (x, y in 0..span-1). It may belong to any sprite in it.
+  spriteAt(x, y) { return this.cur + (y >> 3) * SHEET_COLS + (x >> 3); }
+  getPx(x, y) { return this.cart.sprites[this.spriteAt(x, y) * 64 + (y & 7) * 8 + (x & 7)]; }
+  setPx(x, y, c) {
+    if (x < 0 || y < 0 || x >= this.span || y >= this.span) return;
+    this.cart.sprites[this.spriteAt(x, y) * 64 + (y & 7) * 8 + (x & 7)] = c;
+  }
+  readBlock() {
+    const S = this.span, out = new Array(S * S);
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) out[y * S + x] = this.getPx(x, y);
+    return out;
+  }
+  writeBlock(arr, S = this.span) {
+    for (let y = 0; y < Math.min(S, this.span); y++) for (let x = 0; x < Math.min(S, this.span); x++) this.setPx(x, y, arr[y * S + x]);
+  }
+
+  // A block must fit on the 16x16 sheet: move the selection left/up if needed.
+  clampBlock() {
+    let col = this.cur % SHEET_COLS, row = Math.floor(this.cur / SHEET_COLS);
+    col = Math.min(col, SHEET_COLS - this.size);
+    row = Math.min(row, SHEET_COLS - this.size);
+    this.cur = row * SHEET_COLS + col;
+  }
 
   // ---------- building the UI ----------
 
@@ -101,7 +136,8 @@ export class SpriteEditor {
       b.title = `Flag ${bit}: read it in code with fget(n, ${bit})`;
       b.addEventListener('click', () => {
         this.snapshot();
-        this.cart.flags[this.cur] ^= 1 << bit;
+        const on = !((this.cart.flags[this.cur] >> bit) & 1);
+        for (const n of this.blockSprites()) this.cart.flags[n] = on ? this.cart.flags[n] | (1 << bit) : this.cart.flags[n] & ~(1 << bit);
         this.commit();
       });
       flags.append(b);
@@ -120,91 +156,132 @@ export class SpriteEditor {
       const c = e.button === 2 ? 0 : this.color;
       this.snapshot();
       if (this.tool === 'fill') { this.flood(x, y, c); this.commit(); return; }
-      this.strokeColor = c;
-      this.paint(x, y);
+      this.stroke = { c, x0: x, y0: y, lx: x, ly: y, before: this.readBlock() };
+      if (this.tool === 'pen') this.setPx(x, y, c);
+      this.commit();
     });
     edit.addEventListener('pointermove', (e) => {
-      if (this.strokeColor === null) return;
+      const s = this.stroke;
+      if (!s) return;
       const { x, y } = this.cellFromEvent(e);
-      this.paint(x, y);
+      if (x === s.lx && y === s.ly) return;
+      if (this.tool === 'pen') {
+        this.line(s.lx, s.ly, x, y, s.c);          // a line, so fast strokes have no gaps
+      } else {
+        this.writeBlock(s.before);                 // shape tools: redraw from the original each move
+        if (this.tool === 'line') this.line(s.x0, s.y0, x, y, s.c);
+        else this.rect(s.x0, s.y0, x, y, s.c);
+      }
+      s.lx = x; s.ly = y;
+      this.commit();
     });
-    const end = () => { this.strokeColor = null; };
+    const end = () => { this.stroke = null; };
     edit.addEventListener('pointerup', end);
     edit.addEventListener('pointercancel', end);
 
     sheet.addEventListener('pointerdown', (e) => {
       const n = sheetIndexFromEvent(e, sheet);
-      if (n >= 0) { this.cur = n; this.render(); }
+      if (n >= 0) { this.cur = n; this.clampBlock(); this.render(); }
     });
 
     tools.addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (!b) return;
       if (b.dataset.tool) { this.tool = b.dataset.tool; this.render(); }
+      if (b.dataset.size) this.setSize(+b.dataset.size);
       if (b.dataset.act) this.action(b.dataset.act);
     });
   }
 
   cellFromEvent(e) {
     const r = this.els.edit.getBoundingClientRect();
+    const S = this.span;
     return {
-      x: Math.floor(((e.clientX - r.left) / r.width) * 8),
-      y: Math.floor(((e.clientY - r.top) / r.height) * 8),
+      x: Math.max(0, Math.min(S - 1, Math.floor(((e.clientX - r.left) / r.width) * S))),
+      y: Math.max(0, Math.min(S - 1, Math.floor(((e.clientY - r.top) / r.height) * S))),
     };
+  }
+
+  setSize(n) {
+    this.size = n;
+    this.clampBlock();
+    this.render();
   }
 
   // ---------- editing ----------
 
-  paint(x, y) {
-    if (x < 0 || y < 0 || x > 7 || y > 7) return;
-    const px = this.pixels;
-    if (px[y * 8 + x] === this.strokeColor) return;
-    px[y * 8 + x] = this.strokeColor;
-    this.commit();
+  // Bresenham's line: step along the longer axis, nudging the other one.
+  line(x0, y0, x1, y1, c) {
+    const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0);
+    const sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+    let err = dx + dy;
+    for (;;) {
+      this.setPx(x0, y0, c);
+      if (x0 === x1 && y0 === y1) break;
+      const e2 = 2 * err;
+      if (e2 >= dy) { err += dy; x0 += sx; }
+      if (e2 <= dx) { err += dx; y0 += sy; }
+    }
   }
 
-  // Flood fill: replace a connected area of one color with another.
+  rect(x0, y0, x1, y1, c) {
+    const [ax, bx] = [Math.min(x0, x1), Math.max(x0, x1)], [ay, by] = [Math.min(y0, y1), Math.max(y0, y1)];
+    for (let x = ax; x <= bx; x++) { this.setPx(x, ay, c); this.setPx(x, by, c); }
+    for (let y = ay; y <= by; y++) { this.setPx(ax, y, c); this.setPx(bx, y, c); }
+  }
+
+  // Flood fill: replace a connected area of one color with another (across the whole block).
   flood(x, y, c) {
-    if (x < 0 || y < 0 || x > 7 || y > 7) return;
-    const px = this.pixels, target = px[y * 8 + x];
+    const S = this.span, target = this.getPx(x, y);
     if (target === c) return;
     const stack = [[x, y]];
     while (stack.length) {
       const [cx, cy] = stack.pop();
-      if (cx < 0 || cy < 0 || cx > 7 || cy > 7 || px[cy * 8 + cx] !== target) continue;
-      px[cy * 8 + cx] = c;
+      if (cx < 0 || cy < 0 || cx >= S || cy >= S || this.getPx(cx, cy) !== target) continue;
+      this.setPx(cx, cy, c);
       stack.push([cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]);
     }
   }
 
-  // Build a new sprite where each pixel (x, y) is read from `from(src, x, y)`.
+  // Rebuild the block where each pixel (x, y) is read from `from(src, x, y, S)`.
   transform(from) {
     this.snapshot();
-    const src = Array.from(this.pixels), out = new Array(64);
-    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) out[y * 8 + x] = from(src, x, y);
-    this.pixels.set(out);
+    const S = this.span, src = this.readBlock(), out = new Array(S * S);
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) out[y * S + x] = from(src, x, y, S);
+    this.writeBlock(out);
     this.commit();
   }
 
   action(act) {
     const T = {
-      flipx: (s, x, y) => s[y * 8 + 7 - x],
-      flipy: (s, x, y) => s[(7 - y) * 8 + x],
-      rotate: (s, x, y) => s[(7 - x) * 8 + y],
-      left: (s, x, y) => s[y * 8 + ((x + 1) & 7)],
-      right: (s, x, y) => s[y * 8 + ((x + 7) & 7)],
-      up: (s, x, y) => s[((y + 1) & 7) * 8 + x],
-      down: (s, x, y) => s[((y + 7) & 7) * 8 + x],
+      flipx: (s, x, y, S) => s[y * S + S - 1 - x],
+      flipy: (s, x, y, S) => s[(S - 1 - y) * S + x],
+      rotate: (s, x, y, S) => s[(S - 1 - x) * S + y],
+      left: (s, x, y, S) => s[y * S + (x + 1) % S],
+      right: (s, x, y, S) => s[y * S + (x + S - 1) % S],
+      up: (s, x, y, S) => s[((y + 1) % S) * S + x],
+      down: (s, x, y, S) => s[((y + S - 1) % S) * S + x],
       clear: () => 0,
     };
     if (T[act]) return this.transform(T[act]);
     if (act === 'copy') {
-      this.clipboard = { px: this.pixels.slice(), pal: this.pal, flags: this.cart.flags[this.cur] };
+      const sprites = this.blockSprites();
+      this.clipboard = {
+        S: this.span, px: this.readBlock(),
+        pal: sprites.map((n) => this.cart.spritePal[n]), flags: sprites.map((n) => this.cart.flags[n]), size: this.size,
+      };
     } else if (act === 'paste' && this.clipboard) {
       this.snapshot();
-      this.pixels.set(this.clipboard.px);
-      this.cart.spritePal[this.cur] = this.clipboard.pal;
-      this.cart.flags[this.cur] = this.clipboard.flags;
+      const cb = this.clipboard;
+      this.writeBlock(cb.px, cb.S);
+      // palettes and flags follow the sprites they were copied from
+      for (let r = 0; r < Math.min(cb.size, this.size); r++) {
+        for (let c = 0; c < Math.min(cb.size, this.size); c++) {
+          const n = this.cur + r * SHEET_COLS + c, k = r * cb.size + c;
+          this.cart.spritePal[n] = cb.pal[k];
+          this.cart.flags[n] = cb.flags[k];
+        }
+      }
       this.commit();
     } else if (act === 'undo') {
       this.undo();
@@ -212,9 +289,9 @@ export class SpriteEditor {
   }
 
   setPalette(p) {
-    if (this.pal === p) return;
+    if (this.blockSprites().every((n) => this.cart.spritePal[n] === p)) return;
     this.snapshot();
-    this.cart.spritePal[this.cur] = p;
+    for (const n of this.blockSprites()) this.cart.spritePal[n] = p;
     this.commit();
   }
 
@@ -224,18 +301,20 @@ export class SpriteEditor {
     this.commit();
   }
 
+  // Undo keeps copies of the sprite data. The whole sheet is only 16KB, so we just copy all of it.
   snapshot() {
-    this.undoStack.push({ n: this.cur, px: this.pixels.slice(), pal: this.pal, flags: this.cart.flags[this.cur] });
-    if (this.undoStack.length > 200) this.undoStack.shift();
+    this.undoStack.push({ cur: this.cur, size: this.size, px: this.cart.sprites.slice(), pal: this.cart.spritePal.slice(), flags: this.cart.flags.slice() });
+    if (this.undoStack.length > 100) this.undoStack.shift();
   }
 
   undo() {
     const s = this.undoStack.pop();
     if (!s) return;
-    this.cur = s.n;
-    this.pixels.set(s.px);
-    this.cart.spritePal[s.n] = s.pal;
-    this.cart.flags[s.n] = s.flags;
+    this.cur = s.cur;
+    this.size = s.size;
+    this.cart.sprites.set(s.px);
+    this.cart.spritePal.set(s.pal);
+    this.cart.flags.set(s.flags);
     this.commit();
   }
 
@@ -246,6 +325,7 @@ export class SpriteEditor {
 
   select(n) {
     this.cur = (n + SPRITE_COUNT) % SPRITE_COUNT;
+    this.clampBlock();
     this.render();
   }
 
@@ -256,10 +336,14 @@ export class SpriteEditor {
     else if (mod && e.key.toLowerCase() === 'v') this.action('paste');
     else if (mod) return;
     else if (['1', '2', '3', '4'].includes(e.key)) { this.color = +e.key - 1; this.render(); }
-    else if (e.key === '[') this.select(this.cur - 1);
-    else if (e.key === ']') this.select(this.cur + 1);
+    else if (e.key === '[') this.select(this.cur - this.size);
+    else if (e.key === ']') this.select(this.cur + this.size);
     else if (e.key === 'p') { this.tool = 'pen'; this.render(); }
     else if (e.key === 'f') { this.tool = 'fill'; this.render(); }
+    else if (e.key === 'l') { this.tool = 'line'; this.render(); }
+    else if (e.key === 'r') { this.tool = 'rect'; this.render(); }
+    else if (e.key === 'h') this.action('flipx');
+    else if (e.key === 'v') this.action('flipy');
   }
 
   // ---------- drawing the UI ----------
@@ -269,7 +353,11 @@ export class SpriteEditor {
     this.renderSheet();
 
     const p = this.pal;
-    this.els.num.textContent = pad3(this.cur) + (this.cur === 0 ? ' (empty tile in the map)' : '');
+    const S = this.size;
+    this.els.num.title = S > 1 ? `Draw it with spr(${this.cur}, x, y, {w: ${S}, h: ${S}})` : '';
+    this.els.num.textContent = pad3(this.cur)
+      + (S > 1 ? ` · ${S * 8}×${S * 8}` : '')
+      + (this.cur === 0 && S === 1 ? ' (empty tile in the map)' : '');
     this.colorEls.forEach((el, s) => {
       el.style.background = s === 0 ? '' : this.slotColor(p, s);
       el.classList.toggle('transparent', s === 0);
@@ -287,30 +375,33 @@ export class SpriteEditor {
     const f = this.cart.flags[this.cur];
     this.flagEls.forEach((el, bit) => el.classList.toggle('on', ((f >> bit) & 1) === 1));
     for (const b of this.els.tools.querySelectorAll('[data-tool]')) b.classList.toggle('active', b.dataset.tool === this.tool);
+    for (const b of this.els.tools.querySelectorAll('[data-size]')) b.classList.toggle('active', +b.dataset.size === this.size);
   }
 
   renderEdit() {
-    const ctx = this.ectx, px = this.pixels, p = this.pal, half = CELL / 2;
-    for (let y = 0; y < 8; y++) {
-      for (let x = 0; x < 8; x++) {
-        const idx = px[y * 8 + x];
-        const X = x * CELL, Y = y * CELL;
+    const ctx = this.ectx, S = this.span, cell = CANVAS / S, half = cell / 2;
+    for (let y = 0; y < S; y++) {
+      for (let x = 0; x < S; x++) {
+        const idx = this.getPx(x, y);
+        const X = x * cell, Y = y * cell;
         if (idx === 0) {
           // checkerboard = transparent
-          ctx.fillStyle = EMPTY_CSS; ctx.fillRect(X, Y, CELL, CELL);
+          ctx.fillStyle = EMPTY_CSS; ctx.fillRect(X, Y, cell, cell);
           ctx.fillStyle = EMPTY_CSS_ALT; ctx.fillRect(X, Y, half, half); ctx.fillRect(X + half, Y + half, half, half);
         } else {
-          ctx.fillStyle = this.slotColor(p, idx);
-          ctx.fillRect(X, Y, CELL, CELL);
+          ctx.fillStyle = this.slotColor(this.cart.spritePal[this.spriteAt(x, y)], idx);
+          ctx.fillRect(X, Y, cell, cell);
         }
       }
     }
     ctx.lineWidth = 1;
-    for (let i = 1; i < 8; i++) {
-      ctx.strokeStyle = i === 4 ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.07)';
+    for (let i = 1; i < S; i++) {
+      const edge = i % 8 === 0;
+      if (!edge && S > 16) continue;   // at 32x32 only draw the sprite edges
+      ctx.strokeStyle = edge ? 'rgba(255,255,255,0.35)' : i % 4 === 0 ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.07)';
       ctx.beginPath();
-      ctx.moveTo(i * CELL + 0.5, 0); ctx.lineTo(i * CELL + 0.5, 8 * CELL);
-      ctx.moveTo(0, i * CELL + 0.5); ctx.lineTo(8 * CELL, i * CELL + 0.5);
+      ctx.moveTo(i * cell + 0.5, 0); ctx.lineTo(i * cell + 0.5, CANVAS);
+      ctx.moveTo(0, i * cell + 0.5); ctx.lineTo(CANVAS, i * cell + 0.5);
       ctx.stroke();
     }
   }
@@ -318,6 +409,6 @@ export class SpriteEditor {
   renderSheet() {
     renderSheet(this.sheetSurf, this.cart);
     this.sheetSurf.blitTo(this.sctx, 0, 0, SHEET_SCALE);
-    drawSheetSelection(this.sctx, this.cur, SHEET_SCALE);
+    drawSheetSelection(this.sctx, this.cur, SHEET_SCALE, this.size);
   }
 }

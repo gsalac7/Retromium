@@ -9,16 +9,21 @@ import { LESSONS } from '../src/tutorials/index.js';
 globalThis.requestAnimationFrame = () => 0;
 globalThis.cancelAnimationFrame = () => {};
 
-const fakeSound = { sound() {}, play() {}, quiet() {}, wave() {} };
+const fakeSound = { sound() {}, play() {}, quiet() {}, wave() {}, playSfx() {}, playMusic() {}, stopMusic() {} };
 
 // A tiny seeded random generator so failures are reproducible.
 function rng(seed) {
   return () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32);
 }
 
+const ids = new Set();
 for (const lesson of LESSONS) {
+  assert.ok(!ids.has(lesson.id), `duplicate lesson id ${lesson.id}`);
+  ids.add(lesson.id);
+  assert.ok(Array.isArray(lesson.doc) && lesson.doc.length > (lesson.build ? 5 : 2), `${lesson.id}: needs documentation`);
+  if (!lesson.build) { console.log(`✓ ${lesson.title} (reading, ${lesson.doc.length} blocks)`); continue; }
   const cart = lesson.build();
-  assert.ok(Array.isArray(lesson.doc) && lesson.doc.length > 5, `${lesson.id}: needs documentation`);
+  const t0 = performance.now();
   for (let run = 0; run < 3; run++) {
     const errors = [];
     const gfx = new Gfx();
@@ -37,6 +42,7 @@ for (const lesson of LESSONS) {
       if (!rt.step()) assert.fail(`${lesson.id}: crashed on frame ${f}: ${JSON.stringify(errors)}`);
     }
   }
-  console.log(`✓ ${lesson.title} (${lesson.genre}) survived 3 × 4000 frames of button mashing`);
+  const ms = (performance.now() - t0) / 12000;
+  console.log(`✓ ${lesson.title} (${lesson.genre}) survived 3 × 4000 frames of button mashing (${ms.toFixed(2)} ms/frame)`);
 }
 console.log('\nall tutorial carts passed');
