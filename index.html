@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Retromium</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="logo" aria-label="Retromium">
+      <span>R</span><span>E</span><span>T</span><span>R</span><span>O</span><span>M</span><span>I</span><span>U</span><span>M</span>
+    </div>
+    <nav class="tabs">
+      <button class="pixel-btn" data-tab="code">CODE</button>
+      <button class="pixel-btn" data-tab="sprites">SPRITES</button>
+      <button class="pixel-btn" data-tab="map">MAP</button>
+      <button class="pixel-btn" disabled title="Music tracker: coming next!">MUSIC</button>
+    </nav>
+    <div class="cart-info">
+      <label for="cart-name">CART</label>
+      <input id="cart-name" maxlength="24" spellcheck="false">
+      <span id="save-status"></span>
+    </div>
+    <div class="cart-actions">
+      <button class="pixel-btn" id="btn-new">NEW</button>
+      <button class="pixel-btn" id="btn-demo">DEMO</button>
+      <button class="pixel-btn" id="btn-import">IMPORT</button>
+      <button class="pixel-btn" id="btn-export">EXPORT</button>
+      <input type="file" id="file-input" accept=".json,application/json" hidden>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="workbench">
+
+      <!-- ================= CODE ================= -->
+      <div class="panel" id="panel-code">
+        <div class="code-wrap">
+          <div class="gutter" id="gutter"></div>
+          <textarea id="code" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off"></textarea>
+        </div>
+        <aside class="cheatsheet">
+          <h3>GAME LOOP</h3>
+          <p><code>init()</code> once at start<br><code>update()</code> 60× a second<br><code>draw()</code> after each update</p>
+
+          <h3>DRAWING</h3>
+          <p><code>cls(c)</code> clear screen<br>
+          <code>pset(x,y,c)</code> <code>pget(x,y)</code><br>
+          <code>line(x0,y0,x1,y1,c)</code><br>
+          <code>rect(x,y,w,h,c)</code> <code>rectfill(…)</code><br>
+          <code>circ(x,y,r,c)</code> <code>circfill(…)</code><br>
+          <code>print(s,x,y,c,scale)</code> <code>textw(s)</code><br>
+          <code>camera(x,y)</code> scroll what's drawn next</p>
+
+          <h3>SPRITES &amp; MAP</h3>
+          <p><code>spr(n,x,y,{flipX,flipY,w,h,pal})</code><br>
+          <code>map(cx,cy,sx,sy,w,h)</code><br>
+          <code>mget(x,y)</code> <code>mset(x,y,n)</code><br>
+          <code>fget(n,bit)</code> <code>fset(n,bit,on)</code><br>
+          <code>setpal(p,slot,c)</code> <code>getpal(p,slot)</code></p>
+
+          <h3>INPUT</h3>
+          <p><code>btn(b)</code> held? <code>btnp(b)</code> just pressed?<br>
+          b: "left" "right" "up" "down" "a" "b" "start" "select"<br>
+          <span class="dim">keys: arrows · Z=a · X=b · Enter=start · Shift=select</span></p>
+
+          <h3>SOUND</h3>
+          <p><code>sound(ch,note,secs,vol,{duty,slide,decay})</code><br>
+          <code>play(ch,"C4 E4 . G4 -",{bpm,vol,loop})</code><br>
+          <code>quiet(ch)</code> <code>wave([32× 0-15])</code><br>
+          <span class="dim">ch 0,1 pulse · 2 wave · 3 noise<br>"." rest · "-" hold</span></p>
+
+          <h3>MATH &amp; MISC</h3>
+          <p><code>rnd(n)</code> <code>rndi(n)</code> <code>flr</code> <code>ceil</code> <code>abs</code> <code>min</code> <code>max</code>
+          <code>sqrt</code> <code>sin</code> <code>cos</code> <code>atan2</code> <code>sgn</code> <code>clamp(v,lo,hi)</code> <code>lerp(a,b,k)</code><br>
+          <code>t()</code> seconds · <code>frame()</code> ticks · <code>log(…)</code><br>
+          <code>W</code>=160 <code>H</code>=144</p>
+
+          <h3>COLORS</h3>
+          <div class="color-ref" id="color-ref"></div>
+
+          <p class="dim">Ctrl/Cmd+Enter run · Esc stop · Ctrl/Cmd+S save</p>
+        </aside>
+      </div>
+
+      <!-- ================= SPRITES ================= -->
+      <div class="panel" id="panel-sprites" hidden>
+        <div class="col">
+          <div class="panel-title">SPRITE <span id="spr-num"></span></div>
+          <canvas id="spr-canvas" class="pixelated framed" width="256" height="256"></canvas>
+          <div class="color-slots" id="spr-colors"></div>
+          <div class="tool-row" id="spr-tools">
+            <button class="pixel-btn small" data-tool="pen" title="Pen (P)">PEN</button>
+            <button class="pixel-btn small" data-tool="fill" title="Fill (F)">FILL</button>
+            <button class="pixel-btn small" data-act="flipx" title="Flip horizontally">FLIP H</button>
+            <button class="pixel-btn small" data-act="flipy" title="Flip vertically">FLIP V</button>
+            <button class="pixel-btn small" data-act="rotate" title="Rotate clockwise">ROT</button>
+            <button class="pixel-btn small" data-act="left" title="Shift left">&lt;</button>
+            <button class="pixel-btn small" data-act="right" title="Shift right">&gt;</button>
+            <button class="pixel-btn small" data-act="up" title="Shift up">^</button>
+            <button class="pixel-btn small" data-act="down" title="Shift down">v</button>
+            <button class="pixel-btn small" data-act="copy" title="Copy (Ctrl+C)">COPY</button>
+            <button class="pixel-btn small" data-act="paste" title="Paste (Ctrl+V)">PASTE</button>
+            <button class="pixel-btn small" data-act="undo" title="Undo (Ctrl+Z)">UNDO</button>
+            <button class="pixel-btn small danger" data-act="clear" title="Clear sprite">CLEAR</button>
+          </div>
+          <div class="panel-title small">FLAGS</div>
+          <div class="flags" id="spr-flags"></div>
+          <p class="hint">Left click draws · right click erases · 1-4 pick color · [ ] prev/next sprite</p>
+        </div>
+        <div class="col">
+          <div class="panel-title">SHEET</div>
+          <canvas id="sheet-canvas" class="pixelated framed" width="384" height="384"></canvas>
+          <p class="hint">256 sprites. Click one to edit it. Use it in code with <code>spr(n, x, y)</code>.</p>
+        </div>
+        <div class="col narrow">
+          <div class="panel-title">PALETTES</div>
+          <div id="palettes" class="palettes"></div>
+          <div class="panel-title small">MASTER COLORS</div>
+          <div id="master" class="master"></div>
+          <p class="hint">Click a palette row to use it for this sprite. Click one of its colors, then a master color, to change it. Every sprite using that palette updates.</p>
+        </div>
+      </div>
+
+      <!-- ================= MAP ================= -->
+      <div class="panel" id="panel-map" hidden>
+        <div class="col">
+          <div class="panel-title">MAP <span id="map-status" class="status"></span></div>
+          <canvas id="map-canvas" class="pixelated framed" width="640" height="384"></canvas>
+          <p class="hint">Left click paints · right click erases · Alt+click picks a tile · scroll wheel or arrow keys move (Shift = faster) · dashed lines = one screen (20×18 tiles)</p>
+        </div>
+        <div class="col">
+          <div class="panel-title">TILE <span id="map-tile"></span></div>
+          <canvas id="map-sheet" class="pixelated framed" width="256" height="256"></canvas>
+          <p class="hint">Tiles use their sprite's palette.<br>In code: <code>map()</code>, <code>mget(x,y)</code>, <code>mset(x,y,n)</code>.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= THE HANDHELD ================= -->
+    <aside class="device-area">
+      <div class="device">
+        <div class="bezel">
+          <div class="bezel-top"><span class="led"></span><span>8-BIT COLOR DISPLAY</span></div>
+          <canvas id="screen"></canvas>
+        </div>
+        <div class="brand">RETROMIUM<span> color</span></div>
+        <div class="controls">
+          <div class="dpad">
+            <button class="up" data-btn="up" aria-label="Up"></button>
+            <button class="left" data-btn="left" aria-label="Left"></button>
+            <div class="center"></div>
+            <button class="right" data-btn="right" aria-label="Right"></button>
+            <button class="down" data-btn="down" aria-label="Down"></button>
+          </div>
+          <div class="ab">
+            <button data-btn="b" aria-label="B">B</button>
+            <button data-btn="a" aria-label="A">A</button>
+          </div>
+        </div>
+        <div class="startsel">
+          <div><button data-btn="select" aria-label="Select"></button><span>SELECT</span></div>
+          <div><button data-btn="start" aria-label="Start"></button><span>START</span></div>
+        </div>
+        <div class="speaker"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+      </div>
+
+      <div class="device-bar">
+        <button class="pixel-btn run" id="btn-run" title="Run (Ctrl/Cmd+Enter)">▶ RUN</button>
+        <button class="pixel-btn" id="btn-stop" title="Stop (Esc)">■ STOP</button>
+        <label class="volume">VOL <input type="range" id="volume" min="0" max="1" step="0.05" value="0.5"></label>
+      </div>
+      <div class="log" id="log"></div>
+    </aside>
+  </main>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

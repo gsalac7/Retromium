@@ -1,0 +1,11 @@
+{
+  "name": "retromium",
+  "version": "0.1.0",
+  "description": "A retro fantasy console that runs in the browser: code, sprite and map editors in one.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "python3 -m http.server 8080",
+    "test": "node tests/smoke.test.js"
+  }
+}
