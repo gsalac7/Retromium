@@ -1,10 +1,34 @@
 # Retromium
 
-A retro fantasy console that runs in the browser. Code, sprites, the map and music live in one place. You make games for it the way people did on 80s and 90s hardware: a tiny screen, a fixed set of colors and a 4-channel sound chip.
+A retro fantasy console for learning to make games. Code, sprites, the map and music live in one place. You make games for it the way people did on 80s and 90s hardware: a tiny screen, a fixed set of colors and a 4-channel sound chip. Lessons, a step-by-step build-along project and 16 example games teach you as you go.
 
-## Run it
+![Retromium: the code editor with a hint for spr(), and the Coin Hop demo running on the handheld](docs/screenshots/code.png)
 
-You need a local web server because the code uses ES modules, which browsers won't load from `file://`. Nothing to install:
+| | |
+|---|---|
+| ![The LEARN tab with the Star Catcher build-along project](docs/screenshots/learn.png) | ![Wisp Warden, a survivor-style demo game, choosing a level-up upgrade](docs/screenshots/wisp-warden.png) |
+| **LEARN**: lessons, tips, challenges and a build-along project | **Wisp Warden**, one of 16 games to play and read |
+| ![The sprite editor with the animation preview](docs/screenshots/sprites.png) | ![The map editor with the screen preview](docs/screenshots/map.png) |
+| **SPRITES**: pixel editor, palettes, animation preview | **MAP**: tile painter with a real-size screen preview |
+| ![The DAW-style music editor with a piano roll](docs/screenshots/music.png) | ![Cogworks, a factory automation demo game](docs/screenshots/cogworks.png) |
+| **MUSIC**: arrangement, piano roll, instruments and drums | **Cogworks**, a factory that runs itself |
+
+## Get it
+
+- **In your browser:** <https://gsalac7.github.io/Retromium/>. Nothing to install.
+- **Desktop app** for Mac, Windows and Linux: download it from the [latest release](https://github.com/gsalac7/Retromium/releases/latest). It works offline. The app isn't code-signed, so the first time on a Mac **right-click → Open**; on Windows click **More info → Run anyway**.
+
+## Run it from the source
+
+**As a desktop app** (Electron):
+
+```sh
+npm install
+npm run app          # opens Retromium in its own window
+npm run dist         # builds installers into dist/ (for the computer you're on)
+```
+
+**In the browser**: you need a local web server because the code uses ES modules, which browsers won't load from `file://`. Nothing to install:
 
 ```sh
 npm run dev          # or: python3 -m http.server 8080
@@ -12,15 +36,21 @@ npm run dev          # or: python3 -m http.server 8080
 
 Then open <http://localhost:8080> in Chrome (or any modern browser).
 
+Releases are built by GitHub Actions: pushing a tag like `v1.0.1` builds the Mac, Windows and Linux apps and attaches them to a release ([release.yml](.github/workflows/release.yml)). Every push to `main` updates the website ([pages.yml](.github/workflows/pages.yml)).
+
 Run the headless tests with `npm test`. They boot every tutorial cart and play it with thousands of frames of random button mashing, they check that PUBLISH builds a working game, and they test sound effects, save data, the debugger hooks, screen filters and cartridge PNGs. They also build a full Cogworks factory through every goal, check the friendly error hints against real crashes, and make sure every LEARN challenge fails with its starter code and passes with a correct answer.
 
 ## Learn by making games
 
 The **LEARN** tab starts with **BASICS**: reading lessons for people who have never made a game. They cover what a game loop is, pixels and coordinates, just enough JavaScript, movement, collisions, game states, animation and "juice", the editors, sound, randomness, debugging, saving and sharing, designing a first game, and a glossary.
 
+Then **BUILD ALONG**: write a whole game yourself, *Star Catcher*, in 10 small steps (paint the sky, move a basket, catch falling stars, dodge rocks, game over, sound, a saved high score). Each step explains one idea and is checked before the next one opens, and your code carries over from step to step. When you finish, put the game in a cart of its own.
+
 Next come **TIPS AND TRICKS**, short lists of advice for programming, sprites and pixel art, sound effects and music. Then **ART AND SOUND**: longer lessons on the sprite editor, pixel art at 8×8 (with pictures), making sound effects (with recipes), writing your first song in the MUSIC tab, and writing melodies (with examples you can play).
 
 Lessons are interactive. Examples with a **▶ RUN** button are editable and run on the console without touching your cart. Several lessons end with a **challenge**, such as "make the square move left" or "make the block fall with gravity". **✓ CHECK** runs your code invisibly, plays it like a robot (holding buttons, looking at pixels, reading your variables) and tells you what's still missing. Solved challenges get a ✓ on the lesson card.
+
+The lesson list folds into sections and has a **search box** (try "jump" or "melody"). Long lessons start with an **on this page** list of jump links, and every lesson has PREV and NEXT buttons. **Achievements** (the ★ button) mark milestones like drawing a first sprite, fixing a first crash or finishing the build-along.
 
 Then come playable carts, each with a step-by-step walkthrough:
 
@@ -49,14 +79,17 @@ Every demo game uses sound effects from the SFX tab, saves its high score with `
 
 **PUBLISH** downloads your game as a single `.html` file with the engine built in and no editors. Double-click it to play offline on Windows, Mac or Linux, send it to a friend, or upload it to a site like itch.io. **FILE → Save cart / Open cart** saves and loads the editable `.rcart.json` cart.
 
+**FILE → Share link** puts the whole cart inside a web link (compressed, usually 3 to 20 KB). Anyone who opens it can play your game and see how it's made, with nothing uploaded anywhere. Links open the [web version](https://gsalac7.github.io/Retromium/), so they work even when you made the game in the desktop app.
+
 **FILE → Save as cartridge picture** saves a PNG of a game cartridge, with your game's screen on the label. The whole cart is hidden inside the image in a private `rcRt` PNG chunk, as deflate-compressed JSON. Open it with FILE → Open cart, or drag it (or a `.json` cart) onto the page.
 
 ## Editor features
 
 - **Code**: [CodeMirror 6](https://codemirror.net) with syntax highlighting and **Vim keybindings** (toggle with VIM; `:w` saves, `:run` runs). Ctrl/Cmd+Enter runs, Esc stops, Ctrl/Cmd+S saves.
-- **Sprites**: a pixel editor with palettes and flags. Edit one sprite or a 2×2 (16×16) or 4×4 (32×32) block as a single picture, with pen, line, rectangle and fill tools, plus flip, rotate, shift, copy and paste.
-- **Map**: a tile painter with pen, rectangle, flood fill and select tools. Drag across the sheet or copy a map region to paint multi-tile stamps. Overlays show sprite flags and screen boundaries.
-- **Music**: laid out like a desktop DAW. A transport with play, stop, cycle, tempo and a bar/beat display. An arrangement with one lane per track (pulse, pulse, wave, noise), mute and solo, level meters, and regions you can add, repeat (linked), copy and drag to reorder. A piano roll where you draw, drag, stretch and delete notes, with a velocity lane and musical typing from the keyboard. An inspector for duty, volume, effects and the drawable wave shape. The classic tracker grid is still one click away. 32 patterns, 8 songs; games play them with `music(n)`.
+- **Code hints**: start typing and autocomplete lists every console function with what it does and an example. Enter fills in the arguments and Tab jumps between them. Hover a function name for its guide, and while you type inside `spr(` a bar shows `spr(n, x, y, opts?)` with the current argument highlighted.
+- **Sprites**: a pixel editor with palettes and flags. Edit one sprite or a 2×2 (16×16) or 4×4 (32×32) block as a single picture, with pen, line, rectangle and fill tools, plus flip, rotate, shift, copy and paste. An **animation preview** loops the open sprite and the ones after it at the speed you pick, with an **onion skin** (the previous frame showing faintly) and the `spr()` code to play it.
+- **Map**: a tile painter with pen, rectangle, flood fill and select tools. Drag across the sheet or copy a map region to paint multi-tile stamps. Overlays show sprite flags and screen boundaries. **RANDOM** paints a random tile from the brush in each cell, for natural-looking grass and stones. **SWAP** changes every copy of a tile at once. The **screen preview** shows the 20×18 tiles around the mouse at the console's real size.
+- **Music**: laid out like a desktop DAW. A transport with play, stop, cycle, tempo and a bar/beat display. An arrangement with one lane per track (pulse, pulse, wave, noise), mute and solo, level meters, and regions you can add, repeat (linked), copy and drag to reorder. A piano roll where you draw, drag, stretch and delete notes, with a velocity lane and musical typing from the keyboard. An inspector for duty, volume, effects and the drawable wave shape, with ready-made **instruments** (lead, pluck, soft, buzz, bell; bass, slap, pad), **drum pads** (kick, snare, hat, crash), a **BASIC BEAT** button, and **FEEL** tools (accent beats, humanize, octave up and down). The classic tracker grid is still one click away. 32 patterns, 8 songs; games play them with `music(n)`.
 - **SFX**: 32 sound effects, each drawn as a pitch curve and a volume curve (up to 32 steps) on a pulse, wave or noise voice, with presets. Games play them with `sfx(n)`.
 - **Debugger** (🐞 DEBUG): pause (F6), step one frame (F7), FPS and update/draw timings, live values from `watch(name, value)`, and hitbox outlines from `hitbox(x, y, w, h)`.
 - **Friendly errors**: when a game crashes, the log and the crash screen explain the error in plain English, with suggestions such as `Did you mean "player"?` or `The "{" opened on line 4 is never closed`.
@@ -110,6 +143,7 @@ src/
     boot-screen.js    the power-on animation
   editors/            the tools
     code-editor.js    CodeMirror editor with Vim mode and error markers
+    code-hints.js     autocomplete, hover guides and the argument helper
     learn.js          the LEARN tab: lessons, runnable examples, challenges
     sprite-editor.js  pixel editor, palettes, flags
     map-editor.js     tile painter
@@ -119,7 +153,10 @@ src/
   help/               learning helpers
     errors.js         turns error messages into plain-English hints
     checker.js        runs challenge code invisibly and grades it
+    api-docs.js       a short guide to every console function (for code hints)
   publish.js          builds the standalone .html game (a tiny bundler)
+  share.js            share links: a whole cart compressed into a URL
+  achievements.js     learning badges
   cart-png.js         cartridge pictures: carts hidden in a PNG chunk
   settings.js       themes, editor color schemes and fonts
   ui.js             dialogs, toasts and the cartridge-insert animation
@@ -127,6 +164,8 @@ src/
   demo-cart.js        the Coin Hop example game
   store.js            the cart being edited + autosave
   main.js             wires everything into the page
+electron/main.cjs     the desktop app: opens the page in its own window
+fonts/                the fonts, bundled so everything works offline
 ```
 
 Key ideas, in the order worth reading them:
@@ -152,4 +191,7 @@ Key ideas, in the order worth reading them:
 - [x] Debugger: pause, step, watch, hitboxes
 - [x] Save data, screen filters, map tools
 - [x] Friendly error messages, a screen inspector, runnable examples and checked challenges in LEARN
+- [x] Code hints, a build-along project, achievements, share links
+- [x] Sprite animation preview, map random brush and screen preview, music instruments and drums
+- [x] Desktop app (Electron) for Mac, Windows and Linux
 - [ ] Map layers / per-tile palette override

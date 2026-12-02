@@ -1,18 +1,119 @@
 {
   "name": "retromium",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "A retro fantasy console that runs in the browser: code, sprite and map editors in one.",
   "type": "module",
   "private": true,
   "scripts": {
     "dev": "python3 -m http.server 8080",
     "test": "node tests/smoke.test.js && node tests/tutorials.test.js && node tests/publish.test.js && node --no-warnings tests/features.test.js && node --no-warnings tests/help.test.js",
-    "vendor": "esbuild tools/codemirror-entry.js --bundle --format=esm --minify --outfile=vendor/codemirror.js"
+    "vendor": "esbuild tools/codemirror-entry.js --bundle --format=esm --minify --outfile=vendor/codemirror.js",
+    "app": "electron .",
+    "dist": "electron-builder",
+    "icon": "node tools/make-icon.mjs"
   },
   "devDependencies": {
     "@codemirror/lang-javascript": "^6.2.5",
     "@replit/codemirror-vim": "^6.4.0",
     "codemirror": "^6.0.2",
+    "electron": "^45.6.0",
+    "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2"
+  },
+  "main": "electron/main.cjs",
+  "author": "Retromium",
+  "homepage": "https://gsalac7.github.io/Retromium/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/gsalac7/Retromium.git"
+  },
+  "build": {
+    "appId": "io.github.gsalac7.retromium",
+    "productName": "Retromium",
+    "files": [
+      "index.html",
+      "css/**",
+      "src/**",
+      "vendor/**",
+      "fonts/**",
+      "electron/**",
+      "build/icon.png",
+      "package.json"
+    ],
+    "directories": {
+      "buildResources": "build",
+      "output": "dist"
+    },
+    "artifactName": "${productName}-${version}-${os}-${arch}.${ext}",
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "category": "public.app-category.developer-tools",
+      "icon": "build/icon.png"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "${productName}-${version}-windows-setup.${ext}"
+    },
+    "portable": {
+      "artifactName": "${productName}-${version}-windows-portable.${ext}"
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "category": "Development",
+      "icon": "build/icon.png",
+      "maintainer": "Retromium"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "gsalac7",
+      "repo": "Retromium",
+      "releaseType": "release"
+    }
   }
 }
