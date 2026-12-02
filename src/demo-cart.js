@@ -7,6 +7,7 @@
 
 import { emptyCart } from './cart.js';
 import { MAP_W } from './console/specs.js';
+import { pattern, song } from './tutorials/util.js';
 
 // Sprite art: each string is one row, each digit a palette slot (0 = transparent).
 const ART = {
@@ -51,8 +52,8 @@ function init() {
     for (let x = 0; x < LEVEL_W; x++)
       if (fget(mget(x, y), 1)) total++;
 
-  // a looping bassline on channel 2 (the wave channel)
-  play(2, "C3 . C3 G3 A3 . G3 . F3 . F3 E3 D3 . G2 .", { bpm: 150, vol: 0.5, loop: true });
+  // start song 0 (open the MUSIC tab to see and edit it!)
+  music(0);
 }
 
 // Is the map tile under pixel (px, py) solid? Solid sprites have flag 0 set.
@@ -75,7 +76,7 @@ function update() {
   // --- jump ---
   if (btnp("a") && p.onGround) {
     p.vy = -JUMP;
-    sound(0, "C5", 0.15, 0.5, { duty: 1, slide: 12 });
+    sound(1, "C5", 0.15, 0.5, { duty: 1, slide: 12 });
   }
 
   // --- gravity ---
@@ -171,6 +172,18 @@ export function demoCart() {
   }
   // a few more coins on the ground and over the pits
   for (const [x, y] of [[4, 14], [5, 14], [6, 14], [21, 11], [41, 11], [59, 14], [60, 14], [61, 14]]) put(x, y, COIN);
+
+  // song 0: two patterns. Melody on pulse 1, arpeggios on pulse 2, bass on wave, drums on noise.
+  const DRUMS = 'C2 . . . C6 . . . C2 . C2 . C6 . . . C2 . . . C6 . . . C2 . C2 . C6 . C6 .';
+  pattern(cart, 0, 0, 'E5 . . . G5 . . . C6 . . . G5 . . . A5 . . . G5 . . . E5 . . . D5 . . .', { duty: 2, vol: 10 });
+  pattern(cart, 0, 1, 'C4 E4 G4 E4 C4 E4 G4 E4 C4 E4 G4 E4 C4 E4 G4 E4 F4 A4 C5 A4 F4 A4 C5 A4 G4 B4 D5 B4 G4 B4 D5 B4', { duty: 1, vol: 5, fx: 4 });
+  pattern(cart, 0, 2, 'C3 . . . . . . . C3 . . . . . . . F2 . . . . . . . G2 . . . . . . .', { vol: 13 });
+  pattern(cart, 0, 3, DRUMS, { vol: 9, fx: 3 });
+  pattern(cart, 1, 0, 'F5 . . . A5 . . . C6 . . . A5 . . . G5 . . . F5 . . . E5 . . . D5 . . .', { duty: 2, vol: 10 });
+  pattern(cart, 1, 1, 'F4 A4 C5 A4 F4 A4 C5 A4 F4 A4 C5 A4 F4 A4 C5 A4 G4 B4 D5 B4 G4 B4 D5 B4 G4 B4 D5 B4 G4 B4 D5 B4', { duty: 1, vol: 5, fx: 4 });
+  pattern(cart, 1, 2, 'F2 . . . . . . . F2 . . . . . . . G2 . . . . . . . G2 . . . . . . .', { vol: 13 });
+  pattern(cart, 1, 3, DRUMS, { vol: 9, fx: 3 });
+  song(cart, 0, { bpm: 140, order: [0, 1] });
 
   return cart;
 }

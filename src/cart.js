@@ -6,7 +6,12 @@
 //  JSON with the arrays packed into strings, so a whole game fits in ~50KB.
 // =====================================================================
 
-import { SPRITE_COUNT, MAP_W, MAP_H, DEFAULT_PALETTES } from './console/specs.js';
+import {
+  SPRITE_COUNT, MAP_W, MAP_H, DEFAULT_PALETTES, PATTERN_COUNT, PATTERN_ROWS, CELL_BYTES, CHANNELS, SONG_COUNT, DEFAULT_WAVE,
+} from './console/specs.js';
+
+const PATTERN_BYTES = PATTERN_COUNT * CHANNELS * PATTERN_ROWS * CELL_BYTES;
+export const newSong = () => ({ bpm: 120, loop: true, order: [0] });
 
 export const CART_FORMAT = 'retromium-cart';
 export const CART_VERSION = 1;
@@ -46,6 +51,9 @@ export function emptyCart(name = 'untitled') {
     spritePal: new Uint8Array(SPRITE_COUNT),    // which palette (0-7) each sprite uses
     palettes: Uint8Array.from(DEFAULT_PALETTES.flat()), // 8 x 4 master color indices
     map: new Uint8Array(MAP_W * MAP_H),         // sprite number per tile (0 = empty)
+    patterns: new Uint8Array(PATTERN_BYTES),     // music patterns (see specs.js)
+    songs: Array.from({ length: SONG_COUNT }, newSong),
+    waveform: DEFAULT_WAVE.slice(),              // the wave channel's shape
   };
 }
 
@@ -76,6 +84,9 @@ export function toJSON(cart) {
     spritePal: digits(cart.spritePal),
     palettes: Array.from(cart.palettes),
     map: hex(cart.map),
+    patterns: hex(cart.patterns),
+    songs: cart.songs,
+    waveform: cart.waveform,
   };
 }
 
@@ -89,6 +100,16 @@ export function fromJSON(obj) {
   cart.spritePal = unpackDigits(obj.spritePal || '', SPRITE_COUNT);
   if (Array.isArray(obj.palettes) && obj.palettes.length === 32) cart.palettes = Uint8Array.from(obj.palettes, (c) => c & 31);
   cart.map = unpackHex(obj.map || '', MAP_W * MAP_H);
+  // music arrived in a later version, so older carts simply have none
+  cart.patterns = unpackHex(obj.patterns || '', PATTERN_BYTES);
+  if (Array.isArray(obj.songs)) {
+    cart.songs = cart.songs.map((def, i) => {
+      const s = obj.songs[i];
+      if (!s || !Array.isArray(s.order) || !s.order.length) return def;
+      return { bpm: Math.min(300, Math.max(40, +s.bpm || 120)), loop: s.loop !== false, order: s.order.map((n) => Math.min(PATTERN_COUNT - 1, Math.max(0, n | 0))) };
+    });
+  }
+  if (Array.isArray(obj.waveform) && obj.waveform.length === 32) cart.waveform = obj.waveform.map((v) => Math.min(15, Math.max(0, v | 0)));
   return cart;
 }
 

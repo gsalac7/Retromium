@@ -14,6 +14,11 @@ import { CartStore } from './store.js';
 import { CodeEditor } from './editors/code-editor.js';
 import { SpriteEditor } from './editors/sprite-editor.js';
 import { MapEditor } from './editors/map-editor.js';
+import { LearnPanel } from './editors/learn.js';
+import { MusicEditor } from './editors/music-editor.js';
+import { publishCart } from './publish.js';
+import { dialog, toast, insertCartAnimation } from './ui.js';
+import { loadSettings, saveSettings, applySettings, settingsForm } from './settings.js';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -26,7 +31,11 @@ const sound = new Sound();
 const bootScreen = new BootScreen(gfx);
 
 // ---------- the editors ----------
-const codeEditor = new CodeEditor(store, { textarea: $('#code'), gutter: $('#gutter') });
+const codeEditor = new CodeEditor(store, {
+  parent: $('#code-editor'),
+  onRun: () => run(),
+  onSave: () => store.saveNow(),
+});
 const spriteEditor = new SpriteEditor(store, {
   edit: $('#spr-canvas'), sheet: $('#sheet-canvas'), num: $('#spr-num'), colors: $('#spr-colors'),
   palettes: $('#palettes'), master: $('#master'), flags: $('#spr-flags'), tools: $('#spr-tools'),
@@ -34,7 +43,22 @@ const spriteEditor = new SpriteEditor(store, {
 const mapEditor = new MapEditor(store, {
   map: $('#map-canvas'), sheet: $('#map-sheet'), status: $('#map-status'), tileNum: $('#map-tile'),
 });
-const editors = { code: codeEditor, sprites: spriteEditor, map: mapEditor };
+const learnPanel = new LearnPanel({
+  list: $('#lesson-list'),
+  article: $('#lesson'),
+  onLoad: async (lesson) => {
+    const ok = await dialog({
+      title: 'INSERT CARTRIDGE?',
+      body: `This swaps out the cart you're editing. Use FILE → Save cart first if you want to keep it.`,
+      confirm: 'INSERT', cartName: lesson.title,
+    });
+    if (!ok) return;
+    await loadCart(lesson.build());
+    log(`inserted "${lesson.title}". Press RUN to play, then read along in LEARN.`, 'dim');
+  },
+});
+const musicEditor = new MusicEditor(store, $('#panel-music'), sound);
+const editors = { learn: learnPanel, code: codeEditor, sprites: spriteEditor, map: mapEditor, music: musicEditor };
 let activeTab = 'code';
 
 function showTab(name) {
@@ -120,8 +144,8 @@ window.addEventListener('keydown', (e) => {
   const mod = e.ctrlKey || e.metaKey;
   if (mod && e.key === 'Enter') { e.preventDefault(); run(); return; }
   if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); store.saveNow(); return; }
+  if (isEditable(e.target)) return; // (Esc in the editor belongs to Vim)
   if (e.key === 'Escape' && runtime.running) { e.preventDefault(); stop(); return; }
-  if (isEditable(e.target)) return;
   if (runtime.running && input.handles(e)) return; // the game gets these keys
   editors[activeTab].onKey?.(e);
 });
@@ -134,9 +158,19 @@ nameInput.addEventListener('input', () => {
   store.changed('meta');
 });
 
-function loadCart(cart) {
-  stop();
-  store.replace(cart);
+// Swap in a new cart, with the cartridge sliding into the handheld.
+async function loadCart(cart) {
+  runtime.stop();
+  sound.init();
+  await insertCartAnimation($('.device'), cart.name, () => {
+    sound.sound(3, 'C2', 0.09, 0.7, { decay: true });   // clunk!
+    store.replace(cart);
+    const screen = $('#screen');
+    screen.classList.remove('flash');
+    void screen.offsetWidth;                            // restart the CSS animation
+    screen.classList.add('flash');
+    bootScreen.start();
+  });
 }
 
 store.on((kind) => {
@@ -154,30 +188,59 @@ store.onSaved = () => {
   savedTimer = setTimeout(() => el.classList.remove('show'), 1200);
 };
 
-$('#btn-new').addEventListener('click', () => {
-  if (confirm('Start a new, empty cart?\n\nThe current cart will be replaced. Use EXPORT first if you want to keep it.')) loadCart(emptyCart());
-});
-$('#btn-demo').addEventListener('click', () => {
-  if (confirm('Load the COIN HOP demo cart?\n\nThe current cart will be replaced. Use EXPORT first if you want to keep it.')) loadCart(demoCart());
-});
-$('#btn-export').addEventListener('click', () => {
-  const blob = new Blob([JSON.stringify(toJSON(store.cart))], { type: 'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `${store.cart.name.replace(/[^a-z0-9_-]+/gi, '-') || 'cart'}.rcart.json`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-});
-$('#btn-import').addEventListener('click', () => $('#file-input').click());
+// ---------- FILE menu ----------
+const fileMenu = $('#file-menu');
+const fileList = fileMenu.querySelector('.menu-list');
+function setMenu(open) {
+  fileList.hidden = !open;
+  $('#btn-file').setAttribute('aria-expanded', String(open));
+}
+$('#btn-file').addEventListener('click', (e) => { e.stopPropagation(); setMenu(fileList.hidden); });
+document.addEventListener('click', () => setMenu(false));
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') setMenu(false); });
+
+const fileActions = {
+  async new() {
+    const ok = await dialog({
+      title: 'START A NEW CART?',
+      body: 'This swaps out the cart you\'re editing for a blank one. Use FILE → Save cart first if you want to keep it.',
+      confirm: 'NEW CART', cartName: 'untitled',
+    });
+    if (ok) loadCart(emptyCart());
+  },
+  open() { $('#file-input').click(); },
+  save() {
+    const blob = new Blob([JSON.stringify(toJSON(store.cart))], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${store.cart.name.replace(/[^a-z0-9_-]+/gi, '-') || 'cart'}.rcart.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  },
+};
+for (const item of fileList.querySelectorAll('[data-file]')) {
+  item.addEventListener('click', () => { setMenu(false); fileActions[item.dataset.file](); });
+}
 $('#file-input').addEventListener('change', async (e) => {
   const file = e.target.files[0];
   e.target.value = '';
   if (!file) return;
   try {
-    loadCart(fromJSON(JSON.parse(await file.text())));
-    log(`loaded "${store.cart.name}"`, 'dim');
+    await loadCart(fromJSON(JSON.parse(await file.text())));
+    log(`opened "${store.cart.name}"`, 'dim');
   } catch (err) {
-    alert(`Couldn't load that cart: ${err.message}`);
+    toast(`Couldn't open that cart: ${err.message}`, 'error');
+  }
+});
+
+// ---------- PUBLISH: one HTML file that plays the game anywhere ----------
+$('#btn-publish').addEventListener('click', async () => {
+  try {
+    const file = await publishCart(store.cart);
+    log(`published ${file}: double-click it to play (works offline, on any computer).`, 'dim');
+    toast(`Published ${file}. Double-click it to play!`);
+  } catch (err) {
+    toast(`Publishing failed: ${err.message}`, 'error');
   }
 });
 
@@ -193,6 +256,72 @@ MASTER_PALETTE.forEach((hex, i) => {
   s.title = hex;
   colorRef.append(s);
 });
+
+// ---------- preferences: Vim mode and dark/light theme ----------
+const vimBtn = $('#btn-vim');
+const syncVimBtn = () => vimBtn.classList.toggle('active', codeEditor.vimEnabled);
+vimBtn.addEventListener('click', () => { codeEditor.setVim(!codeEditor.vimEnabled); syncVimBtn(); });
+syncVimBtn();
+
+// Settings: app theme, editor colors, editor font
+let settings = loadSettings();
+const editorEls = () => [$('#code-editor'), $('#panel-music')];
+applySettings(settings, editorEls());
+$('#btn-settings').addEventListener('click', async () => {
+  const form = settingsForm(settings, (next) => {
+    settings = next;
+    saveSettings(settings);
+    applySettings(settings, editorEls());
+    editors[activeTab].render();
+  });
+  const done = dialog({ title: 'SETTINGS', confirm: 'DONE', cancel: null });
+  document.querySelector('.dialog h2').after(form);
+  await done;
+});
+
+// ---------- fullscreen ----------
+$('#btn-fullscreen').addEventListener('click', () => {
+  $('#screen').requestFullscreen?.().catch(() => toast('Fullscreen is not available here', 'error'));
+});
+
+// ---------- game controllers ----------
+// The joypad code (input.js) reads gamepads every frame. Here we just show which one is connected.
+function updatePadStatus() {
+  const pads = [...(navigator.getGamepads?.() || [])].filter(Boolean);
+  const el = $('#pad-status');
+  el.textContent = pads.length ? '🎮 PAD READY' : '🎮 NO PAD';
+  el.classList.toggle('on', pads.length > 0);
+  el.title = pads.length ? pads.map((p) => p.id).join('\n') : 'Plug in or press a button on a gamepad to connect it';
+}
+window.addEventListener('gamepadconnected', (e) => {
+  toast(`Controller connected: ${e.gamepad.id.split('(')[0].trim()}`);
+  updatePadStatus();
+});
+window.addEventListener('gamepaddisconnected', () => { toast('Controller disconnected'); updatePadStatus(); });
+updatePadStatus();
+
+// ---------- shell color for the handheld ----------
+const SHELLS = [
+  ['lagoon', '#39ad9f'], ['cherry', '#d8424f'], ['plum', '#7a4bb0'], ['lemon', '#f7cf3a'],
+  ['lime', '#8fcf3e'], ['pearl', '#ddd8cc'], ['graphite', '#3c3849'], ['ice', 'rgba(120, 95, 200, 0.5)'],
+];
+const device = $('.device');
+const shellPicker = $('#shell-picker');
+const shellEls = SHELLS.map(([name, color]) => {
+  const b = document.createElement('button');
+  b.className = 'shell-swatch';
+  b.style.background = color;
+  b.title = name[0].toUpperCase() + name.slice(1);
+  b.addEventListener('click', () => setShell(name));
+  shellPicker.append(b);
+  return b;
+});
+function setShell(name) {
+  device.dataset.shell = name;
+  localStorage.setItem('retromium.shell', name);
+  shellEls.forEach((el, i) => el.classList.toggle('active', SHELLS[i][0] === name));
+}
+setShell(localStorage.getItem('retromium.shell') || 'lagoon');
 
 // ---------- power on ----------
 showTab('code');

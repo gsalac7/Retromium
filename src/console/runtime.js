@@ -18,7 +18,7 @@ const STEP_MS = 1000 / FPS;
 const HEADER_LINES = 5;
 
 const GFX_FUNCS = ['cls', 'camera', 'pset', 'pget', 'line', 'rect', 'rectfill', 'circ', 'circfill',
-  'print', 'textw', 'spr', 'map', 'mget', 'mset', 'fget', 'fset', 'setpal', 'getpal'];
+  'print', 'textw', 'spr', 'map', 'mget', 'mset', 'fget', 'fset', 'setpal', 'getpal', 'sget'];
 const SOUND_FUNCS = ['sound', 'play', 'quiet', 'wave'];
 
 export function cartToRam(cart) {
@@ -28,6 +28,9 @@ export function cartToRam(cart) {
     spritePal: cart.spritePal.slice(),
     palettes: cart.palettes.slice(),
     map: cart.map.slice(),
+    patterns: cart.patterns ? cart.patterns.slice() : new Uint8Array(0),
+    songs: cart.songs ? cart.songs.map((s) => ({ ...s, order: s.order.slice() })) : [],
+    waveform: cart.waveform ? cart.waveform.slice() : null,
   };
 }
 
@@ -48,6 +51,7 @@ export class Runtime {
     this.gfx.cls(0);
     this.frame = 0;
     this.input.reset();
+    if (this.ram.waveform) this.sound.wave(this.ram.waveform);
 
     const api = this._api();
     const names = Object.keys(api);
@@ -151,6 +155,11 @@ export class Runtime {
     for (const f of GFX_FUNCS) api[f] = g[f].bind(g);
     for (const f of SOUND_FUNCS) api[f] = snd[f].bind(snd);
     Object.assign(api, {
+      // music(n) plays song n from the MUSIC tab; music() or music(-1) stops it
+      music: (n = -1) => {
+        if (n < 0 || !this.ram.songs[n]) return snd.stopMusic?.();
+        snd.playMusic?.(this.ram.songs[n], this.ram.patterns);
+      },
       btn: (b) => inp.btn(b),
       btnp: (b) => inp.btnp(b),
       t: () => this.frame / FPS,

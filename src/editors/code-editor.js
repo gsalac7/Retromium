@@ -1,108 +1,145 @@
 // =====================================================================
-//  code-editor.js: a small code editor built on a plain <textarea>
+//  code-editor.js: the code editor (CodeMirror 6 + optional Vim mode)
 // ---------------------------------------------------------------------
-//  Line numbers, Tab indents, auto-indent on Enter, error-line markers.
-//  We use document.execCommand('insertText') so the browser's own
-//  undo (Ctrl/Cmd+Z) keeps working after our edits.
+//  CodeMirror is loaded from vendor/codemirror.js, a single pre-built
+//  file (see tools/codemirror-entry.js and `npm run vendor`).
+//  Colors come from CSS variables, so the editor follows the
+//  dark/light theme automatically.
 // =====================================================================
 
-const INDENT = '  ';
+import {
+  EditorView, EditorState, Compartment, StateEffect, StateField, Decoration, Prec, keymap,
+  basicSetup, indentWithTab, javascript, HighlightStyle, syntaxHighlighting, indentUnit, tags as t,
+  vim, Vim,
+} from '../../vendor/codemirror.js';
+
+const VIM_KEY = 'retromium.vim';
+
+// ---------- syntax colors (CSS variables, defined per theme in style.css) ----------
+const highlight = HighlightStyle.define([
+  { tag: [t.keyword, t.controlKeyword, t.moduleKeyword, t.operatorKeyword], color: 'var(--syn-keyword)' },
+  { tag: [t.string, t.special(t.string), t.regexp], color: 'var(--syn-string)' },
+  { tag: [t.number, t.bool, t.null], color: 'var(--syn-number)' },
+  { tag: [t.lineComment, t.blockComment], color: 'var(--syn-comment)', fontStyle: 'italic' },
+  { tag: [t.function(t.variableName), t.function(t.propertyName)], color: 'var(--syn-function)' },
+  { tag: [t.definition(t.variableName), t.definition(t.function(t.variableName))], color: 'var(--syn-def)' },
+  { tag: t.propertyName, color: 'var(--syn-property)' },
+  { tag: [t.operator, t.punctuation, t.bracket, t.separator], color: 'var(--syn-punct)' },
+]);
+
+const theme = EditorView.theme({
+  '&': { height: '100%', color: 'var(--code-ink)', backgroundColor: 'var(--code-bg)', fontSize: 'var(--editor-size)' },
+  '&.cm-focused': { outline: 'none' },
+  '.cm-scroller': { fontFamily: 'var(--editor-font)', lineHeight: 'var(--editor-line)' },
+  '.cm-content': { caretColor: 'var(--accent)', padding: '10px 0' },
+  '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--accent)', borderLeftWidth: '2px' },
+  '.cm-fat-cursor': { background: 'var(--accent) !important', color: 'var(--code-bg) !important' },
+  '&:not(.cm-focused) .cm-fat-cursor': { background: 'none !important', outline: '1px solid var(--accent)' },
+  '.cm-gutters': { backgroundColor: 'var(--code-bg)', color: 'var(--gutter-ink)', borderRight: '2px solid var(--gutter-line)' },
+  '.cm-activeLine': { backgroundColor: 'var(--active-line)' },
+  '.cm-activeLineGutter': { backgroundColor: 'var(--active-line)', color: 'var(--ink)' },
+  '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, ::selection':
+    { backgroundColor: 'var(--selection) !important' },
+  '.cm-matchingBracket': { backgroundColor: 'var(--selection)', outline: '1px solid var(--accent)' },
+  '.cm-error-line': { backgroundColor: 'var(--error-line)' },
+  '.cm-panels': { backgroundColor: 'var(--panel)', color: 'var(--ink)', fontFamily: 'var(--mono)' },
+  '.cm-panels-bottom': { borderTop: '2px solid var(--line)' },
+  '.cm-vim-panel input': { color: 'var(--ink)', fontFamily: 'var(--mono)' },
+  '.cm-tooltip': { backgroundColor: 'var(--panel)', color: 'var(--ink)', border: '2px solid var(--line)' },
+  '.cm-tooltip-autocomplete > ul > li[aria-selected]': { backgroundColor: 'var(--accent)', color: 'var(--line)' },
+  '.cm-searchMatch': { backgroundColor: 'var(--search-match)' },
+  '.cm-foldPlaceholder': { backgroundColor: 'var(--panel-2)', color: 'var(--dim)', border: 'none' },
+});
+
+// ---------- error line highlight ----------
+const setErrorLine = StateEffect.define();
+const errorLineField = StateField.define({
+  create: () => Decoration.none,
+  update(deco, tr) {
+    deco = deco.map(tr.changes);
+    for (const e of tr.effects) {
+      if (!e.is(setErrorLine)) continue;
+      if (e.value == null || e.value > tr.state.doc.lines) deco = Decoration.none;
+      else deco = Decoration.set([Decoration.line({ class: 'cm-error-line' }).range(tr.state.doc.line(e.value).from)]);
+    }
+    return deco;
+  },
+  provide: (f) => EditorView.decorations.from(f),
+});
 
 export class CodeEditor {
-  constructor(store, { textarea, gutter }) {
+  constructor(store, { parent, onRun, onSave }) {
     this.store = store;
-    this.ta = textarea;
-    this.gutter = gutter;
-    this.errorLine = null;
-    this.lineCount = 0;
+    this.vimCompartment = new Compartment();
+    this.vimEnabled = localStorage.getItem(VIM_KEY) !== 'off'; // Vim on by default
+    this.loading = false;
 
-    this.ta.value = store.cart.code;
-    this.updateGutter();
+    // :w saves, :run runs the cart (Vim command line)
+    Vim.defineEx('write', 'w', () => onSave());
+    Vim.defineEx('run', 'run', () => onRun());
 
-    this.ta.addEventListener('input', () => {
-      this.store.cart.code = this.ta.value;
-      this.store.changed('code');
-      this.updateGutter();
+    this.view = new EditorView({
+      parent,
+      state: EditorState.create({
+        doc: store.cart.code,
+        extensions: [
+          this.vimCompartment.of(this.vimEnabled ? vim({ status: true }) : []), // must come before other keymaps
+          Prec.highest(keymap.of([
+            { key: 'Mod-Enter', run: () => { onRun(); return true; } },
+            { key: 'Mod-s', run: () => { onSave(); return true; }, preventDefault: true },
+          ])),
+          basicSetup,
+          keymap.of([indentWithTab]),
+          indentUnit.of('  '),
+          EditorState.tabSize.of(2),
+          javascript(),
+          syntaxHighlighting(highlight),
+          theme,
+          errorLineField,
+          EditorView.updateListener.of((u) => {
+            if (!u.docChanged || this.loading) return;
+            this.store.cart.code = u.state.doc.toString();
+            this.store.changed('code');
+          }),
+        ],
+      }),
     });
-    this.ta.addEventListener('scroll', () => { this.gutter.scrollTop = this.ta.scrollTop; });
-    this.ta.addEventListener('keydown', (e) => this.onKeyDown(e));
 
     store.on((kind) => {
       if (kind !== 'load') return;
-      this.ta.value = store.cart.code;
-      this.clearError();
-      this.ta.scrollTop = 0;
+      this.loading = true;
+      this.view.dispatch({
+        changes: { from: 0, to: this.view.state.doc.length, insert: store.cart.code },
+        selection: { anchor: 0 },
+        effects: setErrorLine.of(null),
+      });
+      this.loading = false;
     });
   }
 
-  render() {}
-
-  insert(text) {
-    this.ta.focus();
-    if (!document.execCommand('insertText', false, text)) {
-      this.ta.setRangeText(text, this.ta.selectionStart, this.ta.selectionEnd, 'end');
-      this.ta.dispatchEvent(new Event('input'));
-    }
+  render() {
+    this.view.requestMeasure();
   }
 
-  onKeyDown(e) {
-    const ta = this.ta;
-    const { selectionStart: start, value } = ta;
-    const lineStart = value.lastIndexOf('\n', start - 1) + 1;
-    const before = value.slice(lineStart, start);
-
-    if (e.key === 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      e.preventDefault();
-      if (e.shiftKey) {
-        // un-indent the current line
-        const n = value.slice(lineStart, lineStart + INDENT.length).match(/^ */)[0].length;
-        if (n) {
-          ta.setSelectionRange(lineStart, lineStart + n);
-          document.execCommand('delete');
-          ta.setSelectionRange(Math.max(lineStart, start - n), Math.max(lineStart, start - n));
-        }
-      } else {
-        this.insert(INDENT);
-      }
-    } else if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
-      // keep the current indentation, and indent one more level after { ( [
-      e.preventDefault();
-      let indent = before.match(/^\s*/)[0];
-      if (/[{([]\s*$/.test(before)) indent += INDENT;
-      this.insert('\n' + indent);
-    } else if (e.key === '}' && /^\s+$/.test(before) && before.length >= INDENT.length) {
-      // typing } on an indented empty line: step back one level
-      e.preventDefault();
-      ta.setSelectionRange(start - INDENT.length, start);
-      this.insert('}');
-    }
-  }
-
-  updateGutter() {
-    const count = this.ta.value.split('\n').length;
-    let html = '';
-    for (let i = 1; i <= count; i++) html += i === this.errorLine ? `<span class="err">${i}</span>` : `<span>${i}</span>`;
-    this.gutter.innerHTML = html + '<span>&nbsp;</span>';
-    this.gutter.scrollTop = this.ta.scrollTop;
+  setVim(on) {
+    this.vimEnabled = on;
+    localStorage.setItem(VIM_KEY, on ? 'on' : 'off');
+    this.view.dispatch({ effects: this.vimCompartment.reconfigure(on ? vim({ status: true }) : []) });
+    this.view.focus();
   }
 
   markError(line) {
-    this.errorLine = line;
-    this.updateGutter();
+    this.view.dispatch({ effects: setErrorLine.of(line) });
   }
 
   clearError() {
-    this.errorLine = null;
-    this.updateGutter();
+    this.view.dispatch({ effects: setErrorLine.of(null) });
   }
 
   gotoLine(line) {
-    const lines = this.ta.value.split('\n');
-    let pos = 0;
-    for (let i = 0; i < line - 1 && i < lines.length; i++) pos += lines[i].length + 1;
-    this.ta.focus();
-    this.ta.setSelectionRange(pos, pos + (lines[line - 1]?.length ?? 0));
-    const lh = parseFloat(getComputedStyle(this.ta).lineHeight) || 22;
-    this.ta.scrollTop = Math.max(0, (line - 6) * lh);
+    const doc = this.view.state.doc;
+    const l = doc.line(Math.max(1, Math.min(line, doc.lines)));
+    this.view.dispatch({ selection: { anchor: l.from }, scrollIntoView: true });
+    this.view.focus();
   }
 }

@@ -266,6 +266,17 @@ export class Gfx {
     else flags[n] = value ? flags[n] | (1 << bit) : flags[n] & ~(1 << bit);
   }
 
+  /**
+   * The palette slot (0-3) of pixel (x, y) on the sprite sheet. The sheet is
+   * 128x128 pixels: 16x16 sprites of 8x8. Use it to read sprites as textures.
+   */
+  sget(x, y) {
+    x = Math.floor(x); y = Math.floor(y);
+    if (!this.ram || x < 0 || y < 0 || x >= SHEET_COLS * TILE || y >= SHEET_COLS * TILE) return 0;
+    const n = (y >> 3) * SHEET_COLS + (x >> 3);
+    return this.ram.sprites[n * TILE * TILE + (y & 7) * TILE + (x & 7)];
+  }
+
   /** Change one color of a palette at runtime (great for flashing / fading effects). */
   setpal(p, slot, c) { this.ram.palettes[(p & 7) * 4 + (slot & 3)] = c & 31; }
   getpal(p, slot) { return this.ram.palettes[(p & 7) * 4 + (slot & 3)]; }

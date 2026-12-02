@@ -65,3 +65,21 @@ export const DEFAULT_PALETTES = [
   [5, 25, 24, 22],  // P6 purple
   [5, 13, 11, 6],   // P7 fire
 ];
+
+// Music: songs are built from PATTERNS. A pattern is 32 rows x 4 channels;
+// each cell is 4 bytes: note (0 = empty, 1 = note off, else MIDI note),
+// duty (pulse shape 0-3), volume (0-15) and effect (see FX below).
+export const PATTERN_COUNT = 32;
+export const PATTERN_ROWS = 32;
+export const CELL_BYTES = 4;
+export const SONG_COUNT = 8;
+export const ROWS_PER_BEAT = 4; // each row is a 16th note
+export const NOTE_OFF = 1;
+// Effects: 0 none, 1 slide up an octave, 2 slide down an octave, 3 fade out, 4 short (staccato)
+export const FX_NAMES = ['-', 'U', 'D', 'F', 'S'];
+
+/** Byte offset of one cell in a cart's `patterns` array. */
+export const cellIndex = (pattern, ch, row) => ((pattern * CHANNELS + ch) * PATTERN_ROWS + row) * CELL_BYTES;
+
+// The wave channel's default shape: a triangle (32 steps, 0-15).
+export const DEFAULT_WAVE = Array.from({ length: 32 }, (_, i) => (i < 16 ? i : 31 - i));

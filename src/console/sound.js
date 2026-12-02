@@ -7,9 +7,13 @@
 //
 //  Each channel plays one note at a time, just like the real chips. We use the
 //  Web Audio API: an oscillator per note, fed through a gain (volume) node.
+//
+//  Sound effects and music share the channels. When a game plays a sound
+//  effect, the music on that channel is muted ("ducked") until the effect
+//  ends, then comes back: the same trick handheld games used.
 // =====================================================================
 
-import { CHANNELS } from './specs.js';
+import { CHANNELS, PATTERN_ROWS, ROWS_PER_BEAT, NOTE_OFF, DEFAULT_WAVE, cellIndex } from './specs.js';
 
 const NOTE_OFFSETS = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 const DUTIES = [0.125, 0.25, 0.5, 0.75];
@@ -30,8 +34,9 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 export class Sound {
   constructor() {
     this.ctx = null;
-    // Default wave channel shape: a triangle, 32 steps of 0-15 (4-bit, like the real thing).
-    this.waveSamples = Array.from({ length: 32 }, (_, i) => (i < 16 ? i : 31 - i));
+    // Wave channel shape: 32 steps of 0-15 (4-bit, like the real thing).
+    this.waveSamples = DEFAULT_WAVE.slice();
+    this.song = null; // the music sequencer's state while a song plays
     this.volume = 0.5;
   }
 
@@ -48,9 +53,11 @@ export class Sound {
     this.master.gain.value = this.volume * 0.5;
     this.master.connect(ctx.destination);
     this.channels = Array.from({ length: CHANNELS }, () => {
-      const bus = ctx.createGain();
+      const bus = ctx.createGain();        // sound effects
       bus.connect(this.master);
-      return { bus, nodes: new Set(), timer: null };
+      const musicBus = ctx.createGain();   // music (muted while an effect plays)
+      musicBus.connect(this.master);
+      return { bus, musicBus, nodes: new Set(), musicNodes: new Set(), timer: null };
     });
     // Pulse waves: 64 samples high for `duty` of the cycle, low for the rest.
     this.pulseWaves = DUTIES.map((d) => this._periodicWave(Array.from({ length: 64 }, (_, i) => (i / 64 < d ? 1 : -1))));
@@ -130,12 +137,27 @@ export class Sound {
     if (!opts.decay) g.gain.setValueAtTime(v, t0 + dur - 0.01);
     g.gain.linearRampToValueAtTime(0, t0 + dur);
 
+    const set = opts.music ? chan.musicNodes : chan.nodes;
     src.connect(g);
-    g.connect(chan.bus);
+    g.connect(opts.music ? chan.musicBus : chan.bus);
     src.start(t0);
     src.stop(t0 + dur + 0.02);
-    chan.nodes.add(src);
-    src.onended = () => { chan.nodes.delete(src); g.disconnect(); };
+    set.add(src);
+    src.onended = () => { set.delete(src); g.disconnect(); };
+  }
+
+  // Mute the music on one channel from now until `until` (or until quiet(ch) if Infinity).
+  _duck(ch, until) {
+    const g = this.channels[ch].musicBus.gain, now = this.ctx.currentTime;
+    g.cancelScheduledValues(now);
+    g.setValueAtTime(0, now);
+    if (Number.isFinite(until)) g.setValueAtTime(1, until);
+  }
+
+  _unduck(ch) {
+    const g = this.channels[ch].musicBus.gain, now = this.ctx.currentTime;
+    g.cancelScheduledValues(now);
+    g.setValueAtTime(1, now);
   }
 
   /** Play a single note now. sound(ch, note, seconds, volume, { duty, slide, decay }) */
@@ -144,7 +166,9 @@ export class Sound {
     ch = clamp(ch | 0, 0, CHANNELS - 1);
     const midi = noteToMidi(note);
     this.quiet(ch);
-    this._voice(ch, midi, this.ctx.currentTime, dur, vol, opts);
+    const now = this.ctx.currentTime;
+    this._voice(ch, midi, now, dur, vol, opts);
+    this._duck(ch, now + Math.max(0.02, dur) + 0.02);
   }
 
   /**
@@ -177,12 +201,15 @@ export class Sound {
         chan.timer = setTimeout(() => schedule(t0 + total), Math.max(0, wait));
       }
     };
-    schedule(this.ctx.currentTime + 0.02);
+    const t0 = this.ctx.currentTime + 0.02;
+    this._duck(ch, loop ? Infinity : t0 + total);
+    schedule(t0);
   }
 
-  /** Stop a channel, or all channels if none given. */
+  /** Stop a channel, or all channels (and the music) if none given. */
   quiet(ch) {
     if (!this.ctx) return;
+    if (ch === undefined) this.stopMusic();
     const list = ch === undefined ? this.channels : [this.channels[clamp(ch | 0, 0, CHANNELS - 1)]];
     for (const chan of list) {
       clearTimeout(chan.timer);
@@ -190,6 +217,90 @@ export class Sound {
       for (const n of chan.nodes) { try { n.stop(); } catch { /* already stopped */ } }
       chan.nodes.clear();
     }
+    for (let c = 0; c < CHANNELS; c++) if (ch === undefined || c === clamp(ch | 0, 0, CHANNELS - 1)) this._unduck(c);
+  }
+
+  // =====================================================================
+  //  MUSIC SEQUENCER
+  //  A song is a list of patterns played in order. We turn it into a
+  //  "timeline" of note events, then a scheduler wakes up every 25ms and
+  //  books every note due in the next 0.2s on the audio clock. JavaScript
+  //  timers are jittery, the audio clock is not, so the music stays tight.
+  // =====================================================================
+
+  /** Turn a song into per-step note events: eventsAt[step] = [{ ch, midi, len, duty, vol, fx }]. */
+  static timeline(song, patterns) {
+    const steps = song.order.length * PATTERN_ROWS;
+    const eventsAt = Array.from({ length: steps }, () => []);
+    for (let ch = 0; ch < CHANNELS; ch++) {
+      let last = null;
+      for (let s = 0; s < steps; s++) {
+        const i = cellIndex(song.order[Math.floor(s / PATTERN_ROWS)], ch, s % PATTERN_ROWS);
+        const note = patterns[i];
+        if (note === 0) continue;               // empty: the previous note keeps sounding
+        if (last) last.len = s - last.start;
+        if (note === NOTE_OFF) { last = null; continue; }
+        last = { ch, start: s, len: 1, midi: note, duty: patterns[i + 1], vol: patterns[i + 2], fx: patterns[i + 3] };
+        eventsAt[s].push(last);
+      }
+      if (last) last.len = steps - last.start;  // the last note rings to the end
+    }
+    return { steps, eventsAt };
+  }
+
+  /**
+   * Play a song: { bpm, loop, order: [pattern numbers] }.
+   * onStep(orderIndex, row) is called as each row plays (for the editor's playhead).
+   */
+  playMusic(song, patterns, onStep = null) {
+    this.stopMusic();
+    if (!this.ctx || !song || !song.order.length) return;
+    const { steps, eventsAt } = Sound.timeline(song, patterns);
+    const stepDur = 60 / (song.bpm || 120) / ROWS_PER_BEAT;
+    const m = (this.song = { cursor: 0, start: this.ctx.currentTime + 0.06, timers: new Set(), interval: null, onStep });
+    const tick = () => {
+      const ahead = this.ctx.currentTime + 0.2;
+      for (;;) {
+        const t = m.start + m.cursor * stepDur;
+        if (t > ahead) break;
+        if (!song.loop && m.cursor >= steps) {
+          clearInterval(m.interval);
+          const done = setTimeout(() => { if (this.song === m) this.stopMusic(); }, (t - this.ctx.currentTime) * 1000);
+          m.timers.add(done);
+          break;
+        }
+        const s = m.cursor % steps;
+        for (const e of eventsAt[s]) {
+          let dur = e.len * stepDur - 0.005;
+          if (e.fx === 4) dur = Math.min(dur, stepDur * 0.5);   // short
+          const slide = e.fx === 1 ? 12 : e.fx === 2 ? -12 : 0;
+          this._voice(e.ch, e.midi, t, dur, e.vol / 15, { duty: e.duty, slide, decay: e.fx === 3, music: true });
+        }
+        if (onStep) {
+          const id = setTimeout(() => { m.timers.delete(id); if (this.song === m) onStep(Math.floor(s / PATTERN_ROWS), s % PATTERN_ROWS); },
+            Math.max(0, (t - this.ctx.currentTime) * 1000));
+          m.timers.add(id);
+        }
+        m.cursor++;
+      }
+    };
+    m.interval = setInterval(tick, 25);
+    tick();
+  }
+
+  get musicPlaying() { return !!this.song; }
+
+  stopMusic() {
+    const m = this.song;
+    if (!m) return;
+    this.song = null;
+    clearInterval(m.interval);
+    for (const id of m.timers) clearTimeout(id);
+    for (const chan of this.channels) {
+      for (const n of chan.musicNodes) { try { n.stop(); } catch { /* already stopped */ } }
+      chan.musicNodes.clear();
+    }
+    m.onStep?.(-1, -1);
   }
 
   /** Set the wave channel's shape: 32 numbers from 0 to 15. */

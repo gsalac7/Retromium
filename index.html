@@ -4,10 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Retromium</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect x='3' y='1' width='10' height='14' rx='1' fill='%2339ad9f'/%3E%3Crect x='4' y='2' width='8' height='6' fill='%232b2a3a'/%3E%3Crect x='5' y='3' width='6' height='4' fill='%23a8e4f8'/%3E%3Crect x='5' y='10' width='3' height='1' fill='%2322212e'/%3E%3Crect x='6' y='9' width='1' height='3' fill='%2322212e'/%3E%3Crect x='10' y='10' width='2' height='2' fill='%23c23b6e'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&family=IBM+Plex+Mono&family=JetBrains+Mono&family=Fira+Code&family=Space+Mono&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
+  <script>
+    // Apply the saved theme before anything draws (avoids a flash of the wrong colors).
+    document.documentElement.dataset.theme = localStorage.getItem('retromium.theme')
+      || (matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+  </script>
 </head>
 <body>
   <header class="topbar">
@@ -15,21 +21,31 @@
       <span>R</span><span>E</span><span>T</span><span>R</span><span>O</span><span>M</span><span>I</span><span>U</span><span>M</span>
     </div>
     <nav class="tabs">
+      <button class="pixel-btn" data-tab="learn">LEARN</button>
       <button class="pixel-btn" data-tab="code">CODE</button>
       <button class="pixel-btn" data-tab="sprites">SPRITES</button>
       <button class="pixel-btn" data-tab="map">MAP</button>
-      <button class="pixel-btn" disabled title="Music tracker: coming next!">MUSIC</button>
+      <button class="pixel-btn" data-tab="music">MUSIC</button>
     </nav>
+    <div class="prefs">
+      <button class="pixel-btn" id="btn-vim" title="Toggle Vim keybindings in the code editor">VIM</button>
+      <button class="pixel-btn" id="btn-settings" title="Themes, editor colors and fonts">⚙ SETTINGS</button>
+    </div>
     <div class="cart-info">
       <label for="cart-name">CART</label>
       <input id="cart-name" maxlength="24" spellcheck="false">
       <span id="save-status"></span>
     </div>
     <div class="cart-actions">
-      <button class="pixel-btn" id="btn-new">NEW</button>
-      <button class="pixel-btn" id="btn-demo">DEMO</button>
-      <button class="pixel-btn" id="btn-import">IMPORT</button>
-      <button class="pixel-btn" id="btn-export">EXPORT</button>
+      <div class="menu" id="file-menu">
+        <button class="pixel-btn" id="btn-file" aria-haspopup="true" aria-expanded="false">FILE ▾</button>
+        <div class="menu-list" role="menu" hidden>
+          <button role="menuitem" data-file="new">New cart</button>
+          <button role="menuitem" data-file="open">Open cart…</button>
+          <button role="menuitem" data-file="save">Save cart…</button>
+        </div>
+      </div>
+      <button class="pixel-btn run" id="btn-publish" title="Download this game as one HTML file anyone can play: no Retromium needed">PUBLISH</button>
       <input type="file" id="file-input" accept=".json,application/json" hidden>
     </div>
   </header>
@@ -37,12 +53,15 @@
   <main class="layout">
     <section class="workbench">
 
+      <!-- ================= LEARN ================= -->
+      <div class="panel" id="panel-learn" hidden>
+        <nav class="lesson-list" id="lesson-list"></nav>
+        <article class="lesson" id="lesson"></article>
+      </div>
+
       <!-- ================= CODE ================= -->
-      <div class="panel" id="panel-code">
-        <div class="code-wrap">
-          <div class="gutter" id="gutter"></div>
-          <textarea id="code" spellcheck="false" autocomplete="off" autocapitalize="off" wrap="off"></textarea>
-        </div>
+      <div class="panel" id="panel-code" hidden>
+        <div class="code-wrap" id="code-editor"></div>
         <aside class="cheatsheet">
           <h3>GAME LOOP</h3>
           <p><code>init()</code> once at start<br><code>update()</code> 60× a second<br><code>draw()</code> after each update</p>
@@ -58,10 +77,11 @@
 
           <h3>SPRITES &amp; MAP</h3>
           <p><code>spr(n,x,y,{flipX,flipY,w,h,pal})</code><br>
-          <code>map(cx,cy,sx,sy,w,h)</code><br>
+          <code>map(cx,cy,sx,sy,w,h,{opaque})</code><br>
           <code>mget(x,y)</code> <code>mset(x,y,n)</code><br>
           <code>fget(n,bit)</code> <code>fset(n,bit,on)</code><br>
-          <code>setpal(p,slot,c)</code> <code>getpal(p,slot)</code></p>
+          <code>setpal(p,slot,c)</code> <code>getpal(p,slot)</code><br>
+          <code>sget(x,y)</code> sheet pixel → slot 0-3</p>
 
           <h3>INPUT</h3>
           <p><code>btn(b)</code> held? <code>btnp(b)</code> just pressed?<br>
@@ -72,6 +92,7 @@
           <p><code>sound(ch,note,secs,vol,{duty,slide,decay})</code><br>
           <code>play(ch,"C4 E4 . G4 -",{bpm,vol,loop})</code><br>
           <code>quiet(ch)</code> <code>wave([32× 0-15])</code><br>
+          <code>music(n)</code> play song n · <code>music()</code> stop<br>
           <span class="dim">ch 0,1 pulse · 2 wave · 3 noise<br>"." rest · "-" hold</span></p>
 
           <h3>MATH &amp; MISC</h3>
@@ -83,7 +104,7 @@
           <h3>COLORS</h3>
           <div class="color-ref" id="color-ref"></div>
 
-          <p class="dim">Ctrl/Cmd+Enter run · Esc stop · Ctrl/Cmd+S save</p>
+          <p class="dim">Ctrl/Cmd+Enter run · Esc stop · Ctrl/Cmd+S save<br>Vim: <code>:w</code> save · <code>:run</code> run</p>
         </aside>
       </div>
 
@@ -139,6 +160,8 @@
           <p class="hint">Tiles use their sprite's palette.<br>In code: <code>map()</code>, <code>mget(x,y)</code>, <code>mset(x,y,n)</code>.</p>
         </div>
       </div>
+      <!-- ================= MUSIC ================= -->
+      <div class="panel music-panel" id="panel-music" hidden></div>
     </section>
 
     <!-- ================= THE HANDHELD ================= -->
@@ -172,8 +195,11 @@
       <div class="device-bar">
         <button class="pixel-btn run" id="btn-run" title="Run (Ctrl/Cmd+Enter)">▶ RUN</button>
         <button class="pixel-btn" id="btn-stop" title="Stop (Esc)">■ STOP</button>
+        <button class="pixel-btn" id="btn-fullscreen" title="Play fullscreen (Esc to exit)">⛶ FULL</button>
         <label class="volume">VOL <input type="range" id="volume" min="0" max="1" step="0.05" value="0.5"></label>
+        <span class="pad-status" id="pad-status" title="Plug in or press a button on a gamepad to connect it">🎮 NO PAD</span>
       </div>
+      <div class="shell-picker" id="shell-picker">SHELL</div>
       <div class="log" id="log"></div>
     </aside>
   </main>
