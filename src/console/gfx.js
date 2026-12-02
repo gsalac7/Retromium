@@ -264,6 +264,8 @@ export class Gfx {
    */
   map(cx = 0, cy = 0, sx = 0, sy = 0, w = MAP_W, h = MAP_H, opts = {}) {
     if (!this.ram) return;
+    // remembered so the screen inspector can tell which tile is under the mouse
+    this.lastMap = { cx, cy, sx, sy, w, h, camX: this.camX, camY: this.camY };
     const ox = this._sx(sx), oy = this._sy(sy);
     // Only loop over the tiles that can actually be on screen.
     const i0 = Math.max(0, Math.floor(-ox / TILE)), i1 = Math.min(w, Math.ceil((W - ox) / TILE));

@@ -56,8 +56,10 @@ export class Sound {
       const bus = ctx.createGain();        // sound effects
       bus.connect(this.master);
       const musicBus = ctx.createGain();   // music (muted while an effect plays)
-      musicBus.connect(this.master);
-      return { bus, musicBus, nodes: new Set(), musicNodes: new Set(), timer: null };
+      const mix = ctx.createGain();        // the music editor's mute/solo
+      musicBus.connect(mix);
+      mix.connect(this.master);
+      return { bus, musicBus, mix, nodes: new Set(), musicNodes: new Set(), timer: null };
     });
     // Pulse waves: 64 samples high for `duty` of the cycle, low for the rest.
     this.pulseWaves = DUTIES.map((d) => this._periodicWave(Array.from({ length: 64 }, (_, i) => (i / 64 < d ? 1 : -1))));
@@ -289,6 +291,12 @@ export class Sound {
   }
 
   get musicPlaying() { return !!this.song; }
+
+  /** The music editor's mixer: 1 = normal, 0 = muted. Only affects music, not sound effects. */
+  setMusicMix(ch, gain) {
+    if (!this.ctx) return;
+    this.channels[ch].mix.gain.setValueAtTime(gain, this.ctx.currentTime);
+  }
 
   stopMusic() {
     const m = this.song;

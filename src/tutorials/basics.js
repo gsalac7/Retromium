@@ -4,7 +4,15 @@
 //  examples you can paste into the CODE tab and try.
 // =====================================================================
 
-const lesson = (id, title, summary, doc) => ({ id, title, genre: 'Basics', level: 'Read me', summary, doc });
+import { CHALLENGES } from './challenges.js';
+
+// A reading lesson. Its challenges (if any) go at the end, under "Your turn".
+const lesson = (id, title, summary, doc) => ({
+  id, title, genre: 'Basics', level: 'Read me', summary,
+  doc: CHALLENGES[id]
+    ? [...doc, ['h2', 'Your turn'], ['p', 'Edit the code, press <b>▶ RUN</b> to try it on the console, then <b>✓ CHECK</b> to see if it\'s solved. Your code is kept, so you can come back later.'], ...CHALLENGES[id].map((c) => ['challenge', c])]
+    : doc,
+});
 
 export const BASICS = [
   lesson('b-what', 'What is a game?', 'The game loop, and the three things every game does 60 times a second.', [
@@ -25,7 +33,7 @@ function draw()   { /* after each update: paint the picture */ }`],
 
     ['h2', 'The game remembers things in variables'],
     ['p', 'Between frames, the game needs to remember where everything is: the hero\'s position, the score, how many lives are left. Those memories are <b>variables</b>. The whole "world" of a game is really just a bunch of numbers that <code>update()</code> changes a little every frame.'],
-    ['code', `let x = 10;                 // the hero's position
+    ['try', `let x = 10;                 // the hero's position
 
 function update() {
   if (btn("right")) x += 1;  // holding right? move 1 pixel
@@ -35,7 +43,7 @@ function draw() {
   cls(0);                    // wipe last frame's picture
   rectfill(x, 60, 8, 8, 8);  // a red square where the hero is
 }`],
-    ['p', 'Paste that into the CODE tab (replace everything), press <b>RUN</b>, and hold the right arrow. You just made something move: that\'s the heart of every game.'],
+    ['p', 'Press <b>▶ RUN</b> on the example above and hold the right arrow. (Examples with a RUN button are editable: change a number and run it again! They never touch your own cart.) You just made something move: that\'s the heart of every game.'],
 
     ['h2', 'Why 60 times a second?'],
     ['p', 'Fewer pictures per second looks choppy; 60 is smooth on almost every screen. Retromium calls <code>update()</code> exactly 60 times a second on every computer, so "1 pixel per frame" is always 60 pixels per second. Because of this, games often measure time in <b>frames</b>: 60 frames is one second, 30 is half a second.'],
@@ -53,13 +61,13 @@ function draw() {
       '<code>(0, 0)</code> is the top-left corner. <code>(159, 143)</code> is the bottom-right.',
     ]],
     ['tip', 'In school maths, y goes <i>up</i>. On screens it goes <b>down</b>. So moving up means <i>subtracting</i> from y: <code>y -= 1</code>. Almost every beginner trips on this once!'],
-    ['code', `pset(0, 0, 8);        // one red pixel in the top-left corner
+    ['try', `pset(0, 0, 8);        // one red pixel in the top-left corner
 pset(80, 72, 5);      // one white pixel in the middle
 line(0, 143, 159, 0, 12);   // a yellow line from bottom-left to top-right`],
 
     ['h2', 'Colors are numbers'],
     ['p', 'Retromium has 32 colors, numbered 0 to 31. You can see them all in the COLORS chart at the bottom of the cheat sheet in the CODE tab. Every drawing function takes a color number as its last argument:'],
-    ['code', `cls(1);                        // fill the screen with color 1 (dark gray)
+    ['try', `cls(1);                        // fill the screen with color 1 (dark gray)
 rectfill(10, 10, 30, 20, 8);   // x, y, width, height, color: a red box
 circfill(80, 72, 15, 12);      // center x, center y, radius, color: a yellow ball
 print("HI!", 70, 100, 5);      // text, x, y, color`],
@@ -134,7 +142,7 @@ function distance(x1, y1, x2, y2) {
     ['p', 'Functions keep code tidy: you write the "how" once and then just say <code>hurt(1)</code> wherever it\'s needed. <code>init</code>, <code>update</code> and <code>draw</code> are functions too; Retromium calls them for you.'],
 
     ['h2', 'Loops: doing something many times'],
-    ['code', `for (let i = 0; i < 10; i++) {
+    ['try', `for (let i = 0; i < 10; i++) {
   circfill(10 + i * 14, 72, 5, 12);   // 10 coins in a row
 }`],
     ['p', 'Read it as: start <code>i</code> at 0; while <code>i</code> is less than 10, run the block, then add 1 to <code>i</code>. Loops are how you draw rows of things or check every enemy.'],
@@ -200,7 +208,23 @@ function update() {
   y += vy;
   if (y > 100) { y = 100; vy = 0; }      // landed on the "ground"
 }`],
-    ['p', 'Try changing <code>GRAVITY</code> to 0.1 (moon jump) or 0.5 (heavy). Tiny numbers make big differences in how a game feels.'],
+    ['p', 'Here it is as a complete game you can run. Press Z to jump. Try changing <code>GRAVITY</code> to 0.1 (moon jump) or 0.5 (heavy). Tiny numbers make big differences in how a game feels.'],
+    ['try', `const GRAVITY = 0.25;
+let y = 100, vy = 0;
+
+function update() {
+  if (btnp("a") && y >= 100) vy = -5;
+  vy += GRAVITY;
+  y += vy;
+  if (y > 100) { y = 100; vy = 0; }
+}
+
+function draw() {
+  cls(18);
+  rectfill(0, 108, 160, 36, 15);
+  rectfill(76, y, 8, 8, 8);
+  print("Z TO JUMP", 62, 4, 5);
+}`],
 
     ['h2', 'Speeding up and slowing down'],
     ['p', 'Characters that start and stop instantly feel stiff. Instead, push the velocity towards a target speed, and use <b>friction</b> to slow down when no button is held:'],
@@ -349,6 +373,25 @@ for (let i = 0; i < 12; i++) {
 }
 // update: move each, count down its life, remove dead ones
 // draw:   pset(p.x, p.y, 12) for each`],
+    ['p', 'And the whole thing, running. Press Z for a burst:'],
+    ['try', `let parts = [];
+
+function update() {
+  if (btnp("a")) {
+    for (let i = 0; i < 30; i++) {
+      const a = rnd(PI * 2), speed = rnd(2);
+      parts.push({ x: 80, y: 72, vx: cos(a) * speed, vy: sin(a) * speed, life: 20 + rndi(20) });
+    }
+  }
+  for (const p of parts) { p.x += p.vx; p.y += p.vy; p.vy += 0.03; p.life--; }
+  parts = parts.filter((p) => p.life > 0);
+}
+
+function draw() {
+  cls(0);
+  for (const p of parts) pset(p.x, p.y, p.life > 15 ? 12 : p.life > 6 ? 11 : 10);
+  print("Z: BOOM", 66, 4, 5);
+}`],
     ['tip', 'Add juice <b>after</b> the game works. A dull game with good rules can be made fun; a juicy game with broken rules can\'t.'],
 
     ['h2', 'Forgiveness'],
@@ -378,7 +421,8 @@ for (let i = 0; i < 12; i++) {
     ]],
 
     ['h2', 'MUSIC'],
-    ['p', 'A <b>tracker</b>: a grid where time runs downwards, with one column per sound channel. Type notes with your keyboard like a piano (Z S X D C... for the lower octave). Patterns are 32 rows long; a song plays a list of patterns in order. In code, <code>music(0)</code> plays song 0 and <code>music()</code> stops.'],
+    ['p', 'Laid out like the music apps professionals use (a <b>DAW</b>, "digital audio workstation"). Along the top is the <b>transport</b>: play, stop, cycle and tempo. Below it, the <b>arrangement</b> has one lane per track (the 4 sound channels), with <b>regions</b> laid out from left to right; the song plays them in order. Click a region and its notes open in the <b>piano roll</b>: pitch up the side, time across. Click to add a note, drag to move or stretch it, right-click to delete it. The <b>velocity</b> lane underneath sets how loud each note is. You can also type notes like a piano (Z S X D C... for the lower octave).'],
+    ['p', 'Each region is a <b>pattern</b> (2 bars for all 4 tracks). Regions with the same number are <b>linked</b>: change one and every copy changes, which is handy for a chorus that repeats. Use COPY when you want a variation instead. Prefer the old-school grid? Switch to TRACKER. In code, <code>music(0)</code> plays song 0 and <code>music()</code> stops.'],
 
     ['h2', 'SFX'],
     ['p', 'Sound effects, drawn rather than composed. Each effect is up to 32 <b>steps</b>; drag on PITCH to draw the tune and on VOLUME to shape the loudness. Pick a sound (pulse waves sound bright and buzzy, NOISE is for hits and explosions) and a SPEED. The PRESETS buttons give you a starting point: try LASER, then drag the pitch line to make it your own.'],
@@ -604,7 +648,9 @@ if (score > best) {
       ['<b>Sprite sheet</b>', 'All of a game\'s sprites arranged in one big grid.'],
       ['<b>State machine</b>', 'Something that is always in one of a few states, with rules for switching.'],
       ['<b>Tile / tilemap</b>', 'A grid of small images that make up a level.'],
-      ['<b>Tracker</b>', 'A music editor where time runs down a grid of notes.'],
+      ['<b>DAW</b>', 'Digital audio workstation: a music app with tracks, regions and a piano roll, like the MUSIC tab.'],
+      ['<b>Piano roll</b>', 'A music editor where notes are bars: higher notes higher up, longer notes longer.'],
+      ['<b>Tracker</b>', 'A music editor where time runs down a grid of notes (the MUSIC tab\'s TRACKER view).'],
       ['<b>Tunnelling</b>', 'A fast object passing through a thin wall between two frames.'],
       ['<b>Utility AI</b>', 'AI that scores every possible action and picks the best (see Starforge).'],
     ]],

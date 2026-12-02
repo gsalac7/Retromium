@@ -9,6 +9,7 @@
 //     no matter how fast the monitor refreshes, then draw() and present.
 // =====================================================================
 
+import { explainError } from '../help/errors.js';
 import { SCREEN_W, SCREEN_H, FPS } from './specs.js';
 
 const STEP_MS = 1000 / FPS;
@@ -65,7 +66,9 @@ export class Runtime {
   boot(cart) {
     this.stop();
     this.ram = cartToRam(cart);
+    this.code = cart.code;
     this.gfx.ram = this.ram;
+    this.gfx.lastMap = null;
     this.gfx.camera(0, 0);
     this.gfx.cls(0);
     this.frame = 0;
@@ -190,17 +193,21 @@ export class Runtime {
     this.stop();
     const message = `${e?.name || 'Error'}: ${e?.message ?? e}`;
     const line = errorLine(e);
-    this.onError({ message, line });
-    this._drawError(message, line);
+    // a plain-English explanation, e.g. "Did you mean player?"
+    const hint = explainError(message, this.code, Object.keys(this._api()));
+    this.onError({ message, line, hint });
+    this._drawError(message, line, hint);
   }
 
-  _drawError(message, line) {
+  _drawError(message, line, hint) {
     const g = this.gfx;
     g.camera(0, 0);
     g.cls(22);
     g.rectfill(0, 0, SCREEN_W, 11, 7);
     g.print('CART CRASHED' + (line ? `  LINE ${line}` : ''), 4, 3, 5);
-    wrap(message, 38).slice(0, 15).forEach((l, i) => g.print(l, 4, 18 + i * 7, 25));
+    const msg = wrap(message, 38).slice(0, 6);
+    msg.forEach((l, i) => g.print(l, 4, 18 + i * 7, 25));
+    if (hint) wrap(hint, 38).slice(0, 13 - msg.length).forEach((l, i) => g.print(l, 4, 25 + (msg.length + i) * 7, 12));
     g.print('FIX THE CODE, THEN PRESS RUN', 4, SCREEN_H - 10, 24);
     g.present();
   }

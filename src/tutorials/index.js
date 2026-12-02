@@ -14,7 +14,11 @@ import { lesson as burrow } from './burrow.js';
 import { lesson as starforge } from './starforge.js';
 import { lesson as kart } from './kart-kid.js';
 import { lesson as rhythm } from './rhythm-ranger.js';
+import { lesson as wisp } from './wisp-warden.js';
+import { lesson as cogworks } from './cogworks.js';
 import { BASICS } from './basics.js';
+import { ART_SOUND } from './art-sound.js';
+import { TIPS } from './tips.js';
 
 const gettingStarted = {
   id: 'start',
@@ -145,8 +149,10 @@ print("SCORE " + score, 2, 2, 5);`],
 // The LEARN tab's list, in sections.
 export const SECTIONS = [
   { title: 'BASICS: START HERE', lessons: BASICS },
+  { title: 'TIPS AND TRICKS', lessons: TIPS },
+  { title: 'ART AND SOUND: SPRITES, SFX, MUSIC', lessons: ART_SOUND },
   { title: 'TUTORIAL GAMES', lessons: [gettingStarted, shmup, platformer, adventure, rpg, raycaster] },
-  { title: 'DEMO GAMES', lessons: [bricklight, tetrabyte, pipes, runner, burrow, starforge, kart, rhythm] },
+  { title: 'DEMO GAMES', lessons: [bricklight, tetrabyte, pipes, runner, burrow, starforge, kart, rhythm, wisp, cogworks] },
 ];
 
 // Every lesson, in order. Lessons without build() are reading only.

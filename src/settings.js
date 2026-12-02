@@ -77,7 +77,7 @@ export const FONTS = {
 };
 
 const KEY = 'retromium.settings';
-const DEFAULTS = { theme: 'midnight', editorScheme: 'match', font: 'vt323', fontSize: 20, filter: 'none' };
+const DEFAULTS = { theme: 'midnight', editorScheme: 'match', font: 'vt323', fontSize: 20, uiFont: true, filter: 'none' };
 
 // Screen filters: how the handheld's screen looks (see gfx.js setFilter and the CSS).
 export const FILTERS = {
@@ -120,6 +120,17 @@ export function applySettings(s, editorEls) {
   root.style.setProperty('--editor-font', font.css);
   root.style.setProperty('--editor-size', `${s.fontSize}px`);
   root.style.setProperty('--editor-line', `${Math.round(s.fontSize * 1.35)}px`);
+
+  // "Use it everywhere": menus, buttons and lessons switch to the same font, for easier reading.
+  // The UI was sized for two pixel fonts (tiny Press Start 2P and small-looking VT323), so
+  // font-size-adjust (see style.css) scales the new font to a comparable, readable size.
+  const everywhere = s.uiFont && s.font !== 'vt323';
+  const set = (k, v) => (everywhere ? root.style.setProperty(k, v) : root.style.removeProperty(k));
+  set('--pixel', font.css);
+  set('--mono', font.css);
+  set('--pixel-adjust', '0.85');
+  set('--mono-adjust', '0.42');
+  root.classList.toggle('ui-font', everywhere);
 }
 
 /** Build the settings form inside a container. onChange(newSettings) fires on every change. */
@@ -131,7 +142,8 @@ export function settingsForm(s, onChange) {
   el.innerHTML = `
     <label>APP THEME<select data-k="theme">${opt(THEMES, s.theme)}</select></label>
     <label>EDITOR COLORS<select data-k="editorScheme">${opt(THEMES, s.editorScheme, `<option value="match"${s.editorScheme === 'match' ? ' selected' : ''}>Match app theme</option>`)}</select></label>
-    <label>EDITOR FONT<select data-k="font">${opt(FONTS, s.font)}</select></label>
+    <label>FONT<select data-k="font">${opt(FONTS, s.font)}</select></label>
+    <label class="check"><input type="checkbox" data-k="uiFont"${s.uiFont ? ' checked' : ''}> USE THIS FONT EVERYWHERE (menus, buttons, lessons), not just in the code editor. Easier to read!</label>
     <label>FONT SIZE <span data-out="size">${s.fontSize}px</span><input type="range" min="10" max="30" data-k="fontSize" value="${s.fontSize}"></label>
     <label>SCREEN FILTER<select data-k="filter">${opt(FILTERS, s.filter)}</select></label>
     <div class="theme-swatches">${Object.entries(THEMES).map(([k, t]) => `<button class="theme-swatch" data-theme-pick="${k}" title="${t.label}" style="background:${t.bg};border-color:${t.accent}"><span style="background:${t.accent}"></span><span style="background:${t['accent-2']}"></span><span style="background:${t['syn-keyword']}"></span></button>`).join('')}</div>`;
@@ -143,7 +155,7 @@ export function settingsForm(s, onChange) {
   };
   el.addEventListener('input', (e) => {
     const k = e.target.dataset.k;
-    if (k) update(k, k === 'fontSize' ? +e.target.value : e.target.value);
+    if (k) update(k, k === 'fontSize' ? +e.target.value : e.target.type === 'checkbox' ? e.target.checked : e.target.value);
   });
   el.addEventListener('click', (e) => {
     const pick = e.target.closest('[data-theme-pick]')?.dataset.themePick;

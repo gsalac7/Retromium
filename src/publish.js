@@ -13,7 +13,9 @@
 import { SCREEN_W, SCREEN_H } from './console/specs.js';
 
 // Order matters: each file only uses names from the files before it.
-const ENGINE_FILES = ['specs.js', 'font.js', 'gfx.js', 'input.js', 'sound.js', 'runtime.js'];
+// (Paths are relative to src/. errors.js gives crashed games their friendly hints.)
+export const ENGINE_FILES = ['console/specs.js', 'console/font.js', 'console/gfx.js', 'console/input.js',
+  'console/sound.js', 'help/errors.js', 'console/runtime.js'];
 
 /** Strip ES module syntax so several files can share one script scope. */
 export function stripModule(src) {
@@ -34,7 +36,7 @@ export function bundleEngine(sources) {
 
 export async function fetchEngineSources() {
   return Promise.all(ENGINE_FILES.map(async (f) => {
-    const res = await fetch(new URL(`./console/${f}`, import.meta.url));
+    const res = await fetch(new URL(`./${f}`, import.meta.url));
     if (!res.ok) throw new Error(`Couldn't read engine file ${f}`);
     return res.text();
   }));

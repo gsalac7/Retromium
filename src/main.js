@@ -59,6 +59,8 @@ const learnPanel = new LearnPanel({
     await loadCart(lesson.build());
     log(`inserted "${lesson.title}". Press RUN to play, then read along in LEARN.`, 'dim');
   },
+  onTry: (code, label) => run({ ...store.cart, code }, label),
+  getCart: () => store.cart,
 });
 const musicEditor = new MusicEditor(store, $('#panel-music'), sound);
 const sfxEditor = new SfxEditor(store, $('#panel-sfx'), sound);
@@ -94,9 +96,12 @@ const clearLog = () => { logEl.innerHTML = ''; };
 const runtime = new Runtime({
   gfx, input, sound,
   onLog: (text) => log(text),
-  onError: ({ message, line }) => {
-    log(message + (line ? `  (line ${line})` : ''), 'error', line);
-    if (line) codeEditor.markError(line);
+  onError: ({ message, line, hint }) => {
+    // a crash in a LEARN example has nothing to do with the cart's code, so no jump-to-line links
+    const cartLine = runningExample ? null : line;
+    log(message + (line ? `  (line ${line})` : ''), 'error', cartLine);
+    if (hint) log('💡 ' + hint, 'hint', cartLine);
+    if (cartLine) codeEditor.markError(cartLine);
   },
   onState: (running) => {
     document.body.classList.toggle('running', running);
@@ -107,14 +112,20 @@ const runtime = new Runtime({
   },
 });
 
-function run() {
+// What's in the console: the cart, or an example from the LEARN tab?
+let runningExample = false;
+
+/** Run the cart (or, from the LEARN tab, some example code with the cart's sprites and sounds). */
+function run(cart = store.cart, example = null) {
+  runningExample = !!example;
   sound.init();
   sound.setVolume(+$('#volume').value);
   codeEditor.clearError();
   clearLog();
   bootScreen.stop();
   document.activeElement?.blur?.(); // so arrow keys go to the game, not the editor
-  if (runtime.boot(store.cart)) log(`▶ running "${store.cart.name}"`, 'dim');
+  if (example) log(`▶ running the ${example} (your cart is unchanged: press RUN to play it)`, 'dim');
+  if (runtime.boot(cart) && !example) log(`▶ running "${cart.name}"`, 'dim');
 }
 
 function stop() {
@@ -122,7 +133,7 @@ function stop() {
   bootScreen.start();
 }
 
-$('#btn-run').addEventListener('click', run);
+$('#btn-run').addEventListener('click', () => run());
 $('#btn-stop').addEventListener('click', stop);
 $('#volume').addEventListener('input', (e) => sound.setVolume(+e.target.value));
 
@@ -188,6 +199,39 @@ function renderDebug() {
 }
 const escapeHtml = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 setInterval(renderDebug, 200);
+
+// ---------- screen inspector ----------
+// Hover over the screen to see which pixel, color and map tile is under the mouse.
+// It reads the last finished frame, so it works while the game is paused too.
+const screenEl = $('#screen');
+const inspectEl = document.createElement('div');
+inspectEl.className = 'inspector';
+inspectEl.hidden = true;
+document.body.append(inspectEl);
+$('#screen-wrap').addEventListener('mouseleave', () => { inspectEl.hidden = true; });
+$('#screen-wrap').addEventListener('mousemove', (e) => {
+  const r = screenEl.getBoundingClientRect();
+  const x = Math.floor(((e.clientX - r.left) / r.width) * 160);
+  const y = Math.floor(((e.clientY - r.top) / r.height) * 144);
+  if (x < 0 || y < 0 || x >= 160 || y >= 144) { inspectEl.hidden = true; return; }
+  const c = gfx.fb[y * 160 + x];
+  const lines = [`<b>x ${x}  y ${y}</b>`, `<span class="sw" style="background:${MASTER_PALETTE[c]}"></span> color ${c}`];
+  const m = runtime.running && gfx.lastMap;
+  if (m) {
+    const wx = x + m.camX, wy = y + m.camY;
+    if (m.camX || m.camY) lines[0] += `<br>world x ${wx}  y ${wy}`;
+    const i = Math.floor((wx - m.sx) / 8), j = Math.floor((wy - m.sy) / 8);
+    if (i >= 0 && j >= 0 && i < m.w && j < m.h) {
+      const tx = m.cx + i, ty = m.cy + j, n = gfx.mget(tx, ty), f = gfx.fget(n);
+      const on = [0, 1, 2, 3, 4, 5, 6, 7].filter((b) => (f >> b) & 1);
+      lines.push(`tile ${tx},${ty} → sprite ${n}` + (on.length ? `<br>flags ${on.join(' ')}` : ''));
+    }
+  }
+  inspectEl.innerHTML = lines.join('<br>');
+  inspectEl.hidden = false;
+  inspectEl.style.left = `${Math.min(e.clientX + 14, window.innerWidth - inspectEl.offsetWidth - 4)}px`;
+  inspectEl.style.top = `${e.clientY + 14}px`;
+});
 
 // ---------- keyboard shortcuts ----------
 window.addEventListener('keydown', (e) => {
