@@ -8,7 +8,12 @@
 //  The BRUSH can be one tile or a block of tiles (a "stamp"): drag
 //  across the sheet, or SELECT part of the map and copy it.
 //  Tools: PEN paints the brush, RECT fills a rectangle with it, FILL
-//  floods a connected area, SELECT picks a region to copy/cut/delete.
+//  floods a connected area, SWAP changes every copy of one tile on the
+//  whole map, SELECT picks a region to copy/cut/delete.
+//  RANDOM: with a brush of several tiles, each cell gets one of them at
+//  random (grass, flowers and stones mixed), so big areas look natural.
+//  The SCREEN PREVIEW shows the 20×18 tiles around the mouse at the real
+//  console size: exactly what fits on the player's screen.
 // =====================================================================
 
 import { MAP_W, MAP_H, SCREEN_W, SCREEN_H, TILE, SHEET_COLS } from '../console/specs.js';
@@ -22,7 +27,7 @@ const SCALE = 2;     // zoom
 const SHEET_SCALE = 2;
 const SCREEN_TILES_X = SCREEN_W / TILE; // 20
 const SCREEN_TILES_Y = SCREEN_H / TILE; // 18
-const TOOL_KEYS = { p: 'pen', r: 'rect', f: 'fill', s: 'select' };
+const TOOL_KEYS = { p: 'pen', r: 'rect', f: 'fill', w: 'swap', s: 'select' };
 
 const norm = (a, b) => ({ x0: Math.min(a.x, b.x), y0: Math.min(a.y, b.y), x1: Math.max(a.x, b.x), y1: Math.max(a.y, b.y) });
 
@@ -39,6 +44,8 @@ export class MapEditor {
     this.sel = null;           // selected region {x0,y0,x1,y1}
     this.showFlags = false;
     this.showScreens = true;
+    this.random = false;       // RANDOM: each cell gets a random tile from the brush
+    this.seed = 1;             // new for every stroke, so a dragged rectangle doesn't flicker
     this.undoStack = [];
     this.wheel = { x: 0, y: 0 };
 
@@ -46,6 +53,10 @@ export class MapEditor {
     this.sctx = els.sheet.getContext('2d');
     this.surf = new PixelSurface(VIEW_W * TILE, VIEW_H * TILE);
     this.sheetSurf = new PixelSurface(128, 128);
+    if (els.preview) {
+      this.pctx = els.preview.getContext('2d');
+      this.previewSurf = new PixelSurface(SCREEN_W, SCREEN_H);
+    }
 
     this.bindEvents();
     store.on((kind) => {
@@ -79,8 +90,10 @@ export class MapEditor {
         return;
       }
       this.snapshot();
+      this.seed = (this.seed + 1) % 100000;
       this.drag = { start: p, erase, before: this.cart.map.slice() };
       if (this.tool === 'fill') { this.flood(p.x, p.y, erase); this.finish(); return; }
+      if (this.tool === 'swap') { this.swapAll(p.x, p.y, erase); this.finish(); return; }
       this.applyDrag(p);
     });
     map.addEventListener('pointermove', (e) => {
@@ -156,11 +169,20 @@ export class MapEditor {
   // Which brush tile belongs at map cell (x, y), when the pattern starts at (ox, oy).
   brushAt(x, y, ox, oy) {
     const { w, h, tiles } = this.brush;
+    if (this.random && tiles.length > 1) return tiles[this.pick(x, y) % tiles.length];
     const i = ((x - ox) % w + w) % w, j = ((y - oy) % h + h) % h;
     return tiles[j * w + i];
   }
 
+  // A random-looking number for a map cell that stays the same for the whole stroke.
+  pick(x, y) {
+    let n = (x * 374761393 + y * 668265263 + this.seed * 2246822519) | 0;
+    n = Math.imul(n ^ (n >>> 13), 1274126177);
+    return (n ^ (n >>> 16)) >>> 0;
+  }
+
   stamp(x, y, erase) {
+    if (this.random && this.brush.tiles.length > 1) { this.put(x, y, erase ? 0 : this.brushAt(x, y, 0, 0)); return; }
     const { w, h, tiles } = this.brush;
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.put(x + i, y + j, erase ? 0 : tiles[j * w + i]);
   }
@@ -207,6 +229,14 @@ export class MapEditor {
     }
   }
 
+  // Swap: every tile on the map matching the one clicked becomes the brush (or empty).
+  swapAll(sx, sy, erase) {
+    const target = this.get(sx, sy);
+    for (let k = 0; k < MAP_W * MAP_H; k++) {
+      if (this.cart.map[k] === target) this.cart.map[k] = erase ? 0 : this.brushAt(k % MAP_W, Math.floor(k / MAP_W), sx, sy);
+    }
+  }
+
   // ---------- selection ----------
 
   copySelection() {
@@ -238,6 +268,8 @@ export class MapEditor {
       this.showFlags = !this.showFlags;
     } else if (act === 'screens') {
       this.showScreens = !this.showScreens;
+    } else if (act === 'random') {
+      this.random = !this.random;
     } else if (act === 'undo') {
       this.undo();
       return;
@@ -283,6 +315,7 @@ export class MapEditor {
     else if (e.key === ']') { this.setTile((this.tile + 1) % 256); this.render(); }
     else if (TOOL_KEYS[k]) { this.tool = TOOL_KEYS[k]; this.render(); }
     else if (k === 'g') this.action('flags');
+    else if (k === 'm') this.action('random');
   }
 
   // ---------- drawing ----------
@@ -299,11 +332,13 @@ export class MapEditor {
       for (const el of tools.querySelectorAll('[data-tool]')) el.classList.toggle('active', el.dataset.tool === this.tool);
       tools.querySelector('[data-act=flags]')?.classList.toggle('active', this.showFlags);
       tools.querySelector('[data-act=screens]')?.classList.toggle('active', this.showScreens);
+      tools.querySelector('[data-act=random]')?.classList.toggle('active', this.random);
     }
     this.renderStatus();
   }
 
   renderMap() {
+    this.renderPreview();
     const { surf, mctx: ctx } = this;
     for (let j = 0; j < VIEW_H; j++) {
       for (let i = 0; i < VIEW_W; i++) {
@@ -394,6 +429,25 @@ export class MapEditor {
       ctx.strokeStyle = '#fbf7f3';
       ctx.strokeRect(hx + 0.5, hy + 0.5, gw * cell - 1, gh * cell - 1);
     }
+  }
+
+  // The screen-sized area around the mouse (or the view's top-left), at the real console size.
+  renderPreview() {
+    if (!this.pctx) return;
+    const h = this.hover ?? { x: this.vx + SCREEN_TILES_X / 2, y: this.vy + SCREEN_TILES_Y / 2 };
+    const x0 = Math.max(0, Math.min(MAP_W - SCREEN_TILES_X, h.x - SCREEN_TILES_X / 2));
+    const y0 = Math.max(0, Math.min(MAP_H - SCREEN_TILES_Y, h.y - Math.floor(SCREEN_TILES_Y / 2)));
+    const surf = this.previewSurf;
+    for (let j = 0; j < SCREEN_TILES_Y; j++) {
+      for (let i = 0; i < SCREEN_TILES_X; i++) {
+        const t = this.get(x0 + i, y0 + j);
+        if (t) paintSprite(surf, this.cart, t, i * TILE, j * TILE);
+        else surf.fillRect(i * TILE, j * TILE, TILE, TILE, [0, 0, 0]);
+      }
+    }
+    surf.commit();
+    surf.blitTo(this.pctx, 0, 0, 1);
+    if (this.els.previewInfo) this.els.previewInfo.textContent = `tiles ${x0}-${x0 + SCREEN_TILES_X - 1}, ${y0}-${y0 + SCREEN_TILES_Y - 1} · camera(${x0 * TILE}, ${y0 * TILE})`;
   }
 
   renderStatus() {

@@ -19,6 +19,7 @@ import { lesson as cogworks } from './cogworks.js';
 import { BASICS } from './basics.js';
 import { ART_SOUND } from './art-sound.js';
 import { TIPS } from './tips.js';
+import { BUILD_ALONG } from './build-along.js';
 
 const gettingStarted = {
   id: 'start',
@@ -149,6 +150,7 @@ print("SCORE " + score, 2, 2, 5);`],
 // The LEARN tab's list, in sections.
 export const SECTIONS = [
   { title: 'BASICS: START HERE', lessons: BASICS },
+  { title: 'BUILD ALONG', lessons: BUILD_ALONG },
   { title: 'TIPS AND TRICKS', lessons: TIPS },
   { title: 'ART AND SOUND: SPRITES, SFX, MUSIC', lessons: ART_SOUND },
   { title: 'TUTORIAL GAMES', lessons: [gettingStarted, shmup, platformer, adventure, rpg, raycaster] },

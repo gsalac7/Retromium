@@ -12,6 +12,7 @@ import {
   basicSetup, indentWithTab, javascript, HighlightStyle, syntaxHighlighting, indentUnit, tags as t,
   vim, Vim,
 } from '../../vendor/codemirror.js';
+import { codeHints } from './code-hints.js';
 
 const VIM_KEY = 'retromium.vim';
 
@@ -47,6 +48,18 @@ const theme = EditorView.theme({
   '.cm-vim-panel input': { color: 'var(--ink)', fontFamily: 'var(--mono)' },
   '.cm-tooltip': { backgroundColor: 'var(--panel)', color: 'var(--ink)', border: '2px solid var(--line)' },
   '.cm-tooltip-autocomplete > ul > li[aria-selected]': { backgroundColor: 'var(--accent)', color: 'var(--line)' },
+  '.cm-tooltip-autocomplete > ul': { fontFamily: 'var(--editor-font)' },
+  '.cm-completionDetail': { color: 'var(--dim)', fontStyle: 'normal', marginLeft: '6px' },
+  '.cm-tooltip.cm-completionInfo, .cm-tooltip-hover': { padding: '0' },
+  '.cm-api-guide': { maxWidth: '420px', padding: '8px 10px', fontFamily: 'var(--editor-font)', fontSize: 'calc(var(--editor-size) * 0.95)', lineHeight: '1.4', whiteSpace: 'normal' },
+  '.cm-api-guide .sig': { color: 'var(--syn-punct)', marginBottom: '4px' },
+  '.cm-api-guide .fn, .cm-arg-helper .fn': { color: 'var(--syn-function)' },
+  '.cm-api-guide .cur': { color: 'var(--accent)' },
+  '.cm-api-guide .doc': { color: 'var(--ink)' },
+  '.cm-api-guide .ex': { marginTop: '6px', color: 'var(--code-ink)', backgroundColor: 'var(--code-bg)', padding: '3px 6px', fontFamily: 'var(--editor-font)' },
+  '.cm-api-guide .ex span': { color: 'var(--dim)' },
+  '.cm-arg-helper': { padding: '2px 8px', fontFamily: 'var(--editor-font)', fontSize: 'var(--editor-size)', color: 'var(--syn-punct)' },
+  '.cm-arg-helper b': { color: 'var(--accent)', textDecoration: 'underline' },
   '.cm-searchMatch': { backgroundColor: 'var(--search-match)' },
   '.cm-foldPlaceholder': { backgroundColor: 'var(--panel-2)', color: 'var(--dim)', border: 'none' },
 });
@@ -96,6 +109,7 @@ export class CodeEditor {
           syntaxHighlighting(highlight),
           theme,
           errorLineField,
+          codeHints(),
           EditorView.updateListener.of((u) => {
             if (!u.docChanged || this.loading) return;
             this.store.cart.code = u.state.doc.toString();

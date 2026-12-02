@@ -13,7 +13,7 @@
 
 import { MASTER_PALETTE, PALETTE_COUNT, SPRITE_COUNT, SHEET_COLS } from '../console/specs.js';
 import {
-  PixelSurface, renderSheet, sheetIndexFromEvent, drawSheetSelection, pad3, EMPTY_CSS, EMPTY_CSS_ALT, FLAG_COLORS,
+  PixelSurface, paintSprite, renderSheet, sheetIndexFromEvent, drawSheetSelection, pad3, EMPTY_CSS, EMPTY_CSS_ALT, FLAG_COLORS,
 } from './shared.js';
 
 const CANVAS = 256;        // the editing canvas is always 256x256 screen pixels
@@ -35,8 +35,12 @@ export class SpriteEditor {
     this.sctx = els.sheet.getContext('2d');
     this.sheetSurf = new PixelSurface(128, 128);
 
+    // animation preview: frames are the open block and the next ones on the sheet
+    this.anim = { frames: 2, speed: 8, playing: true, onion: false, tick: 0 };
+
     this.buildDom();
     this.bindEvents();
+    this.bindAnim();
 
     store.on((kind) => {
       if (kind === 'load') { this.undoStack = []; this.cur = 1; this.clampBlock(); }
@@ -342,6 +346,7 @@ export class SpriteEditor {
     else if (e.key === 'f') { this.tool = 'fill'; this.render(); }
     else if (e.key === 'l') { this.tool = 'line'; this.render(); }
     else if (e.key === 'r') { this.tool = 'rect'; this.render(); }
+    else if (e.key === 'o') { this.anim.onion = !this.anim.onion; this.render(); }
     else if (e.key === 'h') this.action('flipx');
     else if (e.key === 'v') this.action('flipy');
   }
@@ -351,6 +356,7 @@ export class SpriteEditor {
   render() {
     this.renderEdit();
     this.renderSheet();
+    this.renderAnimInfo();
 
     const p = this.pal;
     const S = this.size;
@@ -388,6 +394,9 @@ export class SpriteEditor {
           // checkerboard = transparent
           ctx.fillStyle = EMPTY_CSS; ctx.fillRect(X, Y, cell, cell);
           ctx.fillStyle = EMPTY_CSS_ALT; ctx.fillRect(X, Y, half, half); ctx.fillRect(X + half, Y + half, half, half);
+          // onion skin: the previous frame shows faintly through empty pixels
+          const ghost = this.onionPx(x, y);
+          if (ghost) { ctx.globalAlpha = 0.3; ctx.fillStyle = ghost; ctx.fillRect(X, Y, cell, cell); ctx.globalAlpha = 1; }
         } else {
           ctx.fillStyle = this.slotColor(this.cart.spritePal[this.spriteAt(x, y)], idx);
           ctx.fillRect(X, Y, cell, cell);
@@ -404,6 +413,74 @@ export class SpriteEditor {
       ctx.moveTo(0, i * cell + 0.5); ctx.lineTo(CANVAS, i * cell + 0.5);
       ctx.stroke();
     }
+  }
+
+  // ---------- animation preview ----------
+  // Frame i starts at sprite cur + i * size, exactly what spr() draws for
+  // spr(cur + i * size, x, y, {w: size, h: size}).
+  bindAnim() {
+    const box = this.els.anim;
+    if (!box) return;
+    this.animCanvas = box.querySelector('canvas');
+    this.actx = this.animCanvas.getContext('2d');
+    this.animSurf = new PixelSurface(32, 32);
+    box.addEventListener('click', (e) => {
+      const act = e.target.closest('[data-anim]')?.dataset.anim;
+      if (act === 'fewer') this.anim.frames = Math.max(1, this.anim.frames - 1);
+      else if (act === 'more') this.anim.frames = Math.min(8, this.anim.frames + 1);
+      else if (act === 'play') this.anim.playing = !this.anim.playing;
+      else if (act === 'onion') this.anim.onion = !this.anim.onion;
+      else return;
+      this.render();
+    });
+    box.querySelector('[data-anim=speed]').addEventListener('input', (e) => { this.anim.speed = +e.target.value; this.renderAnimInfo(); });
+    const loop = () => {
+      requestAnimationFrame(loop);
+      if (!this.animCanvas.offsetParent) return;   // tab hidden: do nothing
+      if (this.anim.playing) this.anim.tick++;
+      this.drawAnimFrame();
+    };
+    requestAnimationFrame(loop);
+  }
+
+  animFrame() { return this.anim.frames > 1 ? Math.floor(this.anim.tick / this.anim.speed) % this.anim.frames : 0; }
+
+  drawAnimFrame() {
+    const S = this.size, n0 = this.cur + this.animFrame() * S, surf = this.animSurf;
+    surf.fillRect(0, 0, 32, 32, [27, 24, 40]);
+    for (let ty = 0; ty < S; ty++) {
+      for (let tx = 0; tx < S; tx++) {
+        const n = n0 + ty * SHEET_COLS + tx;
+        if (n < SPRITE_COUNT) paintSprite(surf, this.cart, n, tx * 8, ty * 8);
+      }
+    }
+    surf.commit();
+    const ctx = this.actx, W = this.animCanvas.width;
+    ctx.fillStyle = EMPTY_CSS;
+    ctx.fillRect(0, 0, W, W);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(surf.canvas, 0, 0, S * 8, S * 8, 0, 0, W, W);
+  }
+
+  // The previous frame's color at (x, y) of the block, for the onion skin.
+  onionPx(x, y) {
+    if (!this.anim.onion || this.cur - this.size < 0) return null;
+    const n = this.cur - this.size + (y >> 3) * SHEET_COLS + (x >> 3);
+    const idx = this.cart.sprites[n * 64 + (y & 7) * 8 + (x & 7)];
+    return idx ? this.slotColor(this.cart.spritePal[n], idx) : null;
+  }
+
+  renderAnimInfo() {
+    const box = this.els.anim;
+    if (!box) return;
+    const { frames, speed, playing, onion } = this.anim, S = this.size;
+    box.querySelector('[data-out=frames]').textContent = frames;
+    box.querySelector('[data-out=speed]').textContent = speed;
+    box.querySelector('[data-anim=play]').textContent = playing ? '❚❚ PAUSE' : '▶ PLAY';
+    box.querySelector('[data-anim=onion]').classList.toggle('active', onion);
+    const step = frames > 1 ? ` + flr(frame() / ${speed}) % ${frames}${S > 1 ? ` * ${S}` : ''}` : '';
+    const size = S > 1 ? `, {w: ${S}, h: ${S}}` : '';
+    box.parentElement.querySelector('.anim-hint [data-out=code]').textContent = `spr(${this.cur}${step}, x, y${size})`;
   }
 
   renderSheet() {

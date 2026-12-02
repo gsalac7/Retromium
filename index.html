@@ -31,6 +31,7 @@
     <div class="prefs">
       <button class="pixel-btn" id="btn-vim" title="Toggle Vim keybindings in the code editor">VIM</button>
       <button class="pixel-btn" id="btn-settings" title="Themes, editor colors and fonts">⚙ SETTINGS</button>
+      <button class="pixel-btn" id="btn-awards" title="Achievements: badges for learning milestones">★ <span id="awards-count">0</span></button>
     </div>
     <div class="cart-info">
       <label for="cart-name">CART</label>
@@ -45,6 +46,7 @@
           <button role="menuitem" data-file="open">Open cart…</button>
           <button role="menuitem" data-file="save">Save cart…</button>
           <button role="menuitem" data-file="savePng">Save as cartridge picture (.png)…</button>
+          <button role="menuitem" data-file="share">Share link…</button>
         </div>
       </div>
       <button class="pixel-btn run" id="btn-publish" title="Download this game as one HTML file anyone can play: no Retromium needed">PUBLISH</button>
@@ -157,6 +159,19 @@
           <div class="panel-title">SHEET</div>
           <canvas id="sheet-canvas" class="pixelated framed" width="384" height="384"></canvas>
           <p class="hint">256 sprites. Click one to edit it. Use it in code with <code>spr(n, x, y)</code>.</p>
+          <div class="panel-title small">ANIMATION</div>
+          <div class="anim-box" id="spr-anim">
+            <canvas class="pixelated framed" width="96" height="96" title="Your animation: the open sprite and the next ones on the sheet, played in a loop"></canvas>
+            <div class="anim-controls">
+              <label>FRAMES <button class="pixel-btn small" data-anim="fewer">-</button><b data-out="frames">2</b><button class="pixel-btn small" data-anim="more">+</button></label>
+              <label>SPEED <input type="range" min="2" max="30" value="8" data-anim="speed"><b data-out="speed">8</b></label>
+              <div class="anim-row">
+                <button class="pixel-btn small" data-anim="play" title="Play or pause the preview">❚❚ PAUSE</button>
+                <button class="pixel-btn small" data-anim="onion" title="Onion skin: see the previous frame faintly while you draw (O)">ONION</button>
+              </div>
+            </div>
+          </div>
+          <p class="hint anim-hint">Frames are the open sprite and the ones right after it on the sheet. Speed is how many game frames each picture stays (lower is faster). In code:<br><code data-out="code"></code></p>
         </div>
         <div class="col narrow">
           <div class="panel-title">PALETTES</div>
@@ -175,6 +190,8 @@
             <button class="pixel-btn small" data-tool="pen" title="Pen: paint the brush (P)">PEN</button>
             <button class="pixel-btn small" data-tool="rect" title="Rectangle: drag to fill an area (R)">RECT</button>
             <button class="pixel-btn small" data-tool="fill" title="Fill: flood a connected area (F)">FILL</button>
+            <button class="pixel-btn small" data-tool="swap" title="Swap: click a tile to change EVERY copy of it on the map to the brush (W)">SWAP</button>
+            <button class="pixel-btn small" data-act="random" title="Random: drag across several tiles on the sheet, and each painted cell gets one of them at random. Great for natural-looking grass, stones and flowers (M)">RANDOM</button>
             <button class="pixel-btn small" data-tool="select" title="Select a region to copy, cut or delete (S)">SELECT</button>
             <button class="pixel-btn small" data-act="copy" title="Copy the selection as a stamp (Ctrl+C)">COPY</button>
             <button class="pixel-btn small" data-act="cut" title="Cut the selection (Ctrl+X)">CUT</button>
@@ -191,6 +208,9 @@
           <div class="panel-title">TILE <span id="map-tile"></span></div>
           <canvas id="map-sheet" class="pixelated framed" width="256" height="256"></canvas>
           <p class="hint">Tiles use their sprite's palette.<br>In code: <code>map()</code>, <code>mget(x,y)</code>, <code>mset(x,y,n)</code>.</p>
+          <div class="panel-title small">SCREEN PREVIEW</div>
+          <canvas id="map-preview" class="pixelated framed" width="160" height="144" title="What the player sees: one screen (20×18 tiles) around the mouse, at the console's real size"></canvas>
+          <p class="hint">One screen around the mouse, as the player sees it. <span id="map-preview-info"></span></p>
         </div>
       </div>
       <!-- ================= MUSIC ================= -->

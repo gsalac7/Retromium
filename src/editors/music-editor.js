@@ -46,6 +46,33 @@ const WAVE_PRESETS = {
 };
 const TRACKER_FIELDS = ['note', 'duty', 'vol', 'fx'];
 
+// Ready-made sounds. A pulse or wave "instrument" is just a duty, volume and effect for new notes.
+// Noise has drum pads instead: each one writes a drum hit at the ▼ marker.
+const INSTRUMENTS = {
+  pulse: [
+    { name: 'LEAD', duty: 2, vol: 12, fx: 0, about: 'round and clear: melodies' },
+    { name: 'PLUCK', duty: 1, vol: 13, fx: 4, about: 'short and bright: fast notes, arpeggios' },
+    { name: 'SOFT', duty: 2, vol: 7, fx: 3, about: 'quiet, fading: harmony, echoes' },
+    { name: 'BUZZ', duty: 0, vol: 11, fx: 0, about: 'thin and sharp: stands out' },
+    { name: 'BELL', duty: 3, vol: 12, fx: 3, about: 'fades away like a chime' },
+  ],
+  wave: [
+    { name: 'BASS', vol: 13, fx: 0, about: 'steady low notes' },
+    { name: 'SLAP', vol: 15, fx: 4, about: 'short punchy bass' },
+    { name: 'PAD', vol: 8, fx: 3, about: 'soft, fading background' },
+    { name: 'DROP', vol: 12, fx: 2, about: 'slides down: wobbly' },
+  ],
+  noise: [
+    { name: 'KICK', midi: 40, len: 2, vol: 15, fx: 2, about: 'low thump: beats 1 and 3' },
+    { name: 'SNARE', midi: 72, len: 2, vol: 12, fx: 4, about: 'crack: beats 2 and 4' },
+    { name: 'HAT', midi: 96, len: 1, vol: 6, fx: 4, about: 'tick: in between' },
+    { name: 'CRASH', midi: 88, len: 8, vol: 11, fx: 3, about: 'big splash: start of a section' },
+  ],
+};
+const instrumentsFor = (ch) => INSTRUMENTS[ch < 2 ? 'pulse' : ch === 2 ? 'wave' : 'noise'];
+// A basic rock beat on the noise track, as [row, pad] (16th-note rows, 2 bars)
+const BASIC_BEAT = [0, 16].flatMap((bar) => [[bar, 'KICK'], [bar + 4, 'HAT'], [bar + 6, 'HAT'], [bar + 8, 'SNARE'], [bar + 10, 'KICK'], [bar + 12, 'HAT'], [bar + 14, 'HAT'], [bar + 2, 'HAT']]);
+
 // Piano roll and arrangement sizes (CSS pixels)
 const KEYS_W = 46;          // the piano keyboard down the left of the roll
 const ROW_H = 12;           // one semitone
@@ -238,6 +265,8 @@ export class MusicEditor {
           <div class="insp-section">
             <div class="panel-title" data-out="trackTitle"></div>
             <div class="hint" data-out="trackAbout"></div>
+            <div class="music-bar instr-bar"><span class="music-label" data-out="instrLabel">SOUND</span><div class="instr-btns" data-out="instr"></div></div>
+            <div class="hint" data-out="instrAbout"></div>
             <div class="music-bar" data-out="dutyRow"><span class="music-label">DUTY</span><div class="seg" data-out="duty"></div></div>
             <div data-out="waveBox">
               <canvas class="wave-canvas framed pixelated" width="256" height="128" data-out="wave" title="Draw the wave shape"></canvas>
@@ -249,6 +278,17 @@ export class MusicEditor {
             <div class="hint" data-out="noteInfo"></div>
             <div class="music-bar"><span class="music-label">VOLUME</span><input type="range" min="0" max="15" data-in="vol" class="music-range"><span class="music-value" data-out="vol"></span></div>
             <div class="music-bar"><span class="music-label">EFFECT</span><select class="daw-select" data-in="fx">${FX_LABELS.map((l, i) => `<option value="${i}">${l}</option>`).join('')}</select></div>
+          </div>
+          <div class="insp-section">
+            <div class="panel-title">FEEL</div>
+            <div class="hint">Changes every note on this track in this region.</div>
+            <div class="music-bar feel-bar">
+              <button class="pixel-btn small" data-act="feel-apply" title="Give every note on this track (in this region) the current duty, volume and effect">APPLY SOUND</button>
+              <button class="pixel-btn small" data-act="feel-accent" title="Make notes on the beat louder and the ones between softer, so the rhythm is clearer">ACCENT BEATS</button>
+              <button class="pixel-btn small" data-act="feel-human" title="Nudge every note's volume up or down a little, like a real player">HUMANIZE</button>
+              <button class="pixel-btn small" data-act="feel-octave-up" title="Move every note on this track up an octave">OCT +</button>
+              <button class="pixel-btn small" data-act="feel-octave-down" title="Move every note on this track down an octave">OCT -</button>
+            </div>
           </div>
           <div class="insp-section">
             <div class="panel-title">HOW TO</div>
@@ -274,6 +314,8 @@ export class MusicEditor {
       const t = e.target;
       const act = t.closest('[data-act]')?.dataset.act;
       if (act) this.action(act);
+      const instr = t.closest('[data-instr]')?.dataset.instr;
+      if (instr) { this.useInstrument(instr); return; }
       const wave = t.closest('[data-wave]')?.dataset.wave;
       if (wave) this.setWave(WAVE_PRESETS[wave].slice());
       const view = t.closest('[data-view]')?.dataset.view;
@@ -361,6 +403,49 @@ export class MusicEditor {
     this.sound.sound(ch, midi, ch === 3 ? 0.15 : 0.3, vol / 15, { duty, decay: ch === 3 });
   }
 
+  /** An instrument button: set the sound for new notes, or (noise) write a drum hit at the marker. */
+  useInstrument(name) {
+    const ins = instrumentsFor(this.ch).find((i) => i.name === name);
+    if (!ins) return;
+    this.instrument = name;
+    if (this.ch === 3) {
+      const notes = this.notes, len = Math.min(ins.len, PATTERN_ROWS - this.row);
+      this.snapshot();
+      this.setNotes([...notes.filter((o) => o.row !== this.row), { row: this.row, len, midi: ins.midi, duty: 2, vol: ins.vol, fx: ins.fx }]);
+      this.preview(3, ins.midi, 2, ins.vol);
+      this.sel = this.row;
+      this.row = Math.min(PATTERN_ROWS - 1, this.row + Math.max(2, len));
+      this.scrollToPitch(ins.midi);
+      this.changed();
+      return;
+    }
+    if (ins.duty != null) this.duty = ins.duty;
+    this.vol = ins.vol;
+    this.fx = ins.fx;
+    const n = this.selNote;
+    if (n) {   // the selected note changes too
+      this.snapshot();
+      const notes = this.notes, sel = notes.find((x) => x.row === this.sel);
+      Object.assign(sel, { vol: ins.vol, fx: ins.fx }, ins.duty != null ? { duty: ins.duty } : {});
+      this.setNotes(notes);
+      this.store.changed('music');
+    }
+    this.preview(this.ch, n?.midi ?? (this.octave + 1) * 12 + (this.ch === 2 ? -12 : 0), this.duty, this.vol);
+    this.render();
+  }
+
+  /** Fill this region's noise track with a simple beat (kick, snare, hi-hats). */
+  basicBeat() {
+    const pads = Object.fromEntries(INSTRUMENTS.noise.map((i) => [i.name, i]));
+    this.snapshot();
+    writeNotes(this.cart.patterns, this.pattern, 3, BASIC_BEAT
+      .map(([row, pad]) => ({ row, len: Math.min(2, pads[pad].len), midi: pads[pad].midi, duty: 2, vol: pads[pad].vol, fx: pads[pad].fx }))
+      .sort((a, b) => a.row - b.row));
+    this.selectTrack(3);
+    this.scrollToPitch(72);
+    this.store.changed('music');
+  }
+
   setWave(samples) {
     this.cart.waveform = samples;
     this.sound.wave(samples);
@@ -423,6 +508,22 @@ export class MusicEditor {
       case 'cycle': this.cycle = !this.cycle; if (this.play) this.startPlayback(); break;
       case 'oct-down': this.octave = Math.max(0, this.octave - 1); break;
       case 'oct-up': this.octave = Math.min(8, this.octave + 1); break;
+      case 'beat': this.basicBeat(); break;
+      case 'feel-apply': case 'feel-accent': case 'feel-human': case 'feel-octave-up': case 'feel-octave-down': {
+        const notes = this.notes;
+        if (!notes.length) { say('No notes on this track in this region yet.'); break; }
+        this.snapshot();
+        for (const n of notes) {
+          if (act === 'feel-apply') { n.vol = this.vol; n.fx = this.fx; if (this.ch < 2) n.duty = this.duty; }
+          if (act === 'feel-accent') n.vol = Math.max(1, Math.min(15, n.vol + (n.row % 16 === 0 ? 3 : n.row % 4 === 0 ? 1 : -2)));
+          if (act === 'feel-human') n.vol = Math.max(1, Math.min(15, n.vol + Math.floor(Math.random() * 5) - 2));
+          if (act === 'feel-octave-up') n.midi = Math.min(HIGH, n.midi + 12);
+          if (act === 'feel-octave-down') n.midi = Math.max(LOW, n.midi - 12);
+        }
+        this.setNotes(notes);
+        this.store.changed('music');
+        break;
+      }
       default: break;
     }
     this.render();
@@ -1048,6 +1149,16 @@ export class MusicEditor {
     this.out.trackTitle.style.color = t.color;
     this.out.trackAbout.textContent = t.about;
     this.out.dutyRow.hidden = this.ch > 1;
+    const list = instrumentsFor(this.ch);
+    this.out.instrLabel.textContent = this.ch === 3 ? 'DRUMS' : 'SOUND';
+    this.out.instr.innerHTML = list.map((i) => `<button class="pixel-btn small${this.ch < 3 && this.instrument === i.name && this.vol === i.vol && this.fx === i.fx ? ' active' : ''}" data-instr="${i.name}" title="${i.about}">${i.name}</button>`).join('')
+      + (this.ch === 3 ? '<button class="pixel-btn small" data-act="beat" title="Fill this region\'s drum track with a simple beat (undo with Ctrl+Z)">♪ BASIC BEAT</button>' : '');
+    this.out.instrAbout.innerHTML = this.ch === 3
+      ? 'Click a drum to write it at the <b>▼</b> marker (then the marker moves on). Kick on beats 1 and 3, snare on 2 and 4, hats in between.'
+      : (() => {
+        const cur = list.find((i) => i.name === this.instrument);
+        return cur ? `<b>${cur.name}</b>: ${cur.about}. New notes (and the selected one) use it.` : 'Pick a ready-made sound for new notes (and the selected one).';
+      })();
     this.out.waveBox.hidden = this.ch !== 2;
     const duty = n && this.ch < 2 ? n.duty : this.duty;
     this.dutyEls.forEach((b, i) => b.classList.toggle('active', i === duty));

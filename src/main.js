@@ -20,6 +20,10 @@ import { SfxEditor } from './editors/sfx-editor.js';
 import { publishCart } from './publish.js';
 import { dialog, toast, insertCartAnimation } from './ui.js';
 import { cartToPng, extractCart } from './cart-png.js';
+import { Achievements, ACHIEVEMENTS } from './achievements.js';
+import { ALL_CHALLENGES } from './tutorials/challenges.js';
+import { loadProgress } from './editors/learn.js';
+import { shareLink, linkedCartText, decodeCart, isPublicPage } from './share.js';
 import { PixelSurface, paintSprite } from './editors/shared.js';
 import { loadSettings, saveSettings, applySettings, settingsForm } from './settings.js';
 
@@ -33,6 +37,21 @@ input.attach(window);
 const sound = new Sound();
 const bootScreen = new BootScreen(gfx);
 
+// ---------- achievements: badges for learning milestones ----------
+const awards = new Achievements((a) => {
+  toast(`${a.icon}  ACHIEVEMENT: ${a.title.toUpperCase()}`, 'award');
+  if (sound.init()) { sound.sound(1, 'C6', 0.08, 0.35, { duty: 1 }); setTimeout(() => sound.sound(1, 'G6', 0.16, 0.35, { duty: 1 }), 90); }
+  updateAwards();
+});
+function updateAwards() { $('#awards-count').textContent = `${awards.count}/${ACHIEVEMENTS.length}`; }
+updateAwards();
+$('#btn-awards').addEventListener('click', () => dialog({
+  title: `ACHIEVEMENTS ${awards.count}/${ACHIEVEMENTS.length}`,
+  body: `Badges for trying things out. Each one is a hint about something worth learning next.${awards.listHtml()}`,
+  confirm: 'CLOSE', cancel: null,
+}));
+let codeEdited = false, crashed = false;
+
 // ---------- the editors ----------
 const codeEditor = new CodeEditor(store, {
   parent: $('#code-editor'),
@@ -41,10 +60,11 @@ const codeEditor = new CodeEditor(store, {
 });
 const spriteEditor = new SpriteEditor(store, {
   edit: $('#spr-canvas'), sheet: $('#sheet-canvas'), num: $('#spr-num'), colors: $('#spr-colors'),
-  palettes: $('#palettes'), master: $('#master'), flags: $('#spr-flags'), tools: $('#spr-tools'),
+  palettes: $('#palettes'), master: $('#master'), flags: $('#spr-flags'), tools: $('#spr-tools'), anim: $('#spr-anim'),
 });
 const mapEditor = new MapEditor(store, {
   map: $('#map-canvas'), sheet: $('#map-sheet'), status: $('#map-status'), tileNum: $('#map-tile'), tools: $('#map-tools'),
+  preview: $('#map-preview'), previewInfo: $('#map-preview-info'),
 });
 const learnPanel = new LearnPanel({
   list: $('#lesson-list'),
@@ -58,9 +78,29 @@ const learnPanel = new LearnPanel({
     if (!ok) return;
     await loadCart(lesson.build());
     log(`inserted "${lesson.title}". Press RUN to play, then read along in LEARN.`, 'dim');
+    awards.unlock('tutorial-cart');
+    if (awards.remember('carts', lesson.id) >= 5) awards.unlock('five-carts');
   },
   onTry: (code, label) => run({ ...store.cart, code }, label),
   getCart: () => store.cart,
+  onSolved: () => {
+    awards.unlock('first-challenge');
+    const progress = loadProgress();
+    if (ALL_CHALLENGES.every((c) => progress[c.id])) awards.unlock('all-challenges');
+  },
+  onAward: (id) => awards.unlock(id),
+  // a finished build-along becomes a cart of its own
+  onKeepCode: async (code, title) => {
+    const ok = await dialog({
+      title: 'PUT IT IN A NEW CART?',
+      body: 'Your game goes into a fresh cart, ready to change and add sprites, music and more. It swaps out the cart you\'re editing: use FILE → Save cart first to keep that one.',
+      confirm: 'INSERT', cartName: title,
+    });
+    if (!ok) return;
+    await loadCart({ ...emptyCart(title.toLowerCase()), code });
+    showTab('code');
+    log(`"${title}" is in your cart now. Press RUN to play it, and make it your own!`, 'dim');
+  },
 });
 const musicEditor = new MusicEditor(store, $('#panel-music'), sound);
 const sfxEditor = new SfxEditor(store, $('#panel-sfx'), sound);
@@ -95,13 +135,14 @@ const clearLog = () => { logEl.innerHTML = ''; };
 // ---------- running games ----------
 const runtime = new Runtime({
   gfx, input, sound,
-  onLog: (text) => log(text),
+  onLog: (text) => { log(text); if (!runningExample) awards.unlock('used-watch'); },
   onError: ({ message, line, hint }) => {
     // a crash in a LEARN example has nothing to do with the cart's code, so no jump-to-line links
     const cartLine = runningExample ? null : line;
     log(message + (line ? `  (line ${line})` : ''), 'error', cartLine);
     if (hint) log('💡 ' + hint, 'hint', cartLine);
     if (cartLine) codeEditor.markError(cartLine);
+    if (!runningExample) crashed = true;
   },
   onState: (running) => {
     document.body.classList.toggle('running', running);
@@ -125,7 +166,20 @@ function run(cart = store.cart, example = null) {
   bootScreen.stop();
   document.activeElement?.blur?.(); // so arrow keys go to the game, not the editor
   if (example) log(`▶ running the ${example} (your cart is unchanged: press RUN to play it)`, 'dim');
-  if (runtime.boot(cart) && !example) log(`▶ running "${cart.name}"`, 'dim');
+  const booted = runtime.boot(cart);
+  if (booted && !example) log(`▶ running "${cart.name}"`, 'dim');
+  if (example) { awards.unlock('first-example'); return; }
+  awards.unlock('first-run');
+  if (codeEdited) awards.unlock('first-edit');
+  // a second later: did it keep running? (a crash that's now fixed, watch(), save())
+  const wasCrashed = crashed;
+  setTimeout(() => {
+    if (!runtime.running || runningExample) return;
+    if (wasCrashed && !crashed) awards.unlock('bug-fixed');
+    if (runtime.watches.size) awards.unlock('used-watch');
+    if (/\bsave\s*\(/.test(cart.code.replace(/\/\/.*$/gm, ''))) awards.unlock('saved-progress');
+  }, 1000);
+  if (booted) crashed = false;
 }
 
 function stop() {
@@ -270,6 +324,9 @@ async function loadCart(cart) {
 }
 
 store.on((kind) => {
+  const firsts = { sprites: 'first-sprite', map: 'first-map', sfx: 'first-sfx', music: 'first-song' };
+  if (firsts[kind]) awards.unlock(firsts[kind]);
+  if (kind === 'code') codeEdited = true;
   if (kind !== 'load') return;
   nameInput.value = store.cart.name;
   editors[activeTab].render();
@@ -306,19 +363,38 @@ const fileActions = {
   },
   open() { $('#file-input').click(); },
   save() {
+    awards.unlock('saved-cart');
     download(new Blob([JSON.stringify(toJSON(store.cart))], { type: 'application/json' }), '.rcart.json');
+  },
+  // A link with the whole cart inside it, to send to friends.
+  async share() {
+    let url;
+    try { url = await shareLink(store.cart); } catch (err) { toast(`Couldn't make a link: ${err.message}`, 'error'); return; }
+    const kb = (url.length / 1024).toFixed(1);
+    awards.unlock('shared');
+    const where = isPublicPage() ? '' : '<br><span class="dim">It opens the public Retromium website, so it works for anyone, even though you\'re running Retromium on your own computer.</span>';
+    const ok = await dialog({
+      title: 'SHARE A LINK',
+      body: `Anyone who opens this link can play <b>${escapeHtml(store.cart.name)}</b> and look at how it's made. The whole game is inside the link (${kb} KB), so nothing is uploaded.${where}`
+        + `<input class="share-url" readonly value="${escapeHtml(url)}" aria-label="Share link">`,
+      confirm: 'COPY LINK', cancel: 'CLOSE',
+    });
+    if (!ok) return;
+    try { await navigator.clipboard.writeText(url); toast('Link copied! Paste it in a message to share your game.'); } catch { toast('Select the link and copy it with Ctrl/Cmd+C', 'error'); }
   },
   async savePng() {
     try {
       await document.fonts?.ready;
       const png = await cartToPng(store.cart, labelPicture());
       download(new Blob([png], { type: 'image/png' }), '.rcart.png');
+      awards.unlock('saved-cart');
       log('saved a cartridge picture. The whole game is hidden inside it: open it with FILE → Open cart.', 'dim');
     } catch (err) {
       toast(`Couldn't make the picture: ${err.message}`, 'error');
     }
   },
 };
+
 
 function download(blob, ext) {
   const a = document.createElement('a');
@@ -387,6 +463,7 @@ $('#btn-publish').addEventListener('click', async () => {
     const file = await publishCart(store.cart);
     log(`published ${file}: double-click it to play (works offline, on any computer).`, 'dim');
     toast(`Published ${file}. Double-click it to play!`);
+    awards.unlock('published');
   } catch (err) {
     toast(`Publishing failed: ${err.message}`, 'error');
   }
@@ -479,3 +556,26 @@ setShell(localStorage.getItem('retromium.shell') || 'lagoon');
 // ---------- power on ----------
 showTab('code');
 bootScreen.start();
+openLinkedCart();
+
+// Opened from a share link (…#cart=…)? Offer to load that game and play it.
+async function openLinkedCart() {
+  const text = linkedCartText();
+  if (!text) return;
+  history.replaceState(null, '', location.pathname + location.search); // so a reload doesn't ask again
+  let cart;
+  try { cart = await decodeCart(text); } catch {
+    toast('That share link looks broken or cut short: ask for it again.', 'error');
+    return;
+  }
+  const ok = await dialog({
+    title: 'OPEN A SHARED GAME?',
+    body: `Someone shared <b>${escapeHtml(cart.name)}</b> with you. Opening it swaps out the cart you're editing (use FILE → Save cart first to keep it).`
+      + '<br><span class="dim">A game\'s code runs in your browser, so only open links from people you trust.</span>',
+    confirm: 'OPEN AND PLAY', cartName: cart.name,
+  });
+  if (!ok) return;
+  await loadCart(cart);
+  log(`opened the shared game "${cart.name}"`, 'dim');
+  run();
+}

@@ -8,3 +8,8 @@ export { javascript } from '@codemirror/lang-javascript';
 export { HighlightStyle, syntaxHighlighting, indentUnit } from '@codemirror/language';
 export { tags } from '@lezer/highlight';
 export { vim, Vim, getCM } from '@replit/codemirror-vim';
+// code hints: autocomplete with docs, hover tooltips, argument helper
+export { hoverTooltip, showTooltip } from '@codemirror/view';
+export { snippetCompletion } from '@codemirror/autocomplete';
+export { javascriptLanguage } from '@codemirror/lang-javascript';
+export { syntaxTree } from '@codemirror/language';

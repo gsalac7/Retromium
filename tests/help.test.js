@@ -10,6 +10,8 @@ import { Runtime } from '../src/console/runtime.js';
 import { gradeChallenge } from '../src/help/checker.js';
 import { ALL_CHALLENGES } from '../src/tutorials/challenges.js';
 import { LESSONS } from '../src/tutorials/index.js';
+import { API_DOCS } from '../src/help/api-docs.js';
+import { STAR_CATCHER } from '../src/tutorials/build-along.js';
 
 globalThis.requestAnimationFrame = () => 0;
 globalThis.cancelAnimationFrame = () => {};
@@ -120,5 +122,27 @@ for (const lesson of LESSONS) {
   }
 }
 console.log(`✓ ${figs} lesson pictures are well-formed and ${tries} runnable examples compile`);
+
+// every function a cart can call has a guide for the editor's hints (and no guide is for a name that doesn't exist)
+{
+  const rt = new Runtime({ gfx: new Gfx(), input: new Input(), sound });
+  const names = Object.keys(rt._api());
+  for (const n of names) assert.ok(API_DOCS[n], `api-docs.js has no entry for ${n}()`);
+  for (const [n, d] of Object.entries(API_DOCS)) if (d.kind !== 'yours') assert.ok(names.includes(n), `api-docs.js describes ${n}, which isn't in the API`);
+  console.log(`✓ all ${names.length} API names have code hints`);
+}
+
+// the build-along: each step's answer passes, and the code from the step before doesn't (so every step needs work)
+{
+  let prev = STAR_CATCHER.start;
+  for (const [i, st] of STAR_CATCHER.steps.entries()) {
+    assert.notEqual(st.code, prev, `build step ${i + 1} changes the code`);
+    assert.equal(gradeChallenge(st, prev).pass, false, `build step ${i + 1} isn't already solved by the step before`);
+    const r = gradeChallenge(st, st.code);
+    assert.ok(r.pass, `build step ${i + 1} (${st.title}) answer passes: ${r.message}`);
+    prev = st.code;
+  }
+  console.log(`✓ build along: all ${STAR_CATCHER.steps.length} Star Catcher steps check out`);
+}
 
 console.log('\nall help tests passed');

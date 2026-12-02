@@ -9,6 +9,8 @@ import { Gfx } from '../src/console/gfx.js';
 import { Input } from '../src/console/input.js';
 import { Runtime } from '../src/console/runtime.js';
 import { SFX_COUNT } from '../src/console/specs.js';
+import { encodeCart, decodeCart, shareLink, linkedCartText, isPublicPage, PUBLIC_URL } from '../src/share.js';
+import { LESSONS as SHARE_LESSONS } from '../src/tutorials/index.js';
 
 globalThis.requestAnimationFrame = () => 0;
 globalThis.cancelAnimationFrame = () => {};
@@ -233,6 +235,31 @@ globalThis.cancelAnimationFrame = () => {};
   assert.equal(w.X('state'), 'dawn');
   assert.equal(w.X('load("best", 0)'), w.X('DAWN'));
   console.log('✓ Wisp Warden: reaching 5:00 brings the dawn and saves the record');
+}
+
+// ---------- share links: a whole cart squeezed into a URL ----------
+{
+  let longest = 0;
+  for (const lesson of SHARE_LESSONS.filter((l) => l.build)) {
+    const cart = lesson.build();
+    const text = await encodeCart(cart);
+    assert.match(text, /^[A-Za-z0-9_-]+$/, 'link text is URL-safe');
+    assert.deepEqual(toJSON(await decodeCart(text)), toJSON(cart), `${lesson.id} survives a share link`);
+    longest = Math.max(longest, text.length);
+  }
+  const local = { protocol: 'http:', hostname: 'localhost', origin: 'http://localhost:8080', pathname: '/', hash: '' };
+  const pub = { protocol: 'https:', hostname: 'example.org', origin: 'https://example.org', pathname: '/retro/', hash: '' };
+  assert.equal(isPublicPage(local), false);
+  assert.equal(isPublicPage({ protocol: 'file:', hostname: '' }), false);
+  assert.equal(isPublicPage(pub), true);
+  const cart = emptyCart('linky');
+  assert.ok((await shareLink(cart, local)).startsWith(PUBLIC_URL + '#cart='), 'local copies link to the public site');
+  const link = await shareLink(cart, pub);
+  assert.ok(link.startsWith('https://example.org/retro/#cart='));
+  const back = await decodeCart(linkedCartText({ hash: link.slice(link.indexOf('#')) }));
+  assert.equal(back.name, 'linky');
+  await assert.rejects(decodeCart('not-a-real-cart'));
+  console.log(`✓ every tutorial cart survives a share link (longest ${(longest / 1024).toFixed(1)} KB)`);
 }
 
 console.log('\nall feature tests passed');
