@@ -346,7 +346,7 @@ export class SpriteEditor {
     else if (e.key === 'f') { this.tool = 'fill'; this.render(); }
     else if (e.key === 'l') { this.tool = 'line'; this.render(); }
     else if (e.key === 'r') { this.tool = 'rect'; this.render(); }
-    else if (e.key === 'o') { this.anim.onion = !this.anim.onion; this.render(); }
+    else if (e.key === 'o' && this.animOpen()) { this.anim.onion = !this.anim.onion; this.render(); }
     else if (e.key === 'h') this.action('flipx');
     else if (e.key === 'v') this.action('flipy');
   }
@@ -433,6 +433,7 @@ export class SpriteEditor {
       else return;
       this.render();
     });
+    box.closest('details')?.addEventListener('toggle', () => this.render());
     box.querySelector('[data-anim=speed]').addEventListener('input', (e) => { this.anim.speed = +e.target.value; this.renderAnimInfo(); });
     const loop = () => {
       requestAnimationFrame(loop);
@@ -462,9 +463,12 @@ export class SpriteEditor {
     ctx.drawImage(surf.canvas, 0, 0, S * 8, S * 8, 0, 0, W, W);
   }
 
+  // Onion skin only works while ANIMATION PREVIEW is unfolded, so it never shows up unexplained.
+  animOpen() { return !!this.els.anim?.closest('details')?.open; }
+
   // The previous frame's color at (x, y) of the block, for the onion skin.
   onionPx(x, y) {
-    if (!this.anim.onion || this.cur - this.size < 0) return null;
+    if (!this.anim.onion || !this.animOpen() || this.cur - this.size < 0) return null;
     const n = this.cur - this.size + (y >> 3) * SHEET_COLS + (x >> 3);
     const idx = this.cart.sprites[n * 64 + (y & 7) * 8 + (x & 7)];
     return idx ? this.slotColor(this.cart.spritePal[n], idx) : null;

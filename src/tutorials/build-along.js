@@ -314,6 +314,11 @@ const S10 = S9
       }`)
   .replace('  print("LIVES " + lives, 112, 4, 8);\n', '  print("LIVES " + lives, 112, 4, 8);\n  print("BEST " + best, 60, 4, 13);\n');
 
+// step 11: juice: sparks and a screen shake
+const S11 = S10
+  .replace('      sound(0, "C6", 0.08, 0.4, { slide: 12 });   // a bright "ting!"', '      sound(0, "C6", 0.08, 0.4, { slide: 12 });   // a bright "ting!"\n      burst(s.x + 3, s.y + 3, [12, 5], 12);        // 12 sparks: yellow, fading to white')
+  .replace('      sound(3, "C3", 0.25, 0.6, { decay: true });  // a crunch', '      sound(3, "C3", 0.25, 0.6, { decay: true });  // a crunch\n      shake(3);                                    // rattle the screen\n      burst(r.x + 3, r.y + 3, 2, 8);               // and some gray dust');
+
 // ---------- the steps ----------
 const step = (title, text, code, check, hint) => ({ title, text, code, check, hint });
 
@@ -486,19 +491,35 @@ const STAR_CATCHER = {
         return true;
       },
       'Where the game ends: <code>if (score > best) { best = score; save("best", best); }</code>'),
+
+    step('Make it feel good',
+      'The game works. Now for <b>juice</b>: little effects that make every catch feel great. Next to the star\'s sound, throw out sparks with <code>burst(s.x + 3, s.y + 3, [12, 5], 12)</code>: 12 particles that start yellow (12) and fade to white (5). When a rock hits, rattle the screen with <code>shake(3)</code>, and add some gray dust: <code>burst(r.x + 3, r.y + 3, 2, 8)</code>. The particles move and disappear by themselves.',
+      S11,
+      (h) => {
+        h.frames(1);
+        const parts = () => h.rt.juice.parts.length;
+        const before = parts();
+        dropOnBasket(h, 'stars');
+        if (!(parts() > before)) return 'I caught a star, but no sparks came out. Add burst(s.x + 3, s.y + 3, [12, 5], 12) where score goes up.';
+        h.peek('lives = 3');
+        dropOnBasket(h, 'rocks');
+        if (!(h.rt.juice.shakeFrames > 0)) return 'Sparks work! Now a rock hit should shake the screen: add shake(3) where lives go down.';
+        return true;
+      },
+      'Put <code>burst(...)</code> right after <code>score += 1;</code>, and <code>shake(3);</code> right after <code>lives -= 1;</code>. Learn more in BASICS → Animation and game feel.'),
   ],
-  finish: 'You made a whole game: a player, things to catch, danger, a game over screen, sound and a saved high score. Put it in your cart to keep it, then make it yours. Ideas: make it speed up as the score grows, add a golden star worth 5, draw the basket as a sprite, or add music.',
+  finish: 'You made a whole game: a player, things to catch, danger, a game over screen, sound, a saved high score and some juice. Put it in your cart to keep it, then make it yours. Ideas: make it speed up as the score grows, add a golden star worth 5, draw the basket as a sprite, or add music.',
 };
 
 export const BUILD_ALONG = [{
   id: 'build-stars',
   title: 'Build: Star Catcher',
   genre: 'Build along',
-  level: '10 steps',
-  summary: 'Make a whole game yourself, one checked step at a time: move, catch, dodge, game over, sound and a high score.',
+  level: '11 steps',
+  summary: 'Make a whole game yourself, one checked step at a time: move, catch, dodge, game over, sound, a high score and juice.',
   doc: [
     ['h1', 'Build along: Star Catcher'],
-    ['p', 'In this project you write a complete game yourself, in <b>10 small steps</b>. Each step explains one idea and what to add. Type it into the editor below, press <b>▶ RUN</b> to try it, then <b>✓ CHECK</b>. When a step passes, <b>NEXT STEP</b> opens the next one, and your code carries on from where you left it.'],
+    ['p', 'In this project you write a complete game yourself, in <b>11 small steps</b>. Each step explains one idea and what to add. Type it into the editor below, press <b>▶ RUN</b> to try it, then <b>✓ CHECK</b>. When a step passes, <b>NEXT STEP</b> opens the next one, and your code carries on from where you left it.'],
     ['tip', 'Stuck? <b>💡 HINT</b> gives a clue, and <b>SHOW ANSWER</b> fills in that step\'s code (you can always read it and carry on). Your code is kept, so you can stop and come back later.'],
     ['build', STAR_CATCHER],
   ],

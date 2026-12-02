@@ -15,7 +15,7 @@ import { SCREEN_W, SCREEN_H } from './console/specs.js';
 // Order matters: each file only uses names from the files before it.
 // (Paths are relative to src/. errors.js gives crashed games their friendly hints.)
 export const ENGINE_FILES = ['console/specs.js', 'console/font.js', 'console/gfx.js', 'console/input.js',
-  'console/sound.js', 'help/errors.js', 'console/runtime.js'];
+  'console/sound.js', 'help/errors.js', 'console/juice.js', 'console/runtime.js'];
 
 /** Strip ES module syntax so several files can share one script scope. */
 export function stripModule(src) {
@@ -55,6 +55,7 @@ export function playerHtml(cart, engineSource) {
     spritePal: Array.from(cart.spritePal),
     palettes: Array.from(cart.palettes),
     map: Array.from(cart.map),
+    mapTop: cart.mapTop?.some((t) => t) ? Array.from(cart.mapTop) : null,
     patterns: Array.from(cart.patterns || []),
     songs: cart.songs || [],
     waveform: cart.waveform || null,
@@ -98,7 +99,7 @@ const cart = {
   name: DATA.name, code: DATA.code,
   sprites: Uint8Array.from(DATA.sprites), flags: Uint8Array.from(DATA.flags),
   spritePal: Uint8Array.from(DATA.spritePal), palettes: Uint8Array.from(DATA.palettes),
-  map: Uint8Array.from(DATA.map),
+  map: Uint8Array.from(DATA.map), mapTop: DATA.mapTop ? Uint8Array.from(DATA.mapTop) : null,
   patterns: Uint8Array.from(DATA.patterns), songs: DATA.songs, waveform: DATA.waveform,
   sfx: DATA.sfx,
 };

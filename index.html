@@ -79,11 +79,22 @@
 
           <h3>SPRITES &amp; MAP</h3>
           <p><code>spr(n,x,y,{flipX,flipY,w,h,pal})</code><br>
-          <code>map(cx,cy,sx,sy,w,h,{opaque})</code><br>
-          <code>mget(x,y)</code> <code>mset(x,y,n)</code><br>
+          <code>map(cx,cy,sx,sy,w,h,{opaque})</code> ground<br>
+          <code>maptop(…)</code> top layer: draw after sprites<br>
+          <code>mget(x,y,"top"?)</code> <code>mset(x,y,n,"top"?)</code><br>
           <code>fget(n,bit)</code> <code>fset(n,bit,on)</code><br>
           <code>setpal(p,slot,c)</code> <code>getpal(p,slot)</code><br>
           <code>sget(x,y)</code> sheet pixel → slot 0-3</p>
+
+          <h3>EFFECTS</h3>
+          <p><code>burst(x,y,color,count)</code> puff of sparks<br>
+          <code>tween(obj,{x:80},frames,"out")</code> slide<br>
+          <code>shake(amount,frames)</code> rattle the screen<br>
+          <span class="dim">eases: out in inout back bounce elastic linear</span></p>
+
+          <h3>SCENES</h3>
+          <p><code>scene(obj,"fade"?)</code> switch to obj<br>
+          <span class="dim">obj has its own init / update / draw</span></p>
 
           <h3>INPUT</h3>
           <p><code>btn(b)</code> held? <code>btnp(b)</code> just pressed?<br>
@@ -127,56 +138,74 @@
           <div class="panel-title">SPRITE <span id="spr-num"></span></div>
           <canvas id="spr-canvas" class="pixelated framed" width="256" height="256"></canvas>
           <div class="color-slots" id="spr-colors"></div>
-          <div class="tool-row" id="spr-tools">
-            <span class="tool-label">SIZE</span>
-            <button class="pixel-btn small" data-size="1" title="Edit one 8x8 sprite">8×8</button>
-            <button class="pixel-btn small" data-size="2" title="Edit a 2x2 block of sprites as one 16x16 picture">16×16</button>
-            <button class="pixel-btn small" data-size="4" title="Edit a 4x4 block of sprites as one 32x32 picture">32×32</button>
-            <span class="tool-break"></span>
-            <button class="pixel-btn small" data-tool="pen" title="Pen (P)">PEN</button>
-            <button class="pixel-btn small" data-tool="line" title="Line (L)">LINE</button>
-            <button class="pixel-btn small" data-tool="rect" title="Rectangle (R)">RECT</button>
-            <button class="pixel-btn small" data-tool="fill" title="Fill (F)">FILL</button>
-            <button class="pixel-btn small" data-act="flipx" title="Flip horizontally (H)">FLIP H</button>
-            <button class="pixel-btn small" data-act="flipy" title="Flip vertically (V)">FLIP V</button>
-            <button class="pixel-btn small" data-act="rotate" title="Rotate clockwise">ROT</button>
-            <button class="pixel-btn small" data-act="left" title="Shift left">&lt;</button>
-            <button class="pixel-btn small" data-act="right" title="Shift right">&gt;</button>
-            <button class="pixel-btn small" data-act="up" title="Shift up">^</button>
-            <button class="pixel-btn small" data-act="down" title="Shift down">v</button>
-            <button class="pixel-btn small" data-act="copy" title="Copy (Ctrl+C)">COPY</button>
-            <button class="pixel-btn small" data-act="paste" title="Paste (Ctrl+V)">PASTE</button>
-            <button class="pixel-btn small" data-act="undo" title="Undo (Ctrl+Z)">UNDO</button>
-            <button class="pixel-btn small danger" data-act="clear" title="Clear sprite (or the whole block)">CLEAR</button>
+          <div class="tool-groups" id="spr-tools">
+            <div class="tool-group">
+              <span class="tool-label">SIZE</span>
+              <button class="pixel-btn small" data-size="1" title="Draw one 8×8 sprite">8×8</button>
+              <button class="pixel-btn small" data-size="2" title="Draw 4 sprites together as one bigger 16×16 picture">16×16</button>
+              <button class="pixel-btn small" data-size="4" title="Draw 16 sprites together as one big 32×32 picture">32×32</button>
+            </div>
+            <div class="tool-group">
+              <span class="tool-label">DRAW</span>
+              <button class="pixel-btn small" data-tool="pen" title="Pen: draw pixels one at a time (P)">PEN</button>
+              <button class="pixel-btn small" data-tool="line" title="Line: drag to draw a straight line (L)">LINE</button>
+              <button class="pixel-btn small" data-tool="rect" title="Box: drag to draw a rectangle (R)">BOX</button>
+              <button class="pixel-btn small" data-tool="fill" title="Fill: pour paint into an area of one color (F)">FILL</button>
+            </div>
+            <div class="tool-group">
+              <span class="tool-label">CHANGE</span>
+              <button class="pixel-btn small" data-act="flipx" title="Mirror left and right, like turning to face the other way (H)">MIRROR</button>
+              <button class="pixel-btn small" data-act="flipy" title="Mirror top and bottom: upside down (V)">UPSIDE DOWN</button>
+              <button class="pixel-btn small" data-act="rotate" title="Turn a quarter turn clockwise">TURN</button>
+            </div>
+            <div class="tool-group">
+              <span class="tool-label">MOVE</span>
+              <button class="pixel-btn small" data-act="left" title="Move the whole picture 1 pixel left">←</button>
+              <button class="pixel-btn small" data-act="right" title="Move the whole picture 1 pixel right">→</button>
+              <button class="pixel-btn small" data-act="up" title="Move the whole picture 1 pixel up">↑</button>
+              <button class="pixel-btn small" data-act="down" title="Move the whole picture 1 pixel down">↓</button>
+            </div>
+            <div class="tool-group">
+              <span class="tool-label">EDIT</span>
+              <button class="pixel-btn small" data-act="undo" title="Undo the last change (Ctrl+Z)">UNDO</button>
+              <button class="pixel-btn small" data-act="copy" title="Copy this sprite (Ctrl+C)">COPY</button>
+              <button class="pixel-btn small" data-act="paste" title="Paste over this sprite (Ctrl+V)">PASTE</button>
+              <button class="pixel-btn small danger" data-act="clear" title="Erase this sprite. Changed your mind? UNDO brings it back.">CLEAR</button>
+            </div>
           </div>
-          <div class="panel-title small">FLAGS</div>
-          <div class="flags" id="spr-flags"></div>
-          <p class="hint">Left click draws · right click erases · 1-4 pick color · [ ] prev/next sprite. In 16×16 or 32×32 mode, tools, copy/paste, palettes and flags apply to the whole block; draw it with <code>spr(n, x, y, {w: 2, h: 2})</code>.</p>
+          <p class="hint">Left click draws · right click erases · keys 1-4 pick a color.</p>
+          <details class="fold">
+            <summary>FLAGS <span class="fold-note">for your code, e.g. "this tile is a wall"</span></summary>
+            <div class="flags" id="spr-flags"></div>
+            <p class="hint">Flags are 8 on/off switches on each sprite. They don't change how it looks. Your code asks about them: <code>fget(n, 0)</code> is true if flag 0 is on.</p>
+          </details>
         </div>
         <div class="col">
           <div class="panel-title">SHEET</div>
           <canvas id="sheet-canvas" class="pixelated framed" width="384" height="384"></canvas>
-          <p class="hint">256 sprites. Click one to edit it. Use it in code with <code>spr(n, x, y)</code>.</p>
-          <div class="panel-title small">ANIMATION</div>
-          <div class="anim-box" id="spr-anim">
-            <canvas class="pixelated framed" width="96" height="96" title="Your animation: the open sprite and the next ones on the sheet, played in a loop"></canvas>
-            <div class="anim-controls">
-              <label>FRAMES <button class="pixel-btn small" data-anim="fewer">-</button><b data-out="frames">2</b><button class="pixel-btn small" data-anim="more">+</button></label>
-              <label>SPEED <input type="range" min="2" max="30" value="8" data-anim="speed"><b data-out="speed">8</b></label>
-              <div class="anim-row">
-                <button class="pixel-btn small" data-anim="play" title="Play or pause the preview">❚❚ PAUSE</button>
-                <button class="pixel-btn small" data-anim="onion" title="Onion skin: see the previous frame faintly while you draw (O)">ONION</button>
+          <p class="hint">Click a sprite to draw it. In code, draw sprite n with <code>spr(n, x, y)</code>.</p>
+          <details class="fold" id="spr-anim-fold">
+            <summary>ANIMATION PREVIEW <span class="fold-note">see frames play in a loop</span></summary>
+            <div class="anim-box" id="spr-anim">
+              <canvas class="pixelated framed" width="96" height="96" title="Your animation: the open sprite and the next ones on the sheet, played in a loop"></canvas>
+              <div class="anim-controls">
+                <label>FRAMES <button class="pixel-btn small" data-anim="fewer">-</button><b data-out="frames">2</b><button class="pixel-btn small" data-anim="more">+</button></label>
+                <label>SPEED <input type="range" min="2" max="30" value="8" data-anim="speed"><b data-out="speed">8</b></label>
+                <div class="anim-row">
+                  <button class="pixel-btn small" data-anim="play" title="Play or pause the preview">❚❚ PAUSE</button>
+                  <button class="pixel-btn small" data-anim="onion" title="Onion skin: see the previous frame faintly while you draw (O)">ONION</button>
+                </div>
               </div>
             </div>
-          </div>
-          <p class="hint anim-hint">Frames are the open sprite and the ones right after it on the sheet. Speed is how many game frames each picture stays (lower is faster). In code:<br><code data-out="code"></code></p>
+            <p class="hint anim-hint">Draw each frame in the next box on the sheet. In code:<br><code data-out="code"></code></p>
+          </details>
         </div>
         <div class="col narrow">
           <div class="panel-title">PALETTES</div>
           <div id="palettes" class="palettes"></div>
-          <div class="panel-title small">MASTER COLORS</div>
+          <div class="panel-title small">ALL COLORS</div>
           <div id="master" class="master"></div>
-          <p class="hint">Click a palette row to use it for this sprite. Click one of its colors, then a master color, to change it. Every sprite using that palette updates.</p>
+          <p class="hint">Each sprite uses one palette: a set of 4 colors. Click a row to use it for this sprite.<br>To change a color: click it in the row, then click a new one in ALL COLORS.</p>
         </div>
       </div>
 
@@ -199,13 +228,19 @@
             <button class="pixel-btn small" data-act="flags" title="Show each tile's sprite flags as colored stripes (G)">FLAGS</button>
             <button class="pixel-btn small" data-act="screens" title="Show screen borders and screen numbers">SCREENS</button>
           </div>
+          <div class="layer-row" id="map-layers">
+            <span class="tool-label">LAYER</span>
+            <button class="pixel-btn small" data-layer="ground" title="Paint the ground: floors, walls, everything behind the player (L switches)">GROUND</button>
+            <button class="pixel-btn small" data-layer="top" title="Paint the top layer: things in front of the player, like treetops and roofs (L switches)">TOP</button>
+            <span class="layer-hint" id="map-layer-hint"></span>
+          </div>
           <canvas id="map-canvas" class="pixelated framed" width="640" height="384"></canvas>
           <p class="hint">Left click paints · right click erases · Alt+click picks a tile · drag across the sheet for a multi-tile stamp · SELECT then COPY to stamp part of the map · Esc = single tile · wheel or arrows scroll (Shift = faster) · dashed lines = one screen (20×18 tiles)</p>
         </div>
         <div class="col">
           <div class="panel-title">TILE <span id="map-tile"></span></div>
           <canvas id="map-sheet" class="pixelated framed" width="256" height="256"></canvas>
-          <p class="hint">Tiles use their sprite's palette.<br>In code: <code>map()</code>, <code>mget(x,y)</code>, <code>mset(x,y,n)</code>.</p>
+          <p class="hint">Tiles use their sprite's palette.<br>In code: <code>map()</code>, <code>maptop()</code>, <code>mget(x,y)</code>, <code>mset(x,y,n)</code>.</p>
           <div class="panel-title small">SCREEN PREVIEW</div>
           <canvas id="map-preview" class="pixelated framed" width="160" height="144" title="What the player sees: one screen (20×18 tiles) around the mouse, at the console's real size"></canvas>
           <p class="hint">One screen around the mouse, as the player sees it. <span id="map-preview-info"></span></p>

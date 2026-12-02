@@ -51,7 +51,8 @@ export function emptyCart(name = 'untitled') {
     flags: new Uint8Array(SPRITE_COUNT),        // 8 flag bits per sprite
     spritePal: new Uint8Array(SPRITE_COUNT),    // which palette (0-7) each sprite uses
     palettes: Uint8Array.from(DEFAULT_PALETTES.flat()), // 8 x 4 master color indices
-    map: new Uint8Array(MAP_W * MAP_H),         // sprite number per tile (0 = empty)
+    map: new Uint8Array(MAP_W * MAP_H),         // sprite number per tile (0 = empty): the GROUND layer
+    mapTop: new Uint8Array(MAP_W * MAP_H),      // the TOP layer: drawn in front of the player with maptop()
     patterns: new Uint8Array(PATTERN_BYTES),     // music patterns (see specs.js)
     songs: Array.from({ length: SONG_COUNT }, newSong),
     waveform: DEFAULT_WAVE.slice(),              // the wave channel's shape
@@ -86,6 +87,8 @@ export function toJSON(cart) {
     spritePal: digits(cart.spritePal),
     palettes: Array.from(cart.palettes),
     map: hex(cart.map),
+    // the TOP map layer came later; carts that don't use it leave it out (smaller files)
+    ...(cart.mapTop?.some((t) => t) ? { mapTop: hex(cart.mapTop) } : {}),
     patterns: hex(cart.patterns),
     songs: cart.songs,
     waveform: cart.waveform,
@@ -118,6 +121,7 @@ export function fromJSON(obj) {
   cart.spritePal = unpackDigits(obj.spritePal || '', SPRITE_COUNT);
   if (Array.isArray(obj.palettes) && obj.palettes.length === 32) cart.palettes = Uint8Array.from(obj.palettes, (c) => c & 31);
   cart.map = unpackHex(obj.map || '', MAP_W * MAP_H);
+  cart.mapTop = unpackHex(obj.mapTop || '', MAP_W * MAP_H);
   // music arrived in a later version, so older carts simply have none
   cart.patterns = unpackHex(obj.patterns || '', PATTERN_BYTES);
   if (Array.isArray(obj.songs)) {

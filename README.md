@@ -44,7 +44,7 @@ Run the headless tests with `npm test`. They boot every tutorial cart and play i
 
 The **LEARN** tab starts with **BASICS**: reading lessons for people who have never made a game. They cover what a game loop is, pixels and coordinates, just enough JavaScript, movement, collisions, game states, animation and "juice", the editors, sound, randomness, debugging, saving and sharing, designing a first game, and a glossary.
 
-Then **BUILD ALONG**: write a whole game yourself, *Star Catcher*, in 10 small steps (paint the sky, move a basket, catch falling stars, dodge rocks, game over, sound, a saved high score). Each step explains one idea and is checked before the next one opens, and your code carries over from step to step. When you finish, put the game in a cart of its own.
+Then **BUILD ALONG**: write a whole game yourself, *Star Catcher*, in 11 small steps (paint the sky, move a basket, catch falling stars, dodge rocks, game over, sound, a saved high score, sparks and screen shake). Each step explains one idea and is checked before the next one opens, and your code carries over from step to step. When you finish, put the game in a cart of its own.
 
 Next come **TIPS AND TRICKS**, short lists of advice for programming, sprites and pixel art, sound effects and music. Then **ART AND SOUND**: longer lessons on the sprite editor, pixel art at 8×8 (with pictures), making sound effects (with recipes), writing your first song in the MUSIC tab, and writing melodies (with examples you can play).
 
@@ -59,6 +59,7 @@ Then come playable carts, each with a step-by-step walkthrough:
 | Coin Hop | Getting started | init/update/draw, sprites, map, flags, sound |
 | Star Lance | Shoot-'em-up | lists of objects, spawning, collisions, particles, screen shake |
 | Mossy Peaks | Platformer | tile collision, acceleration, coyote time, jump buffering, enemies |
+| Thicket | Top-down explorer | map layers to hide under (`maptop()`), scenes with fades, `burst` sparks, `shake` and `tween` pop-ups |
 | Hollow Grove | Top-down adventure | rooms and transitions, sword hitboxes, knockback, keys and doors |
 | Emberfall | Overworld RPG | scenes, transitions, towns and a cave, dialog, random encounters, turn-based battles, levelling, scene music |
 | Gloomhold | First-person 3D | raycasting: DDA, textured walls, fog, billboard sprites, a depth buffer, hitscan |
@@ -87,13 +88,14 @@ Every demo game uses sound effects from the SFX tab, saves its high score with `
 
 - **Code**: [CodeMirror 6](https://codemirror.net) with syntax highlighting and **Vim keybindings** (toggle with VIM; `:w` saves, `:run` runs). Ctrl/Cmd+Enter runs, Esc stops, Ctrl/Cmd+S saves.
 - **Code hints**: start typing and autocomplete lists every console function with what it does and an example. Enter fills in the arguments and Tab jumps between them. Hover a function name for its guide, and while you type inside `spr(` a bar shows `spr(n, x, y, opts?)` with the current argument highlighted.
-- **Sprites**: a pixel editor with palettes and flags. Edit one sprite or a 2×2 (16×16) or 4×4 (32×32) block as a single picture, with pen, line, rectangle and fill tools, plus flip, rotate, shift, copy and paste. An **animation preview** loops the open sprite and the ones after it at the speed you pick, with an **onion skin** (the previous frame showing faintly) and the `spr()` code to play it.
-- **Map**: a tile painter with pen, rectangle, flood fill and select tools. Drag across the sheet or copy a map region to paint multi-tile stamps. Overlays show sprite flags and screen boundaries. **RANDOM** paints a random tile from the brush in each cell, for natural-looking grass and stones. **SWAP** changes every copy of a tile at once. The **screen preview** shows the 20×18 tiles around the mouse at the console's real size.
+- **Sprites**: a pixel editor kept simple for first-timers. Its buttons come in plain groups (DRAW: pen, line, box, fill; CHANGE: mirror, upside down, turn; MOVE: nudge; EDIT: undo, copy, paste, clear). Edit one sprite or a 2×2 (16×16) or 4×4 (32×32) block as a single picture. Flags and the animation preview fold away until you need them. The **animation preview** loops the open sprite and the ones after it at the speed you pick, with an **onion skin** (the previous frame showing faintly) and the `spr()` code to play it.
+- **Map**: two **layers**: GROUND (behind the player) and TOP (in front, like treetops and roofs, drawn by `maptop()`). A tile painter with pen, rectangle, flood fill and select tools. Drag across the sheet or copy a map region to paint multi-tile stamps. Overlays show sprite flags and screen boundaries. **RANDOM** paints a random tile from the brush in each cell, for natural-looking grass and stones. **SWAP** changes every copy of a tile at once. The **screen preview** shows the 20×18 tiles around the mouse at the console's real size.
 - **Music**: laid out like a desktop DAW. A transport with play, stop, cycle, tempo and a bar/beat display. An arrangement with one lane per track (pulse, pulse, wave, noise), mute and solo, level meters, and regions you can add, repeat (linked), copy and drag to reorder. A piano roll where you draw, drag, stretch and delete notes, with a velocity lane and musical typing from the keyboard. An inspector for duty, volume, effects and the drawable wave shape, with ready-made **instruments** (lead, pluck, soft, buzz, bell; bass, slap, pad), **drum pads** (kick, snare, hat, crash), a **BASIC BEAT** button, and **FEEL** tools (accent beats, humanize, octave up and down). The classic tracker grid is still one click away. 32 patterns, 8 songs; games play them with `music(n)`.
 - **SFX**: 32 sound effects, each drawn as a pitch curve and a volume curve (up to 32 steps) on a pulse, wave or noise voice, with presets. Games play them with `sfx(n)`.
 - **Debugger** (🐞 DEBUG): pause (F6), step one frame (F7), FPS and update/draw timings, live values from `watch(name, value)`, and hitbox outlines from `hitbox(x, y, w, h)`.
 - **Friendly errors**: when a game crashes, the log and the crash screen explain the error in plain English, with suggestions such as `Did you mean "player"?` or `The "{" opened on line 4 is never closed`.
 - **Screen inspector**: hover the mouse over the console screen to see the pixel's x, y and color, the world position, and the map tile (sprite and flags) underneath. It works while paused too.
+- **Effects and scenes**: one-line "juice": `burst()` for particles, `tween()` to slide values with easing (out, back, bounce, elastic…), `shake()` for screen shake. `scene(obj, "fade")` switches between a title screen, levels and game over, each with its own init/update/draw.
 - **Save data**: `save(key, value)` and `load(key, fallback)` keep high scores and progress between plays, in one slot per cart.
 - **Settings** (⚙): six app themes, separate code-editor color schemes, a choice of fonts (used for the whole app by default, for easier reading, or just for the code editor), font size, and **screen filters**: CRT scanlines, LCD with ghosting, or a pea-green 4-shade mode.
 - **The handheld**: pick a shell color, go fullscreen with ⛶ FULL, and plug in a gamepad (standard mapping, analog sticks work too).
@@ -109,7 +111,7 @@ CodeMirror is pre-bundled into `vendor/codemirror.js`, so the app still has no b
 | Colors     | 32-color master palette; 8 palettes of 4 colors each (color 0 = transparent) |
 | Sprites    | 256 sprites, 8 × 8 pixels, 2 bits per pixel (values 0-3) |
 | Sprite flags | 8 on/off flags per sprite (e.g. "solid", "coin") |
-| Map        | 128 × 64 tiles |
+| Map        | 128 × 64 tiles, in two layers (ground and top) |
 | Sound      | 4 channels: 2 pulse, 1 wave, 1 noise; music sequencer with 32 patterns and 8 songs; 32 sound effects |
 | Input      | D-pad, A, B, Start, Select (keyboard, on-screen buttons or a gamepad) |
 
@@ -184,7 +186,7 @@ Key ideas, in the order worth reading them:
 - [x] SFX editor: draw pitch/volume envelopes
 - [x] Syntax highlighting and Vim mode in the code editor
 - [x] Publish a game as a single standalone HTML file
-- [x] Tutorial carts with built-in lessons (16 games, plus Basics, Tips and Art & Sound tracks)
+- [x] Tutorial carts with built-in lessons (17 games, plus Basics, Tips and Art & Sound tracks)
 - [x] Themes, readable app-wide fonts, gamepads, fullscreen
 - [x] Carts as PNG "cartridge labels" with the data hidden inside
 - [x] Bigger sprite selections (2×2, 4×4) in the sprite editor
@@ -194,4 +196,5 @@ Key ideas, in the order worth reading them:
 - [x] Code hints, a build-along project, achievements, share links
 - [x] Sprite animation preview, map random brush and screen preview, music instruments and drums
 - [x] Desktop app (Electron) for Mac, Windows and Linux
-- [ ] Map layers / per-tile palette override
+- [x] Map layers, particles, tweens, screen shake and scenes
+- [ ] Per-tile palette override

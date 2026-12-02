@@ -625,7 +625,18 @@ body.paused .screen-fx::after {
 .sfx-slot.active { border-color: var(--accent); color: var(--accent); }
 .sfx-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
 .sfx-canvas { width: 512px; max-width: 100%; cursor: crosshair; touch-action: none; }
+.layer-row { display: flex; align-items: center; gap: 4px; margin: 0 0 6px; flex-wrap: wrap; }
+.layer-hint { font-size: 12px; color: var(--dim); margin-left: 6px; }
 .tool-label { font-family: var(--pixel); font-size-adjust: var(--pixel-adjust); font-size: 8px; color: var(--dim); align-self: center; margin-right: 2px; }
+.tool-groups { display: flex; flex-direction: column; gap: 5px; max-width: 330px; margin-top: 6px; }
+.tool-group { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.tool-group .tool-label { width: 52px; text-align: left; }
+details.fold { margin-top: 8px; max-width: 390px; }
+details.fold > summary { cursor: pointer; font-family: var(--pixel); font-size-adjust: var(--pixel-adjust); font-size: 9px; color: var(--accent); padding: 4px 0; list-style: none; }
+details.fold > summary::-webkit-details-marker { display: none; }
+details.fold > summary::before { content: '▸ '; }
+details.fold[open] > summary::before { content: '▾ '; }
+details.fold .fold-note { font-family: var(--mono); font-size-adjust: var(--mono-adjust); font-size: 12px; color: var(--dim); margin-left: 4px; }
 .tool-break { flex-basis: 100%; height: 0; }
 .tool-row.wide { max-width: 644px; }
 body.dropping::after { content: 'DROP A CART (.json or .png) TO LOAD IT'; position: fixed; inset: 12px; display: grid; place-items: center; border: 4px dashed var(--accent); background: rgba(0,0,0,0.55); color: var(--accent); font-family: var(--pixel); font-size-adjust: var(--pixel-adjust); font-size: 14px; z-index: 999; pointer-events: none; }

@@ -3,6 +3,7 @@
 import { demoCart } from '../demo-cart.js';
 import { lesson as shmup } from './shmup.js';
 import { lesson as platformer } from './platformer.js';
+import { lesson as thicket } from './thicket.js';
 import { lesson as adventure } from './adventure.js';
 import { lesson as rpg } from './rpg.js';
 import { lesson as raycaster } from './raycaster.js';
@@ -126,6 +127,7 @@ print("SCORE " + score, 2, 2, 5);`],
     ['table', [['Lesson', 'You\'ll learn'],
       ['Star Lance', 'lists of objects, collisions, juice: the core of all action games'],
       ['Mossy Peaks', 'tile physics and game feel'],
+      ['Thicket', 'map layers to hide under, scenes with fades, sparks and screen shake'],
       ['Hollow Grove', 'a world of rooms, combat, items'],
       ['Emberfall', 'scenes, transitions, dialog, data-driven RPG systems'],
       ['Gloomhold', 'raycasting: 3D from a 2D map'],
@@ -153,7 +155,7 @@ export const SECTIONS = [
   { title: 'BUILD ALONG', lessons: BUILD_ALONG },
   { title: 'TIPS AND TRICKS', lessons: TIPS },
   { title: 'ART AND SOUND: SPRITES, SFX, MUSIC', lessons: ART_SOUND },
-  { title: 'TUTORIAL GAMES', lessons: [gettingStarted, shmup, platformer, adventure, rpg, raycaster] },
+  { title: 'TUTORIAL GAMES', lessons: [gettingStarted, shmup, platformer, thicket, adventure, rpg, raycaster] },
   { title: 'DEMO GAMES', lessons: [bricklight, tetrabyte, pipes, runner, burrow, starforge, kart, rhythm, wisp, cogworks] },
 ];
 

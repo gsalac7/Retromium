@@ -93,7 +93,8 @@ function draw() {
     ['ul', [
       '<b>btn() vs btnp():</b> <code>btn</code> is true every frame a button is held (for walking); <code>btnp</code> only on the frame it\'s pressed (for jumping, shooting, menus).',
       '<b>Keep things on screen</b> with <code>clamp</code>: <code>x = clamp(x, 0, W - 8);</code>',
-      '<b>Use a state variable</b> (<code>"title"</code>, <code>"play"</code>, <code>"over"</code>) instead of lots of true/false flags. See <b>Game states and scenes</b>.',
+      '<b>Use a state variable</b> (<code>"title"</code>, <code>"play"</code>, <code>"over"</code>) instead of lots of true/false flags. For bigger games, give each screen its own object and switch with <code>scene(title, "fade")</code>. See <b>Game states and scenes</b>.',
+      '<b>Add juice last, and cheaply.</b> Once the game works, one line each makes it feel great: <code>burst(x, y, 12)</code> for sparks, <code>shake(3)</code> on a hit, <code>tween(menu, { y: 40 }, 20)</code> to slide things in. See <b>Animation and game feel</b>.',
       '<b>Write a helper the second time you need something.</b> Checked whether two boxes overlap twice? Make an <code>overlap(a, b)</code> function.',
       '<b>Comment the why, not the what.</b> <code>// coyote time: a few frames to jump after leaving a ledge</code> helps future-you; <code>// add 1 to x</code> doesn\'t.',
       '<b>Use watch() and hitbox() for bugs.</b> <code>watch("vy", vy)</code> shows a value live, and <code>hitbox(x, y, w, h)</code> draws a box you can turn on in DEBUG. Then PAUSE (F6) and STEP (F7) one frame at a time. See <b>Debugging</b>.',

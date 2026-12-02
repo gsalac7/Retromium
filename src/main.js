@@ -65,6 +65,7 @@ const spriteEditor = new SpriteEditor(store, {
 const mapEditor = new MapEditor(store, {
   map: $('#map-canvas'), sheet: $('#map-sheet'), status: $('#map-status'), tileNum: $('#map-tile'), tools: $('#map-tools'),
   preview: $('#map-preview'), previewInfo: $('#map-preview-info'),
+  layers: $('#map-layers'), layerHint: $('#map-layer-hint'),
 });
 const learnPanel = new LearnPanel({
   list: $('#lesson-list'),

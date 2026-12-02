@@ -28,14 +28,25 @@ export const API_DOCS = {
 
   // ---- sprites and map ----
   spr: { args: ['n', 'x', 'y', 'opts?'], doc: 'Draw sprite n (from the SPRITES tab) with its top-left at x, y. opts: { flipX, flipY, w, h, pal }. w and h draw a block of sprites (2 = 16 pixels).', ex: 'spr(1, x, y, { flipX: facingLeft })' },
-  map: { args: ['cx?', 'cy?', 'sx?', 'sy?', 'w?', 'h?', 'opts?'], doc: 'Draw the MAP tab: w×h tiles starting at map tile (cx, cy), placed at screen x/y (sx, sy). map() draws all of it.', ex: 'map()' },
-  mget: { args: ['x', 'y'], doc: 'Which sprite number is on map tile (x, y)? Tiles are 8 pixels, so use flr(px / 8).', ex: 'const tile = mget(flr(x / 8), flr(y / 8));' },
-  mset: { args: ['x', 'y', 'n'], doc: 'Put sprite n on map tile (x, y). 0 empties it. Great for collected coins or broken blocks.', ex: 'mset(tx, ty, 0)' },
+  map: { args: ['cx?', 'cy?', 'sx?', 'sy?', 'w?', 'h?', 'opts?'], doc: 'Draw the GROUND layer of the MAP tab: w×h tiles starting at map tile (cx, cy), placed at screen x/y (sx, sy). map() draws all of it.', ex: 'map()' },
+  maptop: { args: ['cx?', 'cy?', 'sx?', 'sy?', 'w?', 'h?'], doc: 'Draw the TOP layer of the MAP tab. Call it after drawing your sprites, so treetops and roofs cover the player.', ex: 'map(); spr(1, x, y); maptop();' },
+  mget: { args: ['x', 'y', 'layer?'], doc: 'Which sprite number is on map tile (x, y)? Tiles are 8 pixels, so use flr(px / 8). Add "top" to read the TOP layer.', ex: 'const tile = mget(flr(x / 8), flr(y / 8));' },
+  mset: { args: ['x', 'y', 'n', 'layer?'], doc: 'Put sprite n on map tile (x, y). 0 empties it. Great for collected coins or broken blocks. Add "top" to change the TOP layer.', ex: 'mset(tx, ty, 0)' },
   fget: { args: ['n', 'bit'], doc: 'Is flag number bit (0-7) of sprite n switched on? Set flags in the SPRITES tab, e.g. flag 0 = solid.', ex: 'if (fget(mget(tx, ty), 0)) { /* solid! */ }' },
   fset: { args: ['n', 'bit', 'on'], doc: 'Switch flag bit (0-7) of sprite n on or off from code.', ex: 'fset(5, 0, true)' },
   setpal: { args: ['p', 'slot', 'c'], doc: 'Change palette p (0-7): slot (0-3) becomes master color c. Every sprite using that palette changes at once.', ex: 'setpal(1, 2, 8)  // make palette 1\'s middle color red' },
   getpal: { args: ['p', 'slot'], doc: 'Which master color is in slot (0-3) of palette p?', ex: 'const c = getpal(0, 1);' },
   sget: { args: ['x', 'y'], doc: 'Read the sprite sheet: the slot number (0-3) of pixel x, y on the whole 128×128 sheet.', ex: 'sget(8, 0)' },
+
+  // ---- effects ("juice") ----
+  burst: { args: ['x', 'y', 'color?', 'count?', 'opts?'], doc: 'A puff of particles at x, y. color can be a list: they change from the first color to the last as they fade. opts: { speed, life, gravity, size, angle, spread }.', ex: 'burst(coin.x + 4, coin.y + 4, [12, 11, 5], 12)' },
+  particles: { args: [], doc: 'Draw the particles now. You only need it to choose when they are drawn (for example, under your score). Otherwise they are drawn after draw().', ex: 'map(); particles(); print(score, 4, 4)' },
+  tween: { args: ['obj', 'to', 'frames?', 'ease?'], doc: 'Slide numbers in obj to new values over some frames (60 = 1 second). ease: "out" (default), "in", "inout", "linear", "back", "bounce" or "elastic". Or { ease, delay, then }.', ex: 'tween(menu, { y: 40 }, 30, "back")' },
+  ease: { args: ['t', 'kind?'], doc: 'An eased version of t (0 to 1). Good for your own smooth movement. kind is one of the tween ease names.', ex: 'y = 100 - ease(timer / 60, "bounce") * 60' },
+  shake: { args: ['amount?', 'frames?'], doc: 'Shake the screen by up to amount pixels (default 3), calming down over frames (default 10). Great when something hits hard.', ex: 'shake(4, 15)' },
+
+  // ---- scenes ----
+  scene: { args: ['obj', 'how?'], doc: 'Switch to another part of your game: obj has its own init, update and draw. Add "fade" to fade through black. scene() tells you the current one.', ex: 'scene(playing, "fade")' },
 
   // ---- input ----
   btn: { args: ['b'], doc: 'Is button b held down right now? b is "left" "right" "up" "down" "a" "b" "start" or "select". Use for walking.', ex: 'if (btn("left")) x -= 1;' },

@@ -336,6 +336,35 @@ if (state === "ready") {
   if (timer > 120) state = "play";   // 120 frames = 2 seconds
 }`],
 
+    ['h2', 'Scenes: one object per screen'],
+    ['p', 'As a game grows, the big <code>if</code> chains above get long. Retromium has a tidier way: make each screen a <b>scene</b>, an object with its own <code>init</code>, <code>update</code> and <code>draw</code>. Then <code>scene(title)</code> switches to it. Add <code>"fade"</code> for a retro fade through black:'],
+    ['try', `let x = 0, timer = 0;
+
+const title = {
+  update() { if (btnp("a")) scene(playing, "fade"); },
+  draw() { cls(1); print("MY GAME", 66, 50, 12); print("PRESS Z", 66, 80, 5); },
+};
+
+const playing = {
+  init() { x = 76; timer = 0; },            // runs every time this scene starts
+  update() {
+    if (btn("left")) x -= 1;
+    if (btn("right")) x += 1;
+    timer++;
+    if (timer > 300) scene(gameOver, "fade");   // 300 frames = 5 seconds
+  },
+  draw() { cls(0); rectfill(x, 100, 8, 8, 12); print("MOVE FOR 5 SECONDS", 4, 4, 5); },
+};
+
+const gameOver = {
+  update() { if (btnp("a")) scene(title, "fade"); },
+  draw() { cls(22); print("THE END. Z = AGAIN", 44, 70, 5); },
+};
+
+function init() { scene(title); }   // start on the title screen`],
+    ['p', 'Each scene only worries about itself, and its <code>init</code> is the "start function" from above, run automatically every time the scene begins. You don\'t need to write a global <code>update()</code> or <code>draw()</code> at all. If you do, they run first, every frame, whichever scene is on.'],
+    ['tip', 'Pick scene names that aren\'t already console functions. <code>play</code> and <code>map</code> are taken, so call them <code>playing</code> or <code>world</code>.'],
+
     ['h2', 'States are everywhere'],
     ['p', 'The same idea works at every size: a whole game (title/play/over), a character (standing/running/jumping), an enemy\'s brain (patrol/chase/flee), a door (closed/opening/open). Whenever you find yourself writing lots of <code>if</code>s about what something is "doing", a state variable is usually the answer.'],
     ['p', 'See <b>Emberfall</b> for scenes with transitions, <b>Starforge</b> for a turn-based game built as phases, and <b>Burrow</b> for enemies with moods.'],
@@ -359,39 +388,48 @@ spr(n, x, y, { flipX: facingLeft });`],
     ['h2', 'Juice: small things that add a lot'],
     ['table', [
       ['Effect', 'How'],
-      ['<b>Screen shake</b> on hits', 'For a few frames, call <code>camera(rnd(4) - 2, rnd(4) - 2)</code>'],
+      ['<b>Screen shake</b> on hits', '<code>shake(3)</code> rattles the screen for a moment'],
       ['<b>Hit flash</b>', 'Draw the sprite in white (<code>pal</code> option) for 2-3 frames'],
-      ['<b>Particles</b>', 'Spawn a few dots with random velocities that fade out'],
+      ['<b>Particles</b>', '<code>burst(x, y, 12)</code> throws out a puff of sparks'],
+      ['<b>Slide, don\'t pop</b>', '<code>tween(menu, { y: 40 }, 20)</code> glides things into place'],
       ['<b>Squash and stretch</b>', 'Draw a landing character wider and shorter for a moment'],
       ['<b>Hit pause</b>', 'Skip <code>update()</code> for 3-4 frames on a big hit: it feels powerful'],
       ['<b>Sound</b>', 'Every action gets a sound: <code>sfx(n)</code>'],
       ['<b>Invincibility blink</b>', 'After being hurt, draw only on every other few frames'],
     ]],
-    ['code', `// particles: a list of dots that fly out and fade
-for (let i = 0; i < 12; i++) {
-  parts.push({ x, y, vx: rnd(2) - 1, vy: rnd(2) - 1, life: 20 });
-}
-// update: move each, count down its life, remove dead ones
-// draw:   pset(p.x, p.y, 12) for each`],
-    ['p', 'And the whole thing, running. Press Z for a burst:'],
-    ['try', `let parts = [];
+    ['p', 'Three helpers do the most common juice in one line each. Press the arrows to slide the box, Z for a boom:'],
+    ['try', `const box = { x: 20, y: 60 };
 
 function update() {
+  if (btnp("right")) tween(box, { x: 124 }, 30, "back");    // slide right, overshoot a little
+  if (btnp("left")) tween(box, { x: 20 }, 30, "bounce");    // slide back and bounce
   if (btnp("a")) {
-    for (let i = 0; i < 30; i++) {
-      const a = rnd(PI * 2), speed = rnd(2);
-      parts.push({ x: 80, y: 72, vx: cos(a) * speed, vy: sin(a) * speed, life: 20 + rndi(20) });
-    }
+    burst(box.x + 8, box.y + 8, [12, 11, 5], 20);           // 20 sparks: yellow, then orange, then white
+    shake(3);
   }
-  for (const p of parts) { p.x += p.vx; p.y += p.vy; p.vy += 0.03; p.life--; }
-  parts = parts.filter((p) => p.life > 0);
 }
 
 function draw() {
   cls(0);
-  for (const p of parts) pset(p.x, p.y, p.life > 15 ? 12 : p.life > 6 ? 11 : 10);
-  print("Z: BOOM", 66, 4, 5);
+  rectfill(box.x, box.y, 16, 16, 8);
+  print("ARROWS: SLIDE  Z: BOOM", 4, 4, 5);
 }`],
+    ['p', '<code>tween(thing, { x: 124 }, 30, "back")</code> means: over 30 frames, change <code>thing.x</code> to 124. The last word is the <b>ease</b>, the way it moves:'],
+    ['table', [
+      ['Ease', 'Feels like'],
+      ['<code>"out"</code>', 'Fast, then gently stops. The default, and right most of the time.'],
+      ['<code>"in"</code>', 'Starts slow, speeds up. Good for things leaving the screen.'],
+      ['<code>"back"</code>', 'Goes a little too far, then settles. Lively menus and pop-ups.'],
+      ['<code>"bounce"</code>', 'Lands like a dropped ball.'],
+      ['<code>"elastic"</code>', 'Wobbles like a spring.'],
+      ['<code>"linear"</code>', 'The same speed the whole way: robotic.'],
+    ]],
+    ['p', 'Want to know how <code>burst</code> works inside? It\'s just a list of dots. Each one has a position, a velocity and a life that counts down; every frame they move and the dead ones are removed. You could write it yourself:'],
+    ['code', `for (let i = 0; i < 12; i++) {
+  parts.push({ x, y, vx: rnd(2) - 1, vy: rnd(2) - 1, life: 20 });
+}
+// update: move each one, count down its life, remove dead ones
+// draw:   pset(p.x, p.y, 12) for each`],
     ['tip', 'Add juice <b>after</b> the game works. A dull game with good rules can be made fun; a juicy game with broken rules can\'t.'],
 
     ['h2', 'Forgiveness'],
@@ -406,9 +444,10 @@ function draw() {
     ['ul', [
       'The sheet holds <b>256 sprites</b> of 8×8 pixels. Click one to edit it. Draw with left click, erase with right click.',
       '<b>SIZE</b> switches between editing one sprite, a 2×2 block (16×16) or a 4×4 block (32×32) as a single picture. Draw a block with <code>spr(n, x, y, { w: 2, h: 2 })</code>.',
-      'Tools: PEN, LINE, RECT, FILL, plus flip, rotate, shift, copy and paste for the whole block.',
+      'The buttons come in groups. <b>DRAW</b>: PEN, LINE, BOX, FILL. <b>CHANGE</b>: MIRROR, UPSIDE DOWN, TURN. <b>MOVE</b>: arrows that nudge the whole picture. <b>EDIT</b>: UNDO, COPY, PASTE, CLEAR.',
       'Each pixel stores a <b>slot</b> 0-3, not a color. Slot 0 is see-through. The sprite\'s <b>palette</b> (P0-P7) decides which of the 32 colors slots 1-3 become. Change a palette and every sprite using it changes. That\'s how one drawing can be a red enemy and a blue enemy.',
-      '<b>Flags</b>: 8 on/off switches per sprite (the colored buttons). They mean whatever you decide: flag 0 = "solid", flag 1 = "coin"... Your code reads them with <code>fget(n, flag)</code>.',
+      '<b>FLAGS</b> (click to unfold): 8 on/off switches per sprite. They mean whatever you decide: flag 0 = "solid", flag 1 = "coin"... Your code reads them with <code>fget(n, flag)</code>.',
+      '<b>ANIMATION PREVIEW</b> (click to unfold) plays the open sprite and the next ones on the sheet as a loop, so you can check a walk cycle before writing any code.',
     ]],
 
     ['h2', 'MAP'],
@@ -417,7 +456,9 @@ function draw() {
       'Drag across several sprites in the sheet to paint a multi-tile <b>stamp</b>.',
       'Tools: PEN, RECT (fill an area), FILL (flood a connected region), SELECT (then COPY or CUT to make a stamp, or DEL to erase).',
       '<b>FLAGS</b> shows each tile\'s flags as colored stripes, which is handy for checking your walls really are solid. <b>SCREENS</b> shows where each 20×18-tile screen begins.',
-      'In code: <code>map()</code> draws it, <code>mget(x, y)</code> reads a tile, <code>mset(x, y, n)</code> changes one while the game runs (e.g. removing a coin).',
+      'The map has two <b>LAYERS</b>. <b>GROUND</b> is everything behind the player: floors, walls, grass. <b>TOP</b> is for things in front: treetops, roofs, the top of an archway. Switch with the LAYER buttons; the other layer fades so you can see which one you\'re painting.',
+      'In code: <code>map()</code> draws the ground and <code>maptop()</code> draws the top layer. Draw in this order: <code>map()</code>, then your sprites, then <code>maptop()</code>, and the player walks <i>behind</i> the trees.',
+      '<code>mget(x, y)</code> reads a tile, <code>mset(x, y, n)</code> changes one while the game runs (e.g. removing a coin). Add <code>"top"</code> to either for the top layer: <code>mget(x, y, "top")</code>.',
     ]],
 
     ['h2', 'MUSIC'],
@@ -637,13 +678,16 @@ if (score > best) {
       ['<b>Hitbox</b>', 'The invisible shape used for collisions.'],
       ['<b>HUD</b>', 'Heads-up display: score, lives, health bars drawn on top of the game.'],
       ['<b>Juice</b>', 'Extra feedback (shake, particles, sound) that makes actions feel good.'],
+      ['<b>Layer</b>', 'One of the map\'s two sheets of tiles: GROUND behind the player, TOP in front.'],
       ['<b>Lerp</b>', 'Linear interpolation: a value part-way between two others.'],
       ['<b>Palette</b>', 'A small set of colors. In Retromium, 4 slots picked from 32 colors.'],
       ['<b>Parallax</b>', 'Background layers scrolling at different speeds to suggest depth.'],
-      ['<b>Particle</b>', 'A tiny short-lived dot or bit, used in groups for sparks, dust and explosions.'],
+      ['<b>Particle</b>', 'A tiny short-lived dot or bit, used in groups for sparks, dust and explosions. <code>burst()</code> makes them.'],
       ['<b>Procedural</b>', 'Generated by rules and randomness instead of by hand.'],
       ['<b>Radians</b>', 'The unit for angles in code. A full turn is <code>PI * 2</code>.'],
       ['<b>Raycasting</b>', 'Drawing a 3D view by sending a "ray" out for each column of the screen (see Gloomhold).'],
+      ['<b>Scene</b>', 'One screen or part of a game (title, level, game over) with its own init, update and draw. <code>scene(obj)</code>.'],
+      ['<b>Screen shake</b>', 'Rattling the picture for a moment so a hit feels strong. <code>shake()</code>.'],
       ['<b>Sprite</b>', 'A small picture you draw once and place anywhere.'],
       ['<b>Sprite sheet</b>', 'All of a game\'s sprites arranged in one big grid.'],
       ['<b>State machine</b>', 'Something that is always in one of a few states, with rules for switching.'],
@@ -651,6 +695,7 @@ if (score > best) {
       ['<b>DAW</b>', 'Digital audio workstation: a music app with tracks, regions and a piano roll, like the MUSIC tab.'],
       ['<b>Piano roll</b>', 'A music editor where notes are bars: higher notes higher up, longer notes longer.'],
       ['<b>Tracker</b>', 'A music editor where time runs down a grid of notes (the MUSIC tab\'s TRACKER view).'],
+      ['<b>Tween</b>', 'Short for "in-between": sliding a value from one number to another over time. <code>tween()</code>.'],
       ['<b>Tunnelling</b>', 'A fast object passing through a thin wall between two frames.'],
       ['<b>Utility AI</b>', 'AI that scores every possible action and picks the best (see Starforge).'],
     ]],

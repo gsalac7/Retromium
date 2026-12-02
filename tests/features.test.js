@@ -11,6 +11,8 @@ import { Runtime } from '../src/console/runtime.js';
 import { SFX_COUNT } from '../src/console/specs.js';
 import { encodeCart, decodeCart, shareLink, linkedCartText, isPublicPage, PUBLIC_URL } from '../src/share.js';
 import { LESSONS as SHARE_LESSONS } from '../src/tutorials/index.js';
+import { Harness } from '../src/help/checker.js';
+import { build as buildThicket } from '../src/tutorials/thicket.js';
 
 globalThis.requestAnimationFrame = () => 0;
 globalThis.cancelAnimationFrame = () => {};
@@ -260,6 +262,136 @@ globalThis.cancelAnimationFrame = () => {};
   assert.equal(back.name, 'linky');
   await assert.rejects(decodeCart('not-a-real-cart'));
   console.log(`✓ every tutorial cart survives a share link (longest ${(longest / 1024).toFixed(1)} KB)`);
+}
+
+// ---------- map layers, effects (burst / tween / shake) and scenes ----------
+{
+  const quietSound = { sound() {}, play() {}, quiet() {}, wave() {} };
+  const boot = (code, setup) => {
+    const cart = emptyCart('fx test');
+    setup?.(cart);
+    cart.code = code;
+    const errors = [];
+    const rt = new Runtime({ gfx: new Gfx(), input: new Input(), sound: quietSound, onError: (e) => errors.push(e) });
+    assert.ok(rt.boot(cart), JSON.stringify(errors));
+    return { rt, errors, run: (n) => { for (let i = 0; i < n; i++) assert.ok(rt.step(), JSON.stringify(errors)); } };
+  };
+
+  // the TOP layer survives save/open, and old carts without it still open
+  const cart = emptyCart('layers');
+  cart.mapTop[5] = 7;
+  const back = fromJSON(JSON.parse(JSON.stringify(toJSON(cart))));
+  assert.equal(back.mapTop[5], 7);
+  assert.equal(fromJSON(toJSON(emptyCart('plain'))).mapTop.length, cart.map.length);
+  assert.ok(!('mapTop' in toJSON(emptyCart('plain'))), 'an empty top layer adds nothing to the file');
+
+  // maptop() draws over sprites; mget/mset reach either layer
+  {
+    const { rt, run } = boot(`
+      let seen;
+      function update() { mset(1, 0, 3, "top"); watch("seen", [mget(0, 0), mget(0, 0, "top"), mget(1, 0, "top"), mget(1, 0)].join()); }
+      function draw() { cls(0); map(); rectfill(0, 0, 16, 8, 9); maptop(); }`, (c) => {
+      c.sprites.fill(1, 64, 64 * 4);      // sprites 1-3: every pixel is color slot 1
+      c.map[0] = 1;
+      c.mapTop[0] = 2;
+    });
+    run(1);
+    assert.equal(rt.watches.get('seen'), '1,2,3,0');
+    const g = rt.gfx;
+    assert.notEqual(g.pget(2, 2), 9, 'the TOP tile covers the box drawn before it');
+    assert.equal(rt.ram.mapTop[1], 3);
+    assert.equal(rt.ram.map[1], 0, 'mset on "top" leaves the ground alone');
+  }
+
+  // burst particles move and disappear; tween slides with an ease and calls then()
+  {
+    const { rt, run } = boot(`
+      var box = { x: 0, y: 10 }, done = 0, h;
+      function init() { burst(80, 70, [12, 5], 20, { life: 10 }); h = tween(box, { x: 100 }, 20, { ease: "linear", then: () => done++ }); }
+      function draw() { cls(0); watch("x", box.x); watch("done", done); watch("hd", h.done); }`);
+    assert.equal(rt.juice.parts.length, 20);
+    run(10);
+    assert.equal(rt.watches.get('x'), 50, 'halfway through a linear tween');
+    run(11);
+    assert.equal(rt.watches.get('x'), 100);
+    assert.equal(rt.watches.get('done'), 1, 'then() ran once');
+    assert.equal(rt.watches.get('hd'), true);
+    assert.equal(rt.juice.parts.length, 0, 'particles die after their life');
+    assert.equal(rt.juice.ease(1, 'bounce'), 1);
+    assert.throws(() => rt.juice.tween({}, { x: 1 }, 10, 'wobbly'), /unknown ease/);
+  }
+
+  // shake moves the picture, then calms down
+  {
+    const { rt, run } = boot(`
+      function init() { shake(4, 6); }
+      function draw() { cls(0); }`);
+    assert.equal(rt.juice.shakeFrames, 6);
+    run(7);
+    assert.equal(rt.juice.shakeFrames, 0);
+    assert.deepEqual(rt.juice.shakeOffset(), [0, 0]);
+    assert.equal(rt.gfx.shakeX, 0, 'shake is reset after each draw');
+  }
+
+  // scenes: each has its own init/update/draw; "fade" switches halfway through a dark fade
+  {
+    const { rt, run } = boot(`
+      const order = [];
+      const title = { init() { order.push("title"); }, update() { if (frame() === 3) scene(playing, "fade"); }, draw() { cls(1); } };
+      const playing = { init() { this.n = 0; order.push("play"); }, update() { this.n++; }, draw() { cls(2); } };
+      function init() { scene(title); }
+      function update() { watch("log", order.join(",")); watch("n", playing.n); }`);
+    run(5);
+    assert.equal(rt.watches.get('log'), 'title');
+    run(15);
+    assert.equal(rt.watches.get('log'), 'title,play', 'the new scene starts halfway through the fade');
+    assert.ok(rt.fade, 'still fading back in');
+    run(20);
+    assert.equal(rt.fade, null);
+    assert.ok(rt.watches.get('n') > 0, 'the new scene runs after the fade');
+    assert.equal(rt.gfx.pget(1, 1), 2, 'and draws');
+  }
+  {
+    const cart = emptyCart('bad scene');
+    cart.code = 'function init() { scene(5); }';
+    const errors = [];
+    const rt = new Runtime({ gfx: new Gfx(), input: new Input(), sound: quietSound, onError: (e) => errors.push(e) });
+    assert.equal(rt.boot(cart), false);
+    assert.match(errors[0].message, /scene: give it an object/);
+  }
+  console.log('✓ map layers, burst/tween/shake and scenes work');
+}
+
+// ---------- Thicket: a scripted round (title → play → bitten → every acorn → won) ----------
+{
+  const cart = buildThicket();
+  assert.ok(cart.mapTop.some((t) => t), 'Thicket has a TOP layer');
+  const h = new Harness(cart, cart.code);
+  assert.ok(h.boot(), JSON.stringify(h.error));
+  assert.equal(h.peek('scene() === title'), true);
+  assert.equal(h.peek('acornSpots.length'), 9);
+  h.tap('a');
+  h.frames(40);
+  assert.equal(h.peek('scene() === playing'), true, 'Z on the title fades into the game');
+  // the hut roof hides the acorn inside it
+  assert.equal(h.peek('acorns.filter((a) => topAt(a.x + 4, a.y + 4)).length >= 7'), true, 'most acorns hide under the TOP layer');
+  // a beetle bite: lose a heart, the screen shakes
+  h.peek('beetles[0].x = p.x, beetles[0].y = p.y');
+  h.frames(1);
+  assert.equal(h.peek('hearts'), 2);
+  assert.ok(h.rt.juice.shakeFrames > 0);
+  // collect every acorn
+  for (let i = 0; i < 9; i++) {
+    h.peek('p.x = acorns[0].x, p.y = acorns[0].y, beetles.length = 0');
+    h.frames(2);
+  }
+  assert.equal(h.peek('acorns.length'), 0);
+  h.frames(40);
+  assert.equal(h.peek('scene() === won'), true, 'finding every acorn wins');
+  assert.ok(h.peek('best') > 0, 'the best time is saved');
+  assert.ok(!h.error, JSON.stringify(h.error));
+  h.dispose();
+  console.log('✓ Thicket: title, layers, a bite, every acorn and the win screen');
 }
 
 console.log('\nall feature tests passed');

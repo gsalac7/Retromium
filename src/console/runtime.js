@@ -7,10 +7,14 @@
 //  2. Compile the cart's code, handing it the console API (cls, spr, btn...).
 //  3. Run a FIXED-TIMESTEP loop: update() exactly 60 times per second
 //     no matter how fast the monitor refreshes, then draw() and present.
+//  4. Scenes: scene(title) hands the loop to an object with its own
+//     init/update/draw (a title screen, a level, a game over screen).
+//     Your global update/draw (if you have them) still run first.
 // =====================================================================
 
 import { explainError } from '../help/errors.js';
 import { SCREEN_W, SCREEN_H, FPS } from './specs.js';
+import { Juice } from './juice.js';
 
 const STEP_MS = 1000 / FPS;
 
@@ -19,8 +23,12 @@ const STEP_MS = 1000 / FPS;
 const HEADER_LINES = 5;
 
 const GFX_FUNCS = ['cls', 'camera', 'pset', 'pget', 'line', 'rect', 'rectfill', 'circ', 'circfill',
-  'print', 'textw', 'spr', 'map', 'mget', 'mset', 'fget', 'fset', 'setpal', 'getpal', 'sget'];
+  'print', 'textw', 'spr', 'map', 'maptop', 'mget', 'mset', 'fget', 'fset', 'setpal', 'getpal', 'sget'];
 const SOUND_FUNCS = ['sound', 'play', 'quiet', 'wave'];
+const JUICE_FUNCS = ['burst', 'particles', 'tween', 'ease', 'shake'];
+const FADE_FRAMES = 30;   // a scene fade: 15 frames to black, 15 back
+// 4×4 ordered dither: which pixels go dark first, for a retro-looking fade
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
 export function cartToRam(cart) {
   return {
@@ -29,6 +37,7 @@ export function cartToRam(cart) {
     spritePal: cart.spritePal.slice(),
     palettes: cart.palettes.slice(),
     map: cart.map.slice(),
+    mapTop: cart.mapTop ? cart.mapTop.slice() : new Uint8Array(cart.map.length),
     patterns: cart.patterns ? cart.patterns.slice() : new Uint8Array(0),
     songs: cart.songs ? cart.songs.map((s) => ({ ...s, order: s.order.slice() })) : [],
     waveform: cart.waveform ? cart.waveform.slice() : null,
@@ -60,6 +69,9 @@ export class Runtime {
     this.stats = { fps: 0, updateMs: 0, drawMs: 0 };
     this._fpsCount = 0;
     this._fpsTime = 0;
+    this.juice = new Juice(gfx);
+    this.current = null;       // the scene object, if the game uses scene()
+    this.fade = null;          // a fade between scenes in progress
   }
 
   /** Insert the cartridge and power on. Returns false if the cart crashed on start. */
@@ -70,7 +82,11 @@ export class Runtime {
     this.gfx.ram = this.ram;
     this.gfx.lastMap = null;
     this.gfx.camera(0, 0);
+    this.gfx.shakeX = this.gfx.shakeY = 0;
     this.gfx.cls(0);
+    this.juice.reset();
+    this.current = null;
+    this.fade = null;
     this.frame = 0;
     this.paused = false;
     this.watches.clear();
@@ -132,7 +148,7 @@ export class Runtime {
   _update() {
     this.hitboxes = [];
     const t0 = performance.now();
-    const ok = this._call('update');
+    const ok = this._call('update') && this._sceneUpdate() && this._juiceStep();
     this.stats.updateMs = performance.now() - t0;
     if (ok) this.frame++;
     return ok;
@@ -140,7 +156,14 @@ export class Runtime {
 
   _draw() {
     const t0 = performance.now();
-    if (!this._call('draw')) return false;
+    const g = this.gfx;
+    [g.shakeX, g.shakeY] = this.juice.shakeOffset();
+    this.juice.drewParticles = false;
+    const ok = this._call('draw') && this._run(this.current?.draw, this.current);
+    if (ok && !this.juice.drewParticles) this.juice.particles();
+    g.shakeX = g.shakeY = 0;
+    if (!ok) return false;
+    if (this.fade) this._drawFade();
     this.stats.drawMs = performance.now() - t0;
     if (this.showHitboxes) {
       const g = this.gfx, cx = g.camX, cy = g.camY;
@@ -178,15 +201,71 @@ export class Runtime {
   }
 
   _call(name) {
-    const fn = this.fns && this.fns[name];
-    if (!fn) return true;
+    return this._run(this.fns && this.fns[name]);
+  }
+
+  // Run one of the cart's functions; a crash stops the game and shows the error.
+  _run(fn, self) {
+    if (typeof fn !== 'function') return true;
     try {
-      fn();
+      fn.call(self);
       return true;
     } catch (e) {
       this._fail(e);
       return false;
     }
+  }
+
+  // ---- scenes ----
+
+  /** scene(obj): switch to obj now. scene(obj, "fade"): fade to black, switch, fade back in. */
+  _scene(obj, how) {
+    if (obj === undefined) return this.current;
+    if (obj !== null && typeof obj !== 'object') {
+      throw new Error('scene: give it an object with update() and draw() in it, like scene(titleScreen)');
+    }
+    if (how === 'fade') {
+      if (this.fade?.next === obj) return obj;     // already fading there
+      this.fade = { next: obj, t: 0, switched: false };
+      return obj;
+    }
+    if (how !== undefined) throw new Error(`scene: the 2nd thing can only be "fade" (you gave ${JSON.stringify(how)})`);
+    this.fade = null;
+    this.current = obj;
+    obj?.init?.();
+    return obj;
+  }
+
+  _sceneUpdate() {
+    const f = this.fade;
+    if (!f) return this._run(this.current?.update, this.current);
+    // While fading, the scenes stand still. Halfway (screen fully dark) the new one starts.
+    f.t++;
+    if (!f.switched && f.t >= FADE_FRAMES / 2) {
+      f.switched = true;
+      this.current = f.next;
+      if (!this._run(f.next?.init, f.next)) return false;
+    }
+    if (f.t >= FADE_FRAMES) this.fade = null;
+    return true;
+  }
+
+  _drawFade() {
+    const half = FADE_FRAMES / 2, t = this.fade.t;
+    const dark = Math.round((t < half ? t / half : (FADE_FRAMES - t) / half) * 16);
+    if (dark <= 0) return;
+    const g = this.gfx, cx = g.camX, cy = g.camY;
+    g.camera(0, 0);
+    for (let y = 0; y < SCREEN_H; y++) {
+      for (let x = 0; x < SCREEN_W; x++) if (BAYER[(y & 3) * 4 + (x & 3)] < dark) g.pset(x, y, 0);
+    }
+    g.camera(cx, cy);
+  }
+
+  // Particles, tweens and shake move on by one frame; then() callbacks of finished tweens run.
+  _juiceStep() {
+    for (const then of this.juice.step()) if (!this._run(then)) return false;
+    return true;
   }
 
   _fail(e) {
@@ -201,6 +280,7 @@ export class Runtime {
 
   _drawError(message, line, hint) {
     const g = this.gfx;
+    g.shakeX = g.shakeY = 0;
     g.camera(0, 0);
     g.cls(22);
     g.rectfill(0, 0, SCREEN_W, 11, 7);
@@ -218,6 +298,8 @@ export class Runtime {
     const api = {};
     for (const f of GFX_FUNCS) api[f] = g[f].bind(g);
     for (const f of SOUND_FUNCS) api[f] = snd[f].bind(snd);
+    for (const f of JUICE_FUNCS) api[f] = this.juice[f].bind(this.juice);
+    api.scene = (obj, how) => this._scene(obj, how);
     Object.assign(api, {
       // music(n) plays song n from the MUSIC tab; music() or music(-1) stops it
       music: (n = -1) => {

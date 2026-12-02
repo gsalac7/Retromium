@@ -29,6 +29,8 @@ export class Gfx {
     }));
     this.camX = 0;
     this.camY = 0;
+    this.shakeX = 0;   // screen shake: a small extra offset for everything drawn (see shake())
+    this.shakeY = 0;
     this.ram = null; // cart memory (sprites, palettes, map), set by the runtime
 
     if (canvas) {
@@ -86,8 +88,8 @@ export class Gfx {
 
   // ---------- internal helpers (screen space, no camera) ----------
 
-  _sx(x) { return Math.floor(x - this.camX); }
-  _sy(y) { return Math.floor(y - this.camY); }
+  _sx(x) { return Math.floor(x - this.camX + this.shakeX); }
+  _sy(y) { return Math.floor(y - this.camY + this.shakeY); }
 
   _plot(x, y, c) {
     if (x >= 0 && y >= 0 && x < W && y < H) this.fb[y * W + x] = c;
@@ -261,34 +263,45 @@ export class Gfx {
    * Draw a region of the tile map.
    * (cx, cy) = top-left tile in the map, (sx, sy) = where on screen, (w, h) = size in tiles.
    * Tile 0 is always empty.
+   * The map has two LAYERS: map() draws the GROUND layer, maptop() the TOP layer.
+   * Draw the ground, then your sprites, then the top: treetops and roofs cover the player.
    */
   map(cx = 0, cy = 0, sx = 0, sy = 0, w = MAP_W, h = MAP_H, opts = {}) {
     if (!this.ram) return;
+    const layer = opts?.layer === 'top' || opts?.layer === 2 ? 'top' : 'ground';
     // remembered so the screen inspector can tell which tile is under the mouse
-    this.lastMap = { cx, cy, sx, sy, w, h, camX: this.camX, camY: this.camY };
+    if (layer === 'ground') this.lastMap = { cx, cy, sx, sy, w, h, camX: this.camX, camY: this.camY };
     const ox = this._sx(sx), oy = this._sy(sy);
     // Only loop over the tiles that can actually be on screen.
     const i0 = Math.max(0, Math.floor(-ox / TILE)), i1 = Math.min(w, Math.ceil((W - ox) / TILE));
     const j0 = Math.max(0, Math.floor(-oy / TILE)), j1 = Math.min(h, Math.ceil((H - oy) / TILE));
     for (let j = j0; j < j1; j++) {
       for (let i = i0; i < i1; i++) {
-        const t = this.mget(cx + i, cy + j);
+        const t = this.mget(cx + i, cy + j, layer);
         if (t === 0) continue;
         this._tile(t, ox + i * TILE, oy + j * TILE, opts.pal ?? this.ram.spritePal[t], false, false, !!opts.opaque);
       }
     }
   }
 
-  mget(x, y) {
-    x = Math.floor(x); y = Math.floor(y);
-    if (!this.ram || x < 0 || y < 0 || x >= MAP_W || y >= MAP_H) return 0;
-    return this.ram.map[y * MAP_W + x];
+  /** The TOP layer: same as map(), but tiles drawn in front of everything drawn before it. */
+  maptop(cx = 0, cy = 0, sx = 0, sy = 0, w = MAP_W, h = MAP_H, opts = {}) {
+    this.map(cx, cy, sx, sy, w, h, { ...opts, layer: 'top' });
   }
 
-  mset(x, y, n) {
+  // Which layer's tiles: 'top' (or 2) is the TOP layer; anything else is the GROUND.
+  _layer(layer) { return (layer === 'top' || layer === 2) ? this.ram.mapTop : this.ram.map; }
+
+  mget(x, y, layer) {
+    x = Math.floor(x); y = Math.floor(y);
+    if (!this.ram || x < 0 || y < 0 || x >= MAP_W || y >= MAP_H) return 0;
+    return this._layer(layer)[y * MAP_W + x] ?? 0;
+  }
+
+  mset(x, y, n, layer) {
     x = Math.floor(x); y = Math.floor(y);
     if (!this.ram || x < 0 || y < 0 || x >= MAP_W || y >= MAP_H) return;
-    this.ram.map[y * MAP_W + x] = n & 255;
+    this._layer(layer)[y * MAP_W + x] = n & 255;
   }
 
   /** Sprite flags: 8 on/off switches per sprite (e.g. flag 0 = "solid"). */

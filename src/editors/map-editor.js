@@ -18,7 +18,7 @@
 
 import { MAP_W, MAP_H, SCREEN_W, SCREEN_H, TILE, SHEET_COLS } from '../console/specs.js';
 import {
-  PixelSurface, paintSprite, renderSheet, sheetIndexFromEvent, drawSheetSelection, pad3, EMPTY_RGB, FLAG_COLORS,
+  PixelSurface, paintSprite, renderSheet, sheetIndexFromEvent, drawSheetSelection, pad3, EMPTY_RGB, FLAG_COLORS, RGB,
 } from './shared.js';
 
 const VIEW_W = 40;   // tiles visible horizontally
@@ -28,6 +28,33 @@ const SHEET_SCALE = 2;
 const SCREEN_TILES_X = SCREEN_W / TILE; // 20
 const SCREEN_TILES_Y = SCREEN_H / TILE; // 18
 const TOOL_KEYS = { p: 'pen', r: 'rect', f: 'fill', w: 'swap', s: 'select' };
+
+// Draw tile n over what's already on the surface: empty pixels (slot 0) let it show through.
+// alpha < 1 makes it see-through (used to fade the layer you aren't editing).
+function paintTileOver(surf, cart, n, ox, oy, alpha = 1) {
+  const d = surf.img.data, W = surf.w;
+  const base = n * 64, pb = cart.spritePal[n] * 4;
+  for (let py = 0; py < 8; py++) {
+    for (let px = 0; px < 8; px++) {
+      const idx = cart.sprites[base + py * 8 + px];
+      if (!idx) continue;
+      const rgb = RGB[cart.palettes[pb + idx]];
+      const o = ((oy + py) * W + ox + px) * 4;
+      for (let c = 0; c < 3; c++) d[o + c] = Math.round(d[o + c] * (1 - alpha) + rgb[c] * alpha);
+    }
+  }
+}
+
+// Darken one 8×8 cell (the ground, while you paint the top layer).
+function shade(surf, ox, oy, amount) {
+  const d = surf.img.data, W = surf.w;
+  for (let py = 0; py < 8; py++) {
+    for (let px = 0; px < 8; px++) {
+      const o = ((oy + py) * W + ox + px) * 4;
+      for (let c = 0; c < 3; c++) d[o + c] = Math.round(d[o + c] * (1 - amount));
+    }
+  }
+}
 
 const norm = (a, b) => ({ x0: Math.min(a.x, b.x), y0: Math.min(a.y, b.y), x1: Math.max(a.x, b.x), y1: Math.max(a.y, b.y) });
 
@@ -44,6 +71,7 @@ export class MapEditor {
     this.sel = null;           // selected region {x0,y0,x1,y1}
     this.showFlags = false;
     this.showScreens = true;
+    this.layer = 'ground';     // which layer we paint on: 'ground' (map()) or 'top' (maptop())
     this.random = false;       // RANDOM: each cell gets a random tile from the brush
     this.seed = 1;             // new for every stroke, so a dragged rectangle doesn't flicker
     this.undoStack = [];
@@ -65,6 +93,14 @@ export class MapEditor {
   }
 
   get cart() { return this.store.cart; }
+  /** The tiles of the layer we're painting on. */
+  get grid() { return this.layer === 'top' ? (this.cart.mapTop ??= new Uint8Array(MAP_W * MAP_H)) : this.cart.map; }
+
+  setLayer(layer) {
+    this.layer = layer === 'top' ? 'top' : 'ground';
+    this.sel = null;
+    this.render();
+  }
   get tile() { return this.brush.tiles[0]; }
 
   setTile(n) { this.brush = { w: 1, h: 1, tiles: [n] }; }
@@ -91,7 +127,7 @@ export class MapEditor {
       }
       this.snapshot();
       this.seed = (this.seed + 1) % 100000;
-      this.drag = { start: p, erase, before: this.cart.map.slice() };
+      this.drag = { start: p, erase, before: this.grid.slice() };
       if (this.tool === 'fill') { this.flood(p.x, p.y, erase); this.finish(); return; }
       if (this.tool === 'swap') { this.swapAll(p.x, p.y, erase); this.finish(); return; }
       this.applyDrag(p);
@@ -146,6 +182,10 @@ export class MapEditor {
       if (b.dataset.tool) { this.tool = b.dataset.tool; if (this.tool !== 'select') this.sel = null; this.render(); }
       if (b.dataset.act) this.action(b.dataset.act);
     });
+    this.els.layers?.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-layer]');
+      if (b) this.setLayer(b.dataset.layer);
+    });
   }
 
   tileFromEvent(e) {
@@ -158,12 +198,12 @@ export class MapEditor {
 
   get(x, y) {
     if (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H) return 0;
-    return this.cart.map[y * MAP_W + x];
+    return this.grid[y * MAP_W + x];
   }
 
   put(x, y, n) {
     if (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H) return;
-    this.cart.map[y * MAP_W + x] = n;
+    this.grid[y * MAP_W + x] = n;
   }
 
   // Which brush tile belongs at map cell (x, y), when the pattern starts at (ox, oy).
@@ -195,7 +235,7 @@ export class MapEditor {
     } else if (this.tool === 'pen') {
       this.stamp(p.x, p.y, d.erase);
     } else if (this.tool === 'rect') {
-      this.cart.map.set(d.before);            // redraw the rectangle from scratch each move
+      this.grid.set(d.before);            // redraw the rectangle from scratch each move
       const r = norm(d.start, p);
       for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) this.put(x, y, d.erase ? 0 : this.brushAt(x, y, r.x0, r.y0));
     }
@@ -220,12 +260,12 @@ export class MapEditor {
       const [x, y] = stack.pop();
       if (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H) continue;
       const k = y * MAP_W + x;
-      if (seen[k] || this.cart.map[k] !== target) continue;
+      if (seen[k] || this.grid[k] !== target) continue;
       seen[k] = 1;
       stack.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
     }
     for (let k = 0; k < seen.length; k++) {
-      if (seen[k]) this.cart.map[k] = erase ? 0 : this.brushAt(k % MAP_W, Math.floor(k / MAP_W), sx, sy);
+      if (seen[k]) this.grid[k] = erase ? 0 : this.brushAt(k % MAP_W, Math.floor(k / MAP_W), sx, sy);
     }
   }
 
@@ -233,7 +273,7 @@ export class MapEditor {
   swapAll(sx, sy, erase) {
     const target = this.get(sx, sy);
     for (let k = 0; k < MAP_W * MAP_H; k++) {
-      if (this.cart.map[k] === target) this.cart.map[k] = erase ? 0 : this.brushAt(k % MAP_W, Math.floor(k / MAP_W), sx, sy);
+      if (this.grid[k] === target) this.grid[k] = erase ? 0 : this.brushAt(k % MAP_W, Math.floor(k / MAP_W), sx, sy);
     }
   }
 
@@ -278,7 +318,7 @@ export class MapEditor {
   }
 
   snapshot() {
-    this.undoStack.push(this.cart.map.slice());
+    this.undoStack.push({ grid: this.grid, tiles: this.grid.slice() });
     if (this.undoStack.length > 50) this.undoStack.shift();
   }
 
@@ -292,7 +332,7 @@ export class MapEditor {
   undo() {
     const prev = this.undoStack.pop();
     if (!prev) return;
-    this.cart.map.set(prev);
+    prev.grid.set(prev.tiles);
     this.store.changed('map');
     this.renderMap();
   }
@@ -316,6 +356,7 @@ export class MapEditor {
     else if (TOOL_KEYS[k]) { this.tool = TOOL_KEYS[k]; this.render(); }
     else if (k === 'g') this.action('flags');
     else if (k === 'm') this.action('random');
+    else if (k === 'l') this.setLayer(this.layer === 'top' ? 'ground' : 'top');
   }
 
   // ---------- drawing ----------
@@ -334,19 +375,19 @@ export class MapEditor {
       tools.querySelector('[data-act=screens]')?.classList.toggle('active', this.showScreens);
       tools.querySelector('[data-act=random]')?.classList.toggle('active', this.random);
     }
+    for (const el of this.els.layers?.querySelectorAll('[data-layer]') ?? []) el.classList.toggle('active', el.dataset.layer === this.layer);
+    if (this.els.layerHint) {
+      this.els.layerHint.textContent = this.layer === 'top'
+        ? 'TOP: things that cover the player, like treetops and roofs. Drawn by maptop().'
+        : 'GROUND: floors, walls and everything behind the player. Drawn by map().';
+    }
     this.renderStatus();
   }
 
   renderMap() {
     this.renderPreview();
     const { surf, mctx: ctx } = this;
-    for (let j = 0; j < VIEW_H; j++) {
-      for (let i = 0; i < VIEW_W; i++) {
-        const t = this.get(this.vx + i, this.vy + j);
-        if (t) paintSprite(surf, this.cart, t, i * TILE, j * TILE);
-        else surf.fillRect(i * TILE, j * TILE, TILE, TILE, EMPTY_RGB);
-      }
-    }
+    this.paintLayers(surf, this.vx, this.vy, VIEW_W, VIEW_H, EMPTY_RGB, true);
     surf.commit();
     surf.blitTo(ctx, 0, 0, SCALE);
 
@@ -431,6 +472,26 @@ export class MapEditor {
     }
   }
 
+  /**
+   * Paint w×h tiles from map tile (x0, y0): the ground, then the top layer over it.
+   * dimOther: fade the layer we are NOT painting on, so it's clear which one we're editing.
+   */
+  paintLayers(surf, x0, y0, w, h, emptyRGB, dimOther) {
+    const top = this.cart.mapTop;
+    const editingTop = this.layer === 'top';
+    for (let j = 0; j < h; j++) {
+      for (let i = 0; i < w; i++) {
+        const k = (y0 + j) * MAP_W + x0 + i;
+        const g = this.cart.map[k];
+        if (g) paintSprite(surf, this.cart, g, i * TILE, j * TILE);
+        else surf.fillRect(i * TILE, j * TILE, TILE, TILE, emptyRGB);
+        if (dimOther && editingTop) shade(surf, i * TILE, j * TILE, 0.55);
+        const t = top?.[k];
+        if (t) paintTileOver(surf, this.cart, t, i * TILE, j * TILE, dimOther && !editingTop ? 0.35 : 1);
+      }
+    }
+  }
+
   // The screen-sized area around the mouse (or the view's top-left), at the real console size.
   renderPreview() {
     if (!this.pctx) return;
@@ -438,13 +499,7 @@ export class MapEditor {
     const x0 = Math.max(0, Math.min(MAP_W - SCREEN_TILES_X, h.x - SCREEN_TILES_X / 2));
     const y0 = Math.max(0, Math.min(MAP_H - SCREEN_TILES_Y, h.y - Math.floor(SCREEN_TILES_Y / 2)));
     const surf = this.previewSurf;
-    for (let j = 0; j < SCREEN_TILES_Y; j++) {
-      for (let i = 0; i < SCREEN_TILES_X; i++) {
-        const t = this.get(x0 + i, y0 + j);
-        if (t) paintSprite(surf, this.cart, t, i * TILE, j * TILE);
-        else surf.fillRect(i * TILE, j * TILE, TILE, TILE, [0, 0, 0]);
-      }
-    }
+    this.paintLayers(surf, x0, y0, SCREEN_TILES_X, SCREEN_TILES_Y, [0, 0, 0], false);
     surf.commit();
     surf.blitTo(this.pctx, 0, 0, 1);
     if (this.els.previewInfo) this.els.previewInfo.textContent = `tiles ${x0}-${x0 + SCREEN_TILES_X - 1}, ${y0}-${y0 + SCREEN_TILES_Y - 1} · camera(${x0 * TILE}, ${y0 * TILE})`;
