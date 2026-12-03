@@ -454,7 +454,7 @@ if (anyCorner(nx, ny, solidAt) || anyCorner(nx, ny, topAt)) { /* turn around */ 
       ['Winning', 'a <code>burst</code> with <code>gravity</code> every 20 frames', 'fireworks!']]],
     ['p', 'Each is one line. Comment them out one at a time (put <code>//</code> in front) and play again. The game still works, but it feels flat. That\'s what juice is for.'],
 
-    ['h2', '6. The same tricks as Mossy Peaks'],
+    ['h2', '6. Tricks you\'ll see again (in Mossy Peaks and more)'],
     ['ul', [
       '<b>Marker tiles</b>: acorns, beetles and the start are painted on the map. <code>init()</code> turns them into lists and erases them. To erase one, it copies the tile on its left over it, so the acorn in the hut leaves floor behind, not grass.',
       '<b>One axis at a time</b>: the player tries to move on x, then on y. Walking into a tree diagonally slides you along it.',

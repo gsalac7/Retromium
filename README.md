@@ -48,6 +48,8 @@ Then **BUILD ALONG**: write a whole game yourself, *Star Catcher*, in 11 small s
 
 Next come **TIPS AND TRICKS**, short lists of advice for programming, sprites and pixel art, sound effects and music. Then **ART AND SOUND**: longer lessons on the sprite editor, pixel art at 8×8 (with pictures), making sound effects (with recipes), writing your first song in the MUSIC tab, and writing melodies (with examples you can play).
 
+**UNDER THE HOOD** explains the math behind games, without asking you to write any of it: how the screen is a list of numbers, how lines and circles become pixels (Bresenham's line and the midpoint circle), fake 3D, cameras and tiles, `sin`/`cos`/`atan2` with pictures, distance and the diagonal-speed bug, physics one frame at a time (gravity, friction, bounces, tunnelling through walls), smooth motion with `lerp` and easing, and a cheat sheet of which math fixes which problem.
+
 Lessons are interactive. Examples with a **▶ RUN** button are editable and run on the console without touching your cart. Several lessons end with a **challenge**, such as "make the square move left" or "make the block fall with gravity". **✓ CHECK** runs your code invisibly, plays it like a robot (holding buttons, looking at pixels, reading your variables) and tells you what's still missing. Solved challenges get a ✓ on the lesson card.
 
 The lesson list folds into sections and has a **search box** (try "jump" or "melody"). Long lessons start with an **on this page** list of jump links, and every lesson has PREV and NEXT buttons. **Achievements** (the ★ button) mark milestones like drawing a first sprite, fixing a first crash or finishing the build-along.
@@ -58,8 +60,8 @@ Then come playable carts, each with a step-by-step walkthrough:
 |--------|-------|--------------|
 | Coin Hop | Getting started | init/update/draw, sprites, map, flags, sound |
 | Star Lance | Shoot-'em-up | lists of objects, spawning, collisions, particles, screen shake |
-| Mossy Peaks | Platformer | tile collision, acceleration, coyote time, jump buffering, enemies |
 | Thicket | Top-down explorer | map layers to hide under (`maptop()`), scenes with fades, `burst` sparks, `shake` and `tween` pop-ups |
+| Mossy Peaks | Platformer | tile collision, acceleration, coyote time, jump buffering, enemies |
 | Hollow Grove | Top-down adventure | rooms and transitions, sword hitboxes, knockback, keys and doors |
 | Emberfall | Overworld RPG | scenes, transitions, towns and a cave, dialog, random encounters, turn-based battles, levelling, scene music |
 | Gloomhold | First-person 3D | raycasting: DDA, textured walls, fog, billboard sprites, a depth buffer, hitscan |
@@ -69,11 +71,11 @@ Then come playable carts, each with a step-by-step walkthrough:
 | Neon Runner | Endless runner | scrolling worlds, procedural chunks, parallax, rising difficulty, music |
 | Burrow | Dig and chase | A* pathfinding, smooth grid movement, enemy moods, falling rocks |
 | Starforge | Grid strategy | turn phases, flood-fill movement ranges, utility AI, animation callbacks |
-| Kart Kid | Pseudo-3D racer | perspective projection, road segments, faked curves and hills, scaled sprites |
 | Rhythm Ranger | Rhythm game | one clock for music and picture, music in code, charts as data, timing windows |
 | Wisp Warden | Survivor action | hundreds of objects, a spatial grid, weapons as data tables, XP and level-up choices, difficulty over time |
 | Cogworks | Factory automation | a simulation tick, buildings in a grid, give/accept between machines, buffers, ratios and bottlenecks |
 | Lantern Vale | Art showcase | detailed art within the limits: characters built from several palettes, 3-color shading, dithering, lighting with `pget`/`pset`, a painted parallax sky, palette cycling |
+| Kart Kid | Pseudo-3D racer | perspective projection, road segments, faked curves and hills, scaled sprites |
 | Bloomdeep | Action roguelike | random floors of rooms, a sweeping sword, items and synergies stored as data that change how the hero looks, guardians with attack phases, and unlocks saved between runs |
 
 Every demo game uses sound effects from the SFX tab, saves its high score with `save()`/`load()`, and reports values and hitboxes to the debugger.
@@ -197,7 +199,7 @@ Key ideas, in the order worth reading them:
 - [x] SFX editor: draw pitch/volume envelopes
 - [x] Syntax highlighting and Vim mode in the code editor
 - [x] Publish a game as a single standalone HTML file
-- [x] Tutorial carts with built-in lessons (18 games, plus Basics, Tips and Art & Sound tracks)
+- [x] Tutorial carts with built-in lessons (18 games, plus Basics, Tips, Art & Sound and Under the Hood tracks)
 - [x] Themes, readable app-wide fonts, gamepads, fullscreen
 - [x] Carts as PNG "cartridge labels" with the data hidden inside
 - [x] Bigger sprite selections (2×2, 4×4) in the sprite editor

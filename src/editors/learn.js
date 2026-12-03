@@ -19,6 +19,9 @@ import { codeBox } from './code-editor.js';
 const escape = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 // ---------- progress: which challenges are solved, and the code typed for each ----------
+// Lessons of these kinds are for reading: their card says "Reading · no cart"
+const READING_GENRES = ['Basics', 'Tips', 'Art & sound', 'Under the hood'];
+
 const PROGRESS_KEY = 'retromium.progress';
 const CODE_KEY = (id) => `retromium.challenge.${id}`;
 const OPEN_KEY = 'retromium.learn.open'; // which sidebar sections are unfolded
@@ -159,7 +162,7 @@ export class LearnPanel {
         const num = lesson.id === 'start' ? '★' : section.lessons[0].id === 'start' ? i : i + 1;
         b.innerHTML = `<span class="lesson-num">${num}</span>`
           + `<span class="lesson-title">${lesson.title}</span>`
-          + `<span class="lesson-genre">${lesson.build || lesson.genre !== 'Basics' && lesson.genre !== 'Tips' && lesson.genre !== 'Art & sound' ? `${lesson.genre} · ${lesson.level}` : 'Reading · no cart'}<span class="lesson-stars"></span></span>`
+          + `<span class="lesson-genre">${lesson.build || !READING_GENRES.includes(lesson.genre) ? `${lesson.genre} · ${lesson.level}` : 'Reading · no cart'}<span class="lesson-stars"></span></span>`
           + `<span class="lesson-summary">${lesson.summary}</span>`;
         b.addEventListener('click', () => this.show(lesson.id));
         group.append(b);

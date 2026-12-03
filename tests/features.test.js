@@ -615,6 +615,24 @@ globalThis.cancelAnimationFrame = () => {};
   console.log('✓ the Shortcuts lesson examples all work');
 }
 
+// ---------- UNDER THE HOOD: every runnable math example plays without crashing ----------
+{
+  const { UNDER_THE_HOOD } = await import('../src/tutorials/under-the-hood.js');
+  let n = 0;
+  for (const lesson of UNDER_THE_HOOD) {
+    for (const [type, code] of lesson.doc) {
+      if (type !== 'try') continue;
+      const h = new Harness(emptyCart(), code);
+      assert.ok(h.boot(), `${lesson.id}: ${h.error}`);
+      h.frames(120, ['right', 'down']);
+      h.frames(120, ['a', 'left', 'up']);
+      assert.ok(!h.error, `${lesson.id}: an example crashed: ${h.error}`);
+      n++;
+    }
+  }
+  console.log(`✓ ${n} UNDER THE HOOD examples run`);
+}
+
 // ---------- HISTORY: one undo history for every tab ----------
 {
   const store = new CartStore(emptyCart());

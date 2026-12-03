@@ -22,6 +22,7 @@ import { lesson as bloomdeep } from './bloomdeep.js';
 import { BASICS } from './basics.js';
 import { ART_SOUND } from './art-sound.js';
 import { TIPS } from './tips.js';
+import { UNDER_THE_HOOD } from './under-the-hood.js';
 import { BUILD_ALONG } from './build-along.js';
 
 const gettingStarted = {
@@ -152,14 +153,16 @@ print("SCORE " + score, 2, 2, 5);`],
   ],
 };
 
-// The LEARN tab's list, in sections.
+// The LEARN tab's list, in sections. Within each section, lessons go from
+// easiest to hardest: Beginner, Beginner+, Intermediate, then Advanced.
 export const SECTIONS = [
   { title: 'BASICS: START HERE', lessons: BASICS },
   { title: 'BUILD ALONG', lessons: BUILD_ALONG },
   { title: 'TIPS AND TRICKS', lessons: TIPS },
   { title: 'ART AND SOUND: SPRITES, SFX, MUSIC', lessons: ART_SOUND },
-  { title: 'TUTORIAL GAMES', lessons: [gettingStarted, shmup, platformer, thicket, adventure, rpg, raycaster] },
-  { title: 'DEMO GAMES', lessons: [bricklight, tetrabyte, pipes, runner, burrow, starforge, kart, rhythm, wisp, cogworks, lanternVale, bloomdeep] },
+  { title: 'UNDER THE HOOD: MATH, GRAPHICS, PHYSICS', lessons: UNDER_THE_HOOD },
+  { title: 'TUTORIAL GAMES', lessons: [gettingStarted, shmup, thicket, platformer, adventure, rpg, raycaster] },
+  { title: 'DEMO GAMES', lessons: [bricklight, tetrabyte, pipes, runner, burrow, starforge, rhythm, wisp, cogworks, lanternVale, kart, bloomdeep] },
 ];
 
 // Every lesson, in order. Lessons without build() are reading only.

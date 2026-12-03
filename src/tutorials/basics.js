@@ -240,7 +240,7 @@ x += vx;`],
     ['code', `const angle = atan2(target.y - y, target.x - x);   // which way is the target?
 vx = cos(angle) * SPEED;   // cos gives the "across" part of the direction
 vy = sin(angle) * SPEED;   // sin gives the "down" part`],
-    ['p', 'Angles here are in <b>radians</b>: a full circle is <code>PI * 2</code> (about 6.28), not 360.'],
+    ['p', 'Angles here are in <b>radians</b>: a full circle is <code>PI * 2</code> (about 6.28), not 360. Curious how it works? <b>UNDER THE HOOD → Angles</b> explains it with pictures.'],
 
     ['h2', 'See it in the tutorials'],
     ['ul', [
