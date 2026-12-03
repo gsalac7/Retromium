@@ -1,13 +1,13 @@
 # Retromium
 
-A retro fantasy console for learning to make games. Code, sprites, the map and music live in one place. You make games for it the way people did on 80s and 90s hardware: a tiny screen, a fixed set of colors and a 4-channel sound chip. Lessons, a step-by-step build-along project and 17 example games teach you as you go.
+A retro fantasy console for learning to make games. Code, sprites, the map and music live in one place. You make games for it the way people did on 80s and 90s hardware: a tiny screen, a fixed set of colors and a 4-channel sound chip. Lessons, a step-by-step build-along project and 18 example games teach you as you go.
 
 ![Retromium: the code editor with a hint for spr(), and the Coin Hop demo running on the handheld](docs/screenshots/code.png)
 
 | | |
 |---|---|
 | ![The LEARN tab with the Star Catcher build-along project](docs/screenshots/learn.png) | ![Wisp Warden, a survivor-style demo game, choosing a level-up upgrade](docs/screenshots/wisp-warden.png) |
-| **LEARN**: lessons, tips, challenges and a build-along project | **Wisp Warden**, one of 17 games to play and read |
+| **LEARN**: lessons, tips, challenges and a build-along project | **Wisp Warden**, one of 18 games to play and read |
 | ![The sprite editor with the animation preview](docs/screenshots/sprites.png) | ![The map editor with the screen preview](docs/screenshots/map.png) |
 | **SPRITES**: pixel editor, palettes, animation preview | **MAP**: tile painter with a real-size screen preview |
 | ![The DAW-style music editor with a piano roll](docs/screenshots/music.png) | ![Cogworks, a factory automation demo game](docs/screenshots/cogworks.png) |
@@ -74,6 +74,7 @@ Then come playable carts, each with a step-by-step walkthrough:
 | Wisp Warden | Survivor action | hundreds of objects, a spatial grid, weapons as data tables, XP and level-up choices, difficulty over time |
 | Cogworks | Factory automation | a simulation tick, buildings in a grid, give/accept between machines, buffers, ratios and bottlenecks |
 | Lantern Vale | Art showcase | detailed art within the limits: characters built from several palettes, 3-color shading, dithering, lighting with `pget`/`pset`, a painted parallax sky, palette cycling |
+| Bloomdeep | Action roguelike | random floors of rooms, a sweeping sword, items and synergies stored as data that change how the hero looks, guardians with attack phases, and unlocks saved between runs |
 
 Every demo game uses sound effects from the SFX tab, saves its high score with `save()`/`load()`, and reports values and hitboxes to the debugger.
 
@@ -196,7 +197,7 @@ Key ideas, in the order worth reading them:
 - [x] SFX editor: draw pitch/volume envelopes
 - [x] Syntax highlighting and Vim mode in the code editor
 - [x] Publish a game as a single standalone HTML file
-- [x] Tutorial carts with built-in lessons (17 games, plus Basics, Tips and Art & Sound tracks)
+- [x] Tutorial carts with built-in lessons (18 games, plus Basics, Tips and Art & Sound tracks)
 - [x] Themes, readable app-wide fonts, gamepads, fullscreen
 - [x] Carts as PNG "cartridge labels" with the data hidden inside
 - [x] Bigger sprite selections (2×2, 4×4) in the sprite editor
