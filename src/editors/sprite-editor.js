@@ -28,7 +28,6 @@ export class SpriteEditor {
     this.color = 1;          // palette slot we draw with (0-3)
     this.tool = 'pen';
     this.clipboard = null;
-    this.undoStack = [];
     this.stroke = null;      // set while the mouse button is held
 
     this.ectx = els.edit.getContext('2d');
@@ -42,8 +41,12 @@ export class SpriteEditor {
     this.bindEvents();
     this.bindAnim();
 
-    store.on((kind) => {
-      if (kind === 'load') { this.undoStack = []; this.cur = 1; this.clampBlock(); }
+    store.on((kind, info) => {
+      if (kind === 'load') { this.cur = 1; this.clampBlock(); }
+      if (kind === 'restore' && info.kind === 'sprites') {   // UNDO / REDO / HISTORY: show what changed
+        if (info.focus.sprite !== undefined && !this.blockSprites().includes(info.focus.sprite)) { this.cur = info.focus.sprite; this.size = 1; }
+        this.render();
+      }
     });
   }
 
@@ -287,8 +290,8 @@ export class SpriteEditor {
         }
       }
       this.commit();
-    } else if (act === 'undo') {
-      this.undo();
+    } else if (act === 'undo' || act === 'redo') {
+      this[act]();
     }
   }
 
@@ -305,22 +308,11 @@ export class SpriteEditor {
     this.commit();
   }
 
-  // Undo keeps copies of the sprite data. The whole sheet is only 16KB, so we just copy all of it.
-  snapshot() {
-    this.undoStack.push({ cur: this.cur, size: this.size, px: this.cart.sprites.slice(), pal: this.cart.spritePal.slice(), flags: this.cart.flags.slice() });
-    if (this.undoStack.length > 100) this.undoStack.shift();
-  }
+  // An edit is about to start: what came before becomes its own step in the HISTORY.
+  snapshot() { this.store.history?.checkpoint(); }
 
-  undo() {
-    const s = this.undoStack.pop();
-    if (!s) return;
-    this.cur = s.cur;
-    this.size = s.size;
-    this.cart.sprites.set(s.px);
-    this.cart.spritePal.set(s.pal);
-    this.cart.flags.set(s.flags);
-    this.commit();
-  }
+  undo() { this.store.history?.undo('sprites'); }
+  redo() { this.store.history?.redo('sprites'); }
 
   commit() {
     this.store.changed('sprites');
@@ -335,7 +327,8 @@ export class SpriteEditor {
 
   onKey(e) {
     const mod = e.ctrlKey || e.metaKey;
-    if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); this.undo(); }
+    if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) this.redo(); else this.undo(); }
+    else if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); this.redo(); }
     else if (mod && e.key.toLowerCase() === 'c') this.action('copy');
     else if (mod && e.key.toLowerCase() === 'v') this.action('paste');
     else if (mod) return;

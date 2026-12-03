@@ -153,12 +153,16 @@ export class MusicEditor {
     this.solo = [false, false, false, false];
     this.play = null;        // { order, row } while playing
     this.clip = null;
-    this.undoStack = [];
     this.build();
     this.openFirstTrack();
-    store.on((kind) => {
+    store.on((kind, info) => {
+      if (kind === 'restore' && info.kind === 'music') {   // UNDO / REDO / HISTORY
+        this.orderPos = Math.max(0, Math.min(this.orderPos, this.song.order.length - 1));
+        this.sel = -1;
+        this.render();
+      }
       if (kind === 'load') {
-        this.songIndex = 0; this.orderPos = 0; this.row = 0; this.sel = -1; this.undoStack = [];
+        this.songIndex = 0; this.orderPos = 0; this.row = 0; this.sel = -1;
         this.stop();
         this.openFirstTrack();
       }
@@ -352,19 +356,11 @@ export class MusicEditor {
     this.render();
   }
 
-  snapshot() {
-    this.undoStack.push({ patterns: this.cart.patterns.slice(), songs: JSON.stringify(this.cart.songs) });
-    if (this.undoStack.length > 100) this.undoStack.shift();
-  }
+  // An edit is about to start: what came before becomes its own step in the HISTORY.
+  snapshot() { this.store.history?.checkpoint(); }
 
-  undo() {
-    const s = this.undoStack.pop();
-    if (!s) return;
-    this.cart.patterns.set(s.patterns);
-    this.cart.songs = JSON.parse(s.songs);
-    this.orderPos = Math.min(this.orderPos, this.song.order.length - 1);
-    this.changed();
-  }
+  undo() { this.store.history?.undo('music'); }
+  redo() { this.store.history?.redo('music'); }
 
   setNotes(notes) { writeNotes(this.cart.patterns, this.pattern, this.ch, notes); }
 
@@ -976,7 +972,8 @@ export class MusicEditor {
     const mod = e.ctrlKey || e.metaKey;
     if (mod) {
       const k = e.key.toLowerCase();
-      if (k === 'z') { e.preventDefault(); this.undo(); }
+      if (k === 'z') { e.preventDefault(); if (e.shiftKey) this.redo(); else this.undo(); }
+      if (k === 'y') { e.preventDefault(); this.redo(); }
       if (k === 'c') { this.clip = this.cart.patterns.slice(cellIndex(this.pattern, 0, 0), cellIndex(this.pattern + 1, 0, 0)); }
       if (k === 'v' && this.clip) { e.preventDefault(); this.snapshot(); this.cart.patterns.set(this.clip, cellIndex(this.pattern, 0, 0)); this.changed(); }
       return;
@@ -1176,7 +1173,7 @@ export class MusicEditor {
          <b>↑ ↓</b> transpose (Shift: octave) · <b>← →</b> move.<br>
          <b>Type Z S X D C V…</b> to play notes in at the ▼ marker.<br>
          <b>Space</b> play/stop · <b>Enter</b> to start · <b>Shift+C</b> cycle<br>
-         <b>Ctrl+Z</b> undo · <b>Ctrl+C / V</b> copy / paste a region<br><br>
+         <b>Ctrl+Z</b> undo · <b>Ctrl+Shift+Z</b> redo · <b>Ctrl+C / V</b> copy / paste a region<br><br>
          In your game: <code>music(${this.songIndex})</code> plays this song, <code>music()</code> stops.`
       : `<b>Z S X D C V…</b> type notes · <b>1</b> note off · <b>Del</b> clear<br>
          <b>arrows</b> move · <b>Tab</b> next track<br>

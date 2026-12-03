@@ -678,6 +678,11 @@ function draw() {
     ['code', `sfx(0);   // play effect 0 from the SFX tab`],
     ['tip', 'Recipes: falling pitch = laser or "hurt"; rising pitch = jump or power-up; two quick high notes = coin; noise fading out = explosion; noise very short = footstep or hit.'],
 
+    ['h2', 'Undo, redo and HISTORY'],
+    ['p', 'Made a mistake? In any tab, <b>Ctrl+Z</b> (Cmd+Z on a Mac) undoes that tab\'s last change, and <b>Ctrl+Shift+Z</b> brings it back. Each tab keeps its own: undoing in SPRITES never touches your code. One brush stroke, one dragged note or one burst of typing counts as one change.'],
+    ['p', 'The <b>HISTORY</b> button at the top lists every change you\'ve made to the game, in every tab, newest first: <i>Sprite 12</i>, <i>Map: 40 tiles</i>, <i>Code: lines 8-10</i>. Click one to put the game back the way it was right after it. Nothing is lost: the changes you went back over stay in the list, faded, so you can click forward again.'],
+    ['tip', 'Trying something risky, like redrawing the whole map? Just do it. If you don\'t like it, open HISTORY and click the change before it. (History lasts until you close the page or open another game. To keep a version for good, use MY GAMES → COPY.)'],
+
     ['h2', 'The handheld\'s screen'],
     ['p', 'In <b>⚙ SETTINGS</b>, SCREEN FILTER makes the console look like a CRT TV (scanlines), a handheld LCD (with ghosting, where moving things leave a faint trail) or an old pea-green 4-shade screen. It only changes how things look, not your game.'],
   ]),
@@ -791,7 +796,7 @@ for (const d of DROPS) {
       '<b>Say what you expected</b> and what happened instead, out loud or in a comment.',
       '<b>Look, don\'t guess.</b> Watch the values involved. Where does a number first go wrong?',
       '<b>Change one thing</b> at a time, then test again.',
-      '<b>Undo freely.</b> Ctrl/Cmd+Z in the code editor. Save a copy of your cart (FILE → Save cart) before big changes.',
+      '<b>Undo freely.</b> Ctrl/Cmd+Z in any tab, or open <b>HISTORY</b> to go back to before the bug appeared. Make a copy in MY GAMES before big changes.',
     ]],
     ['tip', 'Explaining the problem to someone else, or even to a rubber duck on your desk, often makes the answer pop out. Programmers really do this: it\'s called "rubber duck debugging".'],
   ]),

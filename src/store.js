@@ -20,11 +20,11 @@ export class CartStore {
     return () => this.listeners.delete(fn);
   }
 
-  emit(kind) {
-    for (const fn of this.listeners) fn(kind);
+  emit(kind, info) {
+    for (const fn of this.listeners) fn(kind, info);
   }
 
-  /** Something in the cart was edited (kind: 'code' | 'sprites' | 'map' | 'meta'). */
+  /** Something in the cart was edited (kind: 'code' | 'sprites' | 'map' | 'sfx' | 'music' | 'meta'). */
   changed(kind) {
     this.emit(kind);
     clearTimeout(this.saveTimer);

@@ -9,7 +9,7 @@
 //  In a game:  sfx(3)  plays effect 3.
 //
 //  Keyboard (when the SFX tab is open):
-//    Space = play · [ ] = previous/next effect · Ctrl+Z = undo
+//    Space = play · [ ] = previous/next effect · Ctrl+Z = undo · Ctrl+Shift+Z = redo
 //    Ctrl+C / Ctrl+V = copy/paste a whole effect
 // =====================================================================
 
@@ -53,11 +53,13 @@ export class SfxEditor {
     this.sound = sound;
     this.index = 0;
     this.clip = null;
-    this.undoStack = [];
     this.playStart = 0;
     this.playing = null;
     this.build();
-    store.on((kind) => { if (kind === 'load') { this.index = 0; this.undoStack = []; } });
+    store.on((kind, info) => {
+      if (kind === 'load') this.index = 0;
+      if (kind === 'restore' && info.kind === 'sfx') { this.index = info.focus.sfx ?? this.index; this.render(); }
+    });
   }
 
   get fx() { return this.store.cart.sfx[this.index]; }
@@ -82,6 +84,7 @@ export class SfxEditor {
           <button class="pixel-btn small" data-act="copy" title="Copy effect (Ctrl+C)">COPY</button>
           <button class="pixel-btn small" data-act="paste" title="Paste effect (Ctrl+V)">PASTE</button>
           <button class="pixel-btn small" data-act="undo" title="Undo (Ctrl+Z)">UNDO</button>
+          <button class="pixel-btn small" data-act="redo" title="Redo (Ctrl+Shift+Z)">REDO</button>
           <button class="pixel-btn small danger" data-act="clear" title="Clear this effect">CLEAR</button>
         </div>
         <div class="music-bar">
@@ -171,10 +174,8 @@ export class SfxEditor {
 
   // ---------- editing ----------
 
-  snapshot() {
-    this.undoStack.push({ index: this.index, fx: JSON.stringify(this.fx) });
-    if (this.undoStack.length > 100) this.undoStack.shift();
-  }
+  // An edit is about to start: what came before becomes its own step in the HISTORY.
+  snapshot() { this.store.history?.checkpoint(); }
 
   edit(fn) {
     this.snapshot();
@@ -196,15 +197,8 @@ export class SfxEditor {
       case 'copy': this.clip = JSON.stringify(this.fx); break;
       case 'paste': if (this.clip) this.edit(() => { this.store.cart.sfx[this.index] = JSON.parse(this.clip); }); break;
       case 'clear': this.edit(() => { this.store.cart.sfx[this.index] = newSfx(); }); break;
-      case 'undo': {
-        const u = this.undoStack.pop();
-        if (!u) return;
-        this.store.cart.sfx[u.index] = JSON.parse(u.fx);
-        this.index = u.index;
-        this.store.changed('sfx');
-        this.render();
-        break;
-      }
+      case 'undo': this.store.history?.undo('sfx'); break;
+      case 'redo': this.store.history?.redo('sfx'); break;
       default:
     }
   }
@@ -224,7 +218,8 @@ export class SfxEditor {
 
   onKey(e) {
     const mod = e.ctrlKey || e.metaKey;
-    if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); this.action('undo'); }
+    if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); this.action(e.shiftKey ? 'redo' : 'undo'); }
+    else if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); this.action('redo'); }
     else if (mod && e.key.toLowerCase() === 'c') { this.action('copy'); }
     else if (mod && e.key.toLowerCase() === 'v') { this.action('paste'); }
     else if (e.key === ' ') { e.preventDefault(); this.play(); }

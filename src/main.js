@@ -30,12 +30,15 @@ import { Shelf, newShelfId } from './shelf.js';
 import { showShelf, pickTemplate } from './shelf-ui.js';
 import { splitter } from './splitters.js';
 import { planSwap } from './hot-reload.js';
+import { History } from './history.js';
+import { showHistory } from './history-ui.js';
 
 const $ = (sel) => document.querySelector(sel);
 
 // ---------- the console ----------
 const savedCart = loadLocal();
 const store = new CartStore(savedCart ?? demoCart());
+store.history = new History(store);   // one undo history for every tab (HISTORY button)
 const gfx = new Gfx($('#screen'));
 const input = new Input();
 input.attach(window);
@@ -111,6 +114,7 @@ async function openShelf() {
   });
 }
 $('#btn-shelf').addEventListener('click', openShelf);
+$('#btn-history').addEventListener('click', () => showHistory({ history: store.history, openTab: (name) => showTab(name) }));
 
 // ---------- the editors ----------
 const codeEditor = new CodeEditor(store, {

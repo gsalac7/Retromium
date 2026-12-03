@@ -14,6 +14,7 @@
 import { LESSONS, SECTIONS } from '../tutorials/index.js';
 import { gradeChallenge } from '../help/checker.js';
 import { MASTER_PALETTE } from '../console/specs.js';
+import { codeBox } from './code-editor.js';
 
 const escape = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -49,7 +50,7 @@ function renderBlock([type, content], index) {
     case 'p': return `<p>${content}</p>`;
     case 'tip': return `<div class="tip">${content}</div>`;
     case 'ul': return `<ul>${content.map((li) => `<li>${li}</li>`).join('')}</ul>`;
-    case 'code': return `<pre><code>${escape(content)}</code></pre>`;
+    case 'code': return `<pre class="code-read"><code>${escape(content)}</code></pre>`;
     case 'table': {
       const [head, ...rows] = content;
       return `<table><thead><tr>${head.map((h) => `<th>${h}</th>`).join('')}</tr></thead>`
@@ -261,38 +262,26 @@ export class LearnPanel {
     this.article.querySelector('#lesson-load')?.addEventListener('click', () => this.onLoad(lesson));
     this.article.querySelector('#lesson-next')?.addEventListener('click', () => this.show(next.id));
     for (const el of this.article.querySelectorAll('[data-block]')) this.wire(el, lesson.doc[+el.dataset.block]);
+    for (const pre of this.article.querySelectorAll('pre.code-read')) codeBox(pre, { readOnly: true });
     this.article.scrollTop = 0;
   }
 
   // Hook up the buttons of a try block or a challenge.
   wire(el, [type, content]) {
     if (type === 'build') { this.wireBuild(el, content); return; }
-    const area = el.querySelector('textarea');
     const challenge = type === 'challenge' ? content : null;
     const original = challenge ? challenge.starter : content;
-    const fit = () => { area.rows = Math.max(3, area.value.split('\n').length); };
     const run = () => this.onTry(area.value, challenge ? `challenge "${challenge.title}"` : 'example');
+    // a colored code box, like the CODE tab (Ctrl+Enter runs this example, not your cart)
+    const area = codeBox(el.querySelector('textarea'), { onRun: run });
 
-    area.addEventListener('input', () => {
-      fit();
+    area.onInput(() => {
       if (challenge) store.set(CODE_KEY(challenge.id), area.value);
-    });
-    area.addEventListener('keydown', (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-        e.preventDefault();
-        e.stopPropagation(); // don't run the cart: run this
-        run();
-      } else if (e.key === 'Tab' && !e.shiftKey) {
-        e.preventDefault();  // Tab indents instead of jumping to the next button
-        area.setRangeText('  ', area.selectionStart, area.selectionEnd, 'end');
-        area.dispatchEvent(new Event('input'));
-      }
     });
 
     el.querySelector('[data-act="run"]').addEventListener('click', run);
     el.querySelector('[data-act="reset"]').addEventListener('click', () => {
       area.value = original;
-      fit();
       if (challenge) store.remove(CODE_KEY(challenge.id));
     });
     if (!challenge) return;
@@ -317,13 +306,12 @@ export class LearnPanel {
   // A build-along: one editor whose code carries over, and a checked task per step.
   wireBuild(el, project) {
     const N = project.steps.length;
-    const area = el.querySelector('textarea');
     const get = (what, fallback) => store.get(BUILD_KEY(project.id, what)) ?? fallback;
     const set = (what, v) => store.set(BUILD_KEY(project.id, what), String(v));
     let cur = Math.min(N - 1, +get('step', 0));        // the step on screen
     let passed = +get('passed', 0);                     // how many steps are done
+    const area = codeBox(el.querySelector('textarea'), { onRun: () => this.onTry(area.value, `${project.title} (step ${cur + 1})`) });
     area.value = get('code', project.start);
-    const fit = () => { area.rows = Math.max(8, area.value.split('\n').length); };
     const q = (sel) => el.querySelector(sel);
     const result = q('.ch-result'), hint = q('.ch-hint');
 
@@ -346,14 +334,9 @@ export class LearnPanel {
         next.innerHTML = `<div class="build-finish"><b>🎉 YOU BUILT ${project.title.toUpperCase()}!</b><p>${project.finish}</p>`
           + '<button class="pixel-btn run" data-act="keep">PUT IT IN A NEW CART</button></div>';
       } else next.innerHTML = '';
-      fit();
     };
 
-    area.addEventListener('input', () => { fit(); set('code', area.value); });
-    area.addEventListener('keydown', (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); this.onTry(area.value, `${project.title} (step ${cur + 1})`); }
-      else if (e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); area.setRangeText('  ', area.selectionStart, area.selectionEnd, 'end'); area.dispatchEvent(new Event('input')); }
-    });
+    area.onInput(() => set('code', area.value));
     el.addEventListener('click', async (e) => {
       const dot = e.target.closest('[data-step]');
       if (dot) { cur = +dot.dataset.step; set('step', cur); result.hidden = true; draw(); return; }
@@ -365,7 +348,6 @@ export class LearnPanel {
         area.value = project.steps[cur].code;
         set('code', area.value);
         result.hidden = true;
-        fit();
       }
       if (act === 'restart') {
         if (!globalThis.confirm?.('Start the whole project again from step 1? Your code will be cleared.')) return;

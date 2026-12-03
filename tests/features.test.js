@@ -17,6 +17,8 @@ import { TEMPLATES } from '../src/templates.js';
 import { Shelf, newShelfId, ago } from '../src/shelf.js';
 import { planSwap } from '../src/hot-reload.js';
 import { BASICS } from '../src/tutorials/basics.js';
+import { CartStore } from '../src/store.js';
+import { History } from '../src/history.js';
 
 globalThis.requestAnimationFrame = () => 0;
 globalThis.cancelAnimationFrame = () => {};
@@ -611,6 +613,82 @@ globalThis.cancelAnimationFrame = () => {};
   assert.ok(h.peek('tags') >= 1, 'player 2 moves with W A S D');
   assert.ok(!h.error);
   console.log('✓ the Shortcuts lesson examples all work');
+}
+
+// ---------- HISTORY: one undo history for every tab ----------
+{
+  const store = new CartStore(emptyCart());
+  store.saveNow = () => {};                      // no autosave in the test
+  const h = new History(store);
+  const cart = store.cart;
+  const restored = [];
+  store.on((kind, info) => { if (kind === 'restore') restored.push(info); });
+  const startCode = cart.code;
+
+  cart.sprites[3 * 64 + 5] = 2; store.changed('sprites'); h.checkpoint();
+  cart.code += '\n// hello'; store.changed('code'); h.checkpoint();
+  cart.map[130] = 7; store.changed('map'); h.checkpoint();
+  assert.deepEqual(h.steps.map((s) => s.label), ['Sprite 3', `Code: line ${startCode.split('\n').length + 1}, +1 line`, 'Map: 1 tile']);
+
+  // Ctrl+Z in SPRITES undoes only the sprite, even though the map changed after it
+  h.undo('sprites');
+  assert.equal(cart.sprites[3 * 64 + 5], 0);
+  assert.equal(cart.map[130], 7, 'the map is untouched');
+  assert.ok(cart.code.endsWith('// hello'), 'so is the code');
+  assert.deepEqual(restored.pop(), { kind: 'sprites', focus: { sprite: 3 } }, 'the sprite editor is told which sprite to show');
+  h.redo('sprites');
+  assert.equal(cart.sprites[3 * 64 + 5], 2);
+
+  // undo with no tab: the newest change, wherever it was
+  assert.equal(h.undo().kind, 'map');
+  assert.equal(cart.map[130], 0);
+  assert.deepEqual(restored.pop().focus, { x: 2, y: 1, top: false });
+
+  // HISTORY: back to the start, then forward to the newest
+  h.goTo(null);
+  assert.equal(cart.code, startCode);
+  assert.equal(cart.sprites[3 * 64 + 5], 0);
+  assert.ok(h.steps.every((s) => !s.done));
+  h.goTo(h.steps.at(-1).id);
+  assert.equal(cart.map[130], 7);
+  assert.ok(cart.code.endsWith('// hello'));
+  h.goTo(h.steps[0].id);                         // just the sprite step
+  assert.equal(cart.sprites[3 * 64 + 5], 2);
+  assert.equal(cart.code, startCode);
+  assert.equal(cart.map[130], 0);
+
+  // a new sprite change keeps the code and map steps you went back over (still redo-able)…
+  cart.sprites[9 * 64] = 1; store.changed('sprites'); h.checkpoint();
+  assert.equal(h.steps.length, 4);
+  assert.ok(h.canRedo('map') && h.canRedo('code'));
+  // …but a new map change replaces the map step you'd undone
+  cart.map[0] = 3; store.changed('map'); h.checkpoint();
+  assert.ok(!h.canRedo('map'));
+  assert.equal(h.steps.filter((s) => s.kind === 'map').length, 1);
+
+  // a burst of edits before a checkpoint is one step; undoing in-place keeps the same array
+  const spritesArray = cart.sprites;
+  for (let i = 0; i < 10; i++) { cart.sprites[20 * 64 + i] = 1; store.changed('sprites'); }
+  h.checkpoint();
+  assert.equal(h.steps.at(-1).label, 'Sprite 20');
+  h.undo('sprites');
+  assert.equal(cart.sprites, spritesArray, 'editors keep their reference to the sprite sheet');
+
+  // sound and music steps get names too
+  cart.sfx[4] = { ...cart.sfx[4], speed: 99 }; store.changed('sfx'); h.checkpoint();
+  assert.equal(h.steps.at(-1).label, 'Sound effect 4');
+  h.undo('sfx');
+  assert.notEqual(cart.sfx[4].speed, 99);
+  cart.patterns[0] = 5; store.changed('music'); h.checkpoint();
+  assert.equal(h.steps.at(-1).label, 'Music: song 0, region 1');
+
+  // nothing changed = no step; opening another game starts a fresh history
+  store.changed('sprites'); h.checkpoint();
+  assert.equal(h.steps.at(-1).label, 'Music: song 0, region 1');
+  store.replace(emptyCart());
+  assert.equal(h.steps.length, 0);
+  assert.equal(h.undo(), null);
+  console.log('✓ history: per-tab undo/redo, going back and forward, step names');
 }
 
 console.log('\nall feature tests passed');

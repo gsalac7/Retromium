@@ -145,7 +145,7 @@ code { font-family: var(--mono); font-size-adjust: var(--mono-adjust); color: va
 .topbar {
   display: flex;
   align-items: center;
-  gap: 20px;
+  gap: 12px 14px;
   padding: 10px 16px;
   background: var(--panel);
   border-bottom: 4px solid var(--line);
@@ -161,7 +161,7 @@ code { font-family: var(--mono); font-size-adjust: var(--mono-adjust); color: va
 .cart-info { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .cart-info label { font-family: var(--pixel); font-size-adjust: var(--pixel-adjust); font-size: 8px; color: var(--dim); }
 #cart-name {
-  font-family: var(--mono); font-size-adjust: var(--mono-adjust); font-size: 20px; width: 170px;
+  font-family: var(--mono); font-size-adjust: var(--mono-adjust); font-size: 20px; width: 140px;
   background: var(--code-bg); color: var(--accent); border: 2px solid var(--line); padding: 2px 8px;
 }
 #save-status { font-family: var(--pixel); font-size-adjust: var(--pixel-adjust); font-size: 8px; color: var(--good); opacity: 0; transition: opacity 0.4s; width: 44px; }
@@ -713,12 +713,11 @@ body.dropping::after { content: 'DROP A CART (.json or .png) TO LOAD IT'; positi
 
 /* ---------- LEARN: runnable examples and challenges ---------- */
 .lesson .try-block, .lesson .challenge { margin: 10px 0 14px; max-width: 80ch; }
-.lesson .try-code {
-  display: block; width: 100%; box-sizing: border-box; resize: vertical;
-  background: var(--code-bg); color: var(--code-ink); border: 3px solid var(--line); border-left: 4px solid var(--good);
-  font-family: var(--mono); font-size-adjust: var(--mono-adjust); font-size: 19px; line-height: 1.2; padding: 8px 10px; tab-size: 2; outline: none;
-}
-.lesson .try-code:focus { border-left-color: var(--accent); }
+/* lesson code: the CODE tab's editor in a box (colors, hints and VIM included) */
+.lesson .code-box { border: 3px solid var(--line); border-left: 4px solid var(--good); max-width: 80ch; }
+.lesson .code-box-edit.cm-focused { border-left-color: var(--accent); }
+.lesson .code-box-read { margin: 10px 0; border-left: 6px solid var(--accent); }
+.lesson .code-box .cm-content { padding-left: 6px; }
 .lesson .try-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
 .lesson .try-note { font-size: 15px; color: var(--dim); margin-left: 4px; }
 .lesson .challenge { background: var(--panel-2); border: 3px solid var(--line); padding: 10px 12px; }
@@ -890,3 +889,29 @@ body.dropping::after { content: 'DROP A CART (.json or .png) TO LOAD IT'; positi
 .shelf-actions { display: flex; gap: 6px; margin-top: 2px; }
 .shelf-card.new { justify-content: flex-start; }
 .dialog .shelf-note { font-size: 13px; margin: 0 0 10px; }
+
+/* ---------- HISTORY window ---------- */
+.history-dialog { max-width: 620px; }
+.history-bar { display: flex; align-items: center; gap: 8px; margin: 4px 0 10px; }
+.history-follow { margin-left: auto; font-size: 14px; color: var(--dim); display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.history-list { display: flex; flex-direction: column; gap: 3px; max-height: 46vh; overflow-y: auto; text-align: left; margin-bottom: 10px; padding-right: 4px; }
+.history-row {
+  display: grid; grid-template-columns: 96px 1fr auto; align-items: center; gap: 10px;
+  background: var(--panel-2); border: 2px solid transparent; color: var(--ink);
+  font: inherit; font-size: 16px; padding: 5px 8px; text-align: left; cursor: pointer;
+}
+.history-row:hover, .history-row:focus-visible { border-color: var(--accent); outline: none; }
+.history-row.current { border-color: var(--good); }
+.history-row.undone { opacity: 0.45; }
+.history-row.undone .history-label { text-decoration: line-through; }
+.history-row.start { background: var(--panel); }
+.history-tag { font-family: var(--pixel); font-size-adjust: var(--pixel-adjust); font-size: 8px; color: var(--dim); white-space: nowrap; }
+.history-tag.kind-code { color: var(--code-ink); }
+.history-tag.kind-sprites { color: var(--accent); }
+.history-tag.kind-map { color: var(--good); }
+.history-tag.kind-sfx { color: var(--accent-2); }
+.history-tag.kind-music { color: #f0b8f0; }
+.history-time { font-size: 14px; color: var(--dim); white-space: nowrap; }
+.history-time em { font-style: normal; font-family: var(--pixel); font-size: 8px; color: var(--good); }
+.history-empty { color: var(--dim); text-align: center; padding: 20px 0; }
+.dialog .history-note { font-size: 13px; margin: 0 0 10px; }

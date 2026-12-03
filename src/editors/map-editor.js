@@ -74,7 +74,6 @@ export class MapEditor {
     this.layer = 'ground';     // which layer we paint on: 'ground' (map()) or 'top' (maptop())
     this.random = false;       // RANDOM: each cell gets a random tile from the brush
     this.seed = 1;             // new for every stroke, so a dragged rectangle doesn't flicker
-    this.undoStack = [];
     this.wheel = { x: 0, y: 0 };
 
     this.mctx = els.map.getContext('2d');
@@ -87,8 +86,17 @@ export class MapEditor {
     }
 
     this.bindEvents();
-    store.on((kind) => {
-      if (kind === 'load') { this.undoStack = []; this.vx = 0; this.vy = 0; this.sel = null; }
+    store.on((kind, info) => {
+      if (kind === 'load') { this.vx = 0; this.vy = 0; this.sel = null; }
+      if (kind === 'restore' && info.kind === 'map') {   // UNDO / REDO / HISTORY: scroll to what changed
+        const { x, y, top } = info.focus;
+        if (x !== undefined && (x < this.vx || x >= this.vx + VIEW_W || y < this.vy || y >= this.vy + VIEW_H)) {
+          this.vx = Math.max(0, Math.min(MAP_W - VIEW_W, x - (VIEW_W >> 1)));
+          this.vy = Math.max(0, Math.min(MAP_H - VIEW_H, y - (VIEW_H >> 1)));
+        }
+        if (top !== undefined && (top ? 'top' : 'ground') !== this.layer) this.setLayer(top ? 'top' : 'ground');
+        this.render();
+      }
     });
   }
 
@@ -310,17 +318,15 @@ export class MapEditor {
       this.showScreens = !this.showScreens;
     } else if (act === 'random') {
       this.random = !this.random;
-    } else if (act === 'undo') {
-      this.undo();
+    } else if (act === 'undo' || act === 'redo') {
+      this[act]();
       return;
     }
     this.render();
   }
 
-  snapshot() {
-    this.undoStack.push({ grid: this.grid, tiles: this.grid.slice() });
-    if (this.undoStack.length > 50) this.undoStack.shift();
-  }
+  // An edit is about to start: what came before becomes its own step in the HISTORY.
+  snapshot() { this.store.history?.checkpoint(); }
 
   pan(dx, dy) {
     this.vx = Math.max(0, Math.min(MAP_W - VIEW_W, this.vx + dx));
@@ -329,19 +335,15 @@ export class MapEditor {
     this.renderStatus();
   }
 
-  undo() {
-    const prev = this.undoStack.pop();
-    if (!prev) return;
-    prev.grid.set(prev.tiles);
-    this.store.changed('map');
-    this.renderMap();
-  }
+  undo() { this.store.history?.undo('map'); }
+  redo() { this.store.history?.redo('map'); }
 
   onKey(e) {
     const mod = e.ctrlKey || e.metaKey;
     const step = e.shiftKey ? 10 : 1;
     const k = e.key.toLowerCase();
-    if (mod && k === 'z') { e.preventDefault(); this.undo(); }
+    if (mod && k === 'z') { e.preventDefault(); if (e.shiftKey) this.redo(); else this.undo(); }
+    else if (mod && k === 'y') { e.preventDefault(); this.redo(); }
     else if (mod && k === 'c') { e.preventDefault(); this.action('copy'); }
     else if (mod && k === 'x') { e.preventDefault(); this.action('cut'); }
     else if (mod) return;
