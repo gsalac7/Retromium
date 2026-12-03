@@ -17,6 +17,7 @@ import { lesson as kart } from './kart-kid.js';
 import { lesson as rhythm } from './rhythm-ranger.js';
 import { lesson as wisp } from './wisp-warden.js';
 import { lesson as cogworks } from './cogworks.js';
+import { lesson as lanternVale } from './lantern-vale.js';
 import { BASICS } from './basics.js';
 import { ART_SOUND } from './art-sound.js';
 import { TIPS } from './tips.js';
@@ -157,7 +158,7 @@ export const SECTIONS = [
   { title: 'TIPS AND TRICKS', lessons: TIPS },
   { title: 'ART AND SOUND: SPRITES, SFX, MUSIC', lessons: ART_SOUND },
   { title: 'TUTORIAL GAMES', lessons: [gettingStarted, shmup, platformer, thicket, adventure, rpg, raycaster] },
-  { title: 'DEMO GAMES', lessons: [bricklight, tetrabyte, pipes, runner, burrow, starforge, kart, rhythm, wisp, cogworks] },
+  { title: 'DEMO GAMES', lessons: [bricklight, tetrabyte, pipes, runner, burrow, starforge, kart, rhythm, wisp, cogworks, lanternVale] },
 ];
 
 // Every lesson, in order. Lessons without build() are reading only.

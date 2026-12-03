@@ -325,9 +325,9 @@ function update() {
 
     // hit by a shot?
     for (const s of shots) {
-      if (overlap(s, e)) {
+      if (!e.dead && overlap(s, e)) {
         e.dead = true;
-        s.y = -10;                          // the shot is used up
+        s.y = -100;                         // the shot is used up (far above, where nothing can touch it)
         score++;
         burst(e.x + 4, e.y + 4, [12, 11, 8], 14);
         sound(3, "C4", 0.15, 0.4, { decay: true });
