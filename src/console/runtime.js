@@ -15,6 +15,8 @@
 import { explainError } from '../help/errors.js';
 import { SCREEN_W, SCREEN_H, FPS } from './specs.js';
 import { Juice } from './juice.js';
+import { collisionApi } from './collide.js';
+import { Dialog } from './dialog.js';
 
 const STEP_MS = 1000 / FPS;
 
@@ -70,6 +72,7 @@ export class Runtime {
     this._fpsCount = 0;
     this._fpsTime = 0;
     this.juice = new Juice(gfx);
+    this.dialog = new Dialog(gfx, sound);
     this.current = null;       // the scene object, if the game uses scene()
     this.fade = null;          // a fade between scenes in progress
   }
@@ -78,6 +81,8 @@ export class Runtime {
   boot(cart) {
     this.stop();
     this.ram = cartToRam(cart);
+    this.rom = cartToRam(cart);   // the cart as it was at power-on: live edits are compared with this
+    this.musicNow = -1;
     this.code = cart.code;
     this.gfx.ram = this.ram;
     this.gfx.lastMap = null;
@@ -85,6 +90,7 @@ export class Runtime {
     this.gfx.shakeX = this.gfx.shakeY = 0;
     this.gfx.cls(0);
     this.juice.reset();
+    this.dialog.reset();
     this.current = null;
     this.fade = null;
     this.frame = 0;
@@ -94,19 +100,8 @@ export class Runtime {
     this.input.reset();
     if (this.ram.waveform) this.sound.wave(this.ram.waveform);
 
-    const api = this._api();
-    const names = Object.keys(api);
-    // The cart's code runs inside a block, so it may reuse API names (e.g. `let t`) without errors.
-    const body = '"use strict";\n'
-      + `const { ${names.join(', ')} } = __api;\n`
-      + '{\n'
-      + cart.code
-      + '\n;return { init: typeof init === "function" ? init : null,'
-      + ' update: typeof update === "function" ? update : null,'
-      + ' draw: typeof draw === "function" ? draw : null };\n}';
     try {
-      // eslint-disable-next-line no-new-func
-      this.fns = new Function('__api', body)(api);
+      this.fns = this._compile(cart.code);
     } catch (e) {
       this._fail(e);
       return false;
@@ -118,6 +113,82 @@ export class Runtime {
     this.acc = 0;
     this.raf = requestAnimationFrame(this._tick);
     return true;
+  }
+
+  // Turn the cart's code into its init/update/draw functions.
+  // __peek and __poke read and write the cart's own variables (used by live editing).
+  _compile(code) {
+    const api = this._api();
+    const names = Object.keys(api);
+    // The cart's code runs inside a block, so it may reuse API names (e.g. `let t`) without errors.
+    const body = '"use strict";\n'
+      + `const { ${names.join(', ')} } = __api;\n`
+      + '{\n'
+      + code
+      + '\n;return { init: typeof init === "function" ? init : null,'
+      + ' update: typeof update === "function" ? update : null,'
+      + ' draw: typeof draw === "function" ? draw : null,'
+      + ' __peek: (__s) => eval(__s), __poke: (__n, __v) => eval(__n + " = __v") };\n}';
+    // eslint-disable-next-line no-new-func
+    return new Function('__api', body)(api);
+  }
+
+  /**
+   * Live editing: swap in new code while the game keeps running.
+   * keep: variables whose current values carry over (everything else starts fresh from the new code).
+   * names: every top-level name, so a scene object that was replaced can be found again.
+   * init() is NOT run again. Returns { ok: true } or { ok: false, error } (the old code keeps running).
+   */
+  hotSwap(code, { keep = [], names = [] } = {}) {
+    if (!this.running || !this.fns) return { ok: false, error: 'not running' };
+    let fns;
+    try {
+      fns = this._compile(code);
+    } catch (e) {
+      return { ok: false, error: `${e?.name || 'Error'}: ${e?.message ?? e}` };
+    }
+    const old = this.fns;
+    const peek = (f, n) => { try { return f.__peek(n); } catch { return undefined; } };
+    for (const n of keep) {
+      const v = peek(old, n);
+      try { fns.__poke(n, v); } catch { /* it isn't a variable any more */ }
+    }
+    // a scene (or the scene being faded to) that is now a new object with the same name
+    for (const n of names) {
+      const before = peek(old, n);
+      if (before === undefined || before === null || typeof before !== 'object') continue;
+      if (this.current === before) this.current = peek(fns, n);
+      if (this.fade?.next === before) this.fade.next = peek(fns, n);
+    }
+    this.fns = fns;
+    this.code = code;
+    return { ok: true };
+  }
+
+  /**
+   * Live editing: copy what changed in the editors (sprites, map, sounds...) into the running game.
+   * Only the cells you actually changed are copied, so a coin the game removed with mset stays gone.
+   */
+  syncAssets(cart) {
+    if (!this.running || !this.rom) return;
+    const fresh = cartToRam(cart);
+    for (const k of ['sprites', 'flags', 'spritePal', 'palettes', 'map', 'mapTop']) {
+      const src = fresh[k], rom = this.rom[k], ram = this.ram[k];
+      if (!src || !rom || !ram || src.length !== rom.length) continue;
+      for (let i = 0; i < src.length; i++) {
+        if (src[i] !== rom[i]) { ram[i] = src[i]; rom[i] = src[i]; }
+      }
+    }
+    this.ram.sfx = fresh.sfx;
+    if (fresh.waveform && !sameNumbers(fresh.waveform, this.rom.waveform)) this.sound.wave(fresh.waveform);
+    this.rom.waveform = fresh.waveform;
+    const musicChanged = !sameNumbers(fresh.patterns, this.rom.patterns) || JSON.stringify(fresh.songs) !== JSON.stringify(this.rom.songs);
+    this.ram.patterns = fresh.patterns;
+    this.ram.songs = fresh.songs;
+    this.rom.patterns = fresh.patterns.slice();
+    this.rom.songs = fresh.songs;
+    // the song that's playing restarts with the new notes
+    if (musicChanged && this.musicNow >= 0 && this.ram.songs[this.musicNow]) this.sound.playMusic?.(this.ram.songs[this.musicNow], this.ram.patterns);
   }
 
   stop() {
@@ -148,7 +219,10 @@ export class Runtime {
   _update() {
     this.hitboxes = [];
     const t0 = performance.now();
-    const ok = this._call('update') && this._sceneUpdate() && this._juiceStep();
+    // a say() box is open: the game waits while the player reads
+    const ok = this.dialog.open
+      ? (this.dialog.step(this.input), this._juiceStep())
+      : this._call('update') && this._sceneUpdate() && this._juiceStep();
     this.stats.updateMs = performance.now() - t0;
     if (ok) this.frame++;
     return ok;
@@ -163,6 +237,7 @@ export class Runtime {
     if (ok && !this.juice.drewParticles) this.juice.particles();
     g.shakeX = g.shakeY = 0;
     if (!ok) return false;
+    this.dialog.draw();
     if (this.fade) this._drawFade();
     this.stats.drawMs = performance.now() - t0;
     if (this.showHitboxes) {
@@ -303,7 +378,8 @@ export class Runtime {
     Object.assign(api, {
       // music(n) plays song n from the MUSIC tab; music() or music(-1) stops it
       music: (n = -1) => {
-        if (n < 0 || !this.ram.songs[n]) return snd.stopMusic?.();
+        this.musicNow = n < 0 || !this.ram.songs[n] ? -1 : n;
+        if (this.musicNow < 0) return snd.stopMusic?.();
         snd.playMusic?.(this.ram.songs[n], this.ram.patterns);
       },
       // sfx(n) plays sound effect n from the SFX tab (on its usual channel, or on ch)
@@ -330,8 +406,18 @@ export class Runtime {
       hitbox: (x, y, w, h, c = 8) => {
         if (this.showHitboxes) this.hitboxes.push({ x: Math.floor(x - this.gfx.camX), y: Math.floor(y - this.gfx.camY), w, h, c });
       },
-      btn: (b) => inp.btn(b),
-      btnp: (b) => inp.btnp(b),
+      btn: (b, player) => inp.btn(b, player),
+      btnp: (b, player) => inp.btnp(b, player),
+      ...collisionApi(g),
+      // say("Hi!") opens a text box; talking() is true while one is showing
+      say: (text, opts) => this.dialog.say(text, opts),
+      talking: () => this.dialog.open,
+      // anim([1, 2, 3, 2], 8): which sprite of a looping animation to show right now
+      anim: (frames, speed = 8, start = 0) => {
+        if (!Array.isArray(frames) || !frames.length) throw new Error('anim: give it a list of sprite numbers, like anim([1, 2, 3, 2])');
+        const i = Math.floor(Math.max(0, this.frame - start) / Math.max(1, speed));
+        return frames[i % frames.length];
+      },
       t: () => this.frame / FPS,
       frame: () => this.frame,
       rnd: (n = 1) => Math.random() * n,
@@ -348,6 +434,12 @@ export class Runtime {
     });
     return api;
   }
+}
+
+function sameNumbers(a, b) {
+  if (!a || !b || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
 }
 
 // Find the cart line where an error happened, from the browser's stack trace.

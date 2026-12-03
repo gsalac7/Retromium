@@ -526,3 +526,6 @@ export const BUILD_ALONG = [{
 }];
 
 export { STAR_CATCHER };
+
+/** The finished game (all steps done): FILE → New game offers it as the CATCH template. */
+export const FINAL_CODE = S11;

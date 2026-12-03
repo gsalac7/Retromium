@@ -99,6 +99,10 @@ Every demo game uses sound effects from the SFX tab, saves its high score with `
 - **Save data**: `save(key, value)` and `load(key, fallback)` keep high scores and progress between plays, in one slot per cart.
 - **Settings** (⚙): six app themes, separate code-editor color schemes, a choice of fonts (used for the whole app by default, for easier reading, or just for the code editor), font size, and **screen filters**: CRT scanlines, LCD with ghosting, or a pea-green 4-shade mode.
 - **The handheld**: pick a shell color, go fullscreen with ⛶ FULL, and plug in a gamepad (standard mapping, analog sticks work too).
+- **Shortcuts for less code**: `move(obj, dx, dy)` moves something and stops it at walls (tiles with flag 0), telling you if it landed; `overlap(a, b)` says whether two things touch; `solid(x, y)` checks for a wall; `anim([1, 2, 3], 8)` picks the animation frame; `say("Hi!", "Owl")` opens an RPG text box that types out and pauses the game until it's read. Each has runnable examples in LEARN → BASICS → *Shortcuts: less code*.
+- **Two players**: `btn("left", 2)` reads player 2 (W A S D, Q, E on the keyboard, or a second gamepad). The game only takes keys after you click it ("CLICK TO PLAY"), so typing in the editor never moves anyone.
+- **LIVE editing** (⚡ LIVE, on by default): change code, sprites, the map, sound effects or music while the game runs and see it right away, without restarting. The game keeps its variables (only the ones whose `= ...` you changed, and `const`s, take new values), map tiles the game changed with `mset` stay changed, and half-typed code waits until it compiles. RUN starts fresh.
+- **Resizable layout**: drag the bars between areas to make the game screen bigger or smaller, the cheat sheet wider, or the LEARN list wider. Sizes are remembered; double-click a bar to reset it.
 - Loading a cart plays a cartridge-insert animation, and confirmations use in-app dialogs instead of browser pop-ups.
 
 CodeMirror is pre-bundled into `vendor/codemirror.js`, so the app still has no build step. To rebuild it after changing [tools/codemirror-entry.js](tools/codemirror-entry.js), run `npm install && npm run vendor`.
@@ -129,7 +133,7 @@ function draw()   { /* after each update: put pixels on screen */ }
 
 The full API is in the cheat sheet next to the code editor. The first LEARN lesson, *Coin Hop*, is a small platformer that uses sprites, flags, the map, the camera, sound and music. It also walks you through writing your first game from scratch.
 
-Your cart autosaves in the browser. **FILE → Save cart** downloads it as a `.rcart.json` file, and **FILE → Open cart** loads one back.
+**FILE → New game** starts from a template: a blank cart, or a small working platformer, adventure, space shooter or catching game with the numbers worth changing at the top. Every game you make is kept in **MY GAMES** automatically, with a picture of it, so switching games never loses anything (Copy and Delete are there too). **FILE → Save cart** downloads it as a `.rcart.json` file, and **FILE → Open cart** loads one back.
 
 ## How it works (the learning part)
 
@@ -165,6 +169,9 @@ src/
   cart.js             cart format (save/open)
   demo-cart.js        the Coin Hop example game
   store.js            the cart being edited + autosave
+  shelf.js            MY GAMES: every game kept in IndexedDB
+  shelf-ui.js         the MY GAMES window and the New game picker
+  templates.js        starter games for FILE → New game
   main.js             wires everything into the page
 electron/main.cjs     the desktop app: opens the page in its own window
 fonts/                the fonts, bundled so everything works offline
@@ -197,4 +204,5 @@ Key ideas, in the order worth reading them:
 - [x] Sprite animation preview, map random brush and screen preview, music instruments and drums
 - [x] Desktop app (Electron) for Mac, Windows and Linux
 - [x] Map layers, particles, tweens, screen shake and scenes
+- [x] Starter templates and a MY GAMES shelf
 - [ ] Per-tile palette override

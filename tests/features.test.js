@@ -13,6 +13,10 @@ import { encodeCart, decodeCart, shareLink, linkedCartText, isPublicPage, PUBLIC
 import { LESSONS as SHARE_LESSONS } from '../src/tutorials/index.js';
 import { Harness } from '../src/help/checker.js';
 import { build as buildThicket } from '../src/tutorials/thicket.js';
+import { TEMPLATES } from '../src/templates.js';
+import { Shelf, newShelfId, ago } from '../src/shelf.js';
+import { planSwap } from '../src/hot-reload.js';
+import { BASICS } from '../src/tutorials/basics.js';
 
 globalThis.requestAnimationFrame = () => 0;
 globalThis.cancelAnimationFrame = () => {};
@@ -392,6 +396,221 @@ globalThis.cancelAnimationFrame = () => {};
   assert.ok(!h.error, JSON.stringify(h.error));
   h.dispose();
   console.log('✓ Thicket: title, layers, a bite, every acorn and the win screen');
+}
+
+// ---------- FILE → New game: every template is a working game ----------
+{
+  for (const t of TEMPLATES) {
+    const cart = t.build();
+    const h = new Harness(cart, cart.code);
+    assert.ok(h.boot(), `${t.id}: ${JSON.stringify(h.error)}`);
+    for (let f = 0; f < 600; f++) h.frames(1, f % 40 < 30 ? ['right', ...(f % 9 === 0 ? ['a'] : [])] : ['left', 'up']);
+    assert.ok(!h.error, `${t.id} crashed: ${JSON.stringify(h.error)}`);
+    assert.ok(t.id === 'blank' || /CHANGE THESE|Step by step|STAR CATCHER/.test(cart.code), `${t.id}: says what to change`);
+    h.dispose();
+  }
+  // the platformer: standing on a coin collects it
+  const plat = TEMPLATES.find((t) => t.id === 'platformer').build();
+  const h = new Harness(plat, plat.code);
+  h.boot();
+  assert.equal(h.peek('total'), 20);
+  h.peek('p.x = 4 * 8, p.y = 14 * 8');
+  h.frames(2);
+  assert.equal(h.peek('coins'), 1);
+  h.peek('p.x = 80, p.y = 150');                  // fall in a hole
+  h.frames(1);
+  assert.equal(h.peek('coins'), 1, 'falling keeps your coins');
+  assert.equal(h.peek('total'), 20, 'and the coin count');
+  // the shooter: a shot hits a saucer
+  const shoot = TEMPLATES.find((t) => t.id === 'shooter').build();
+  const s2 = new Harness(shoot, shoot.code);
+  s2.boot();
+  s2.peek('enemies.push({ x: 76, y: 60, t: 0 }), shots.push({ x: 79, y: 70, w: 2, h: 4 })');
+  s2.frames(3);
+  assert.equal(s2.peek('score'), 1);
+  console.log(`✓ ${TEMPLATES.length} New game templates run, and their games work`);
+}
+
+// ---------- MY GAMES shelf ----------
+{
+  const shelf = new Shelf({ storage: 'memory' });
+  const a = newShelfId(), b = newShelfId();
+  assert.notEqual(a, b);
+  await shelf.put({ id: a, name: 'first', cart: toJSON(emptyCart('first')), updated: 1000 });
+  await shelf.put({ id: b, name: 'second', cart: toJSON(emptyCart('second')), updated: 2000 });
+  assert.deepEqual((await shelf.list()).map((g) => g.name), ['second', 'first'], 'newest first');
+  await shelf.put({ id: a, name: 'first, renamed', cart: toJSON(emptyCart('x')), updated: 3000 });
+  assert.equal((await shelf.list())[0].name, 'first, renamed');
+  assert.equal(fromJSON((await shelf.get(a)).cart).name, 'x');
+  await shelf.remove(b);
+  assert.equal((await shelf.list()).length, 1);
+  assert.equal(ago(0, 30 * 1000), 'just now');
+  assert.equal(ago(0, 5 * 60 * 1000), '5 min ago');
+  assert.equal(ago(0, 26 * 3600 * 1000), 'yesterday');
+  console.log('✓ the MY GAMES shelf keeps, updates, sorts and deletes games');
+}
+
+// ---------- LIVE editing: code and assets change while the game runs ----------
+{
+  const quiet = { sound() {}, play() {}, quiet() {}, wave() {}, playSfx() {}, playMusic() {}, stopMusic() {} };
+  const cart = emptyCart('live');
+  cart.code = `
+    const SPEED = 1;
+    let x = 10, score = 0;
+    let p;
+    const title = { update() { watch("scene", "title-v1"); } };
+    function init() { p = { hp: 3 }; scene(title); }
+    function update() { x += SPEED; watch("x", x); watch("hp", p.hp); }
+    function draw() { cls(0); map(); }`;
+  cart.map[0] = 1;
+  const errors = [];
+  const rt = new Runtime({ gfx: new Gfx(), input: new Input(), sound: quiet, onError: (e) => errors.push(e) });
+  assert.ok(rt.boot(cart));
+  rt.stop(); rt.running = true;                     // step frames by hand
+  for (let i = 0; i < 5; i++) rt.step();
+  assert.equal(rt.watches.get('x'), 15);
+
+  // the game changed the map itself (a coin was collected)
+  rt.ram.map[0] = 0;
+
+  // new code: SPEED changes, x and p carry over, the scene object is replaced
+  const code2 = cart.code.replace('const SPEED = 1;', 'const SPEED = 5;').replace('title-v1', 'title-v2');
+  const plan = planSwap(cart.code, code2);
+  assert.deepEqual(plan.keep.sort(), ['p', 'score', 'x']);
+  assert.ok(rt.hotSwap(code2, plan).ok);
+  rt.step();
+  assert.equal(rt.watches.get('x'), 20, 'x kept its value and the new SPEED is used');
+  assert.equal(rt.watches.get('hp'), 3, 'init() was not run again, p is still the same');
+  assert.equal(rt.watches.get('scene'), 'title-v2', 'the running scene uses its new code');
+
+  // changing a variable's "= ..." means you want the new value
+  const code3 = code2.replace('let x = 10', 'let x = 100');
+  assert.ok(rt.hotSwap(code3, planSwap(code2, code3)).ok);
+  rt.step();
+  assert.equal(rt.watches.get('x'), 105);
+
+  // half-typed code doesn't stop the game
+  const bad = rt.hotSwap(code3 + '\nfunction oops( {', planSwap(code3, code3));
+  assert.equal(bad.ok, false);
+  assert.match(bad.error, /SyntaxError/);
+  rt.step();
+  assert.equal(rt.watches.get('x'), 110, 'the old code keeps running');
+
+  // assets: a painted tile and a redrawn sprite arrive; the coin the game removed stays removed
+  cart.map[5] = 7;
+  cart.sprites[64] = 3;
+  rt.syncAssets(cart);
+  assert.equal(rt.ram.map[5], 7);
+  assert.equal(rt.ram.sprites[64], 3);
+  assert.equal(rt.ram.map[0], 0, 'tiles the game changed with mset are left alone');
+  assert.deepEqual(errors, []);
+  console.log('✓ LIVE editing: code swaps keep the game state, assets sync, broken code waits');
+}
+
+// ---------- shortcuts: solid / overlap / move, anim, say, two players ----------
+{
+  const quiet = { sound() {}, play() {}, quiet() {}, wave() {}, playSfx() {}, playMusic() {}, stopMusic() {} };
+  const cart = emptyCart('helpers');
+  cart.flags[1] = 1;                       // sprite 1 is a wall
+  for (let x = 0; x < 20; x++) cart.map[10 * 128 + x] = 1;   // a floor along row 10 (y = 80)
+  cart.map[9 * 128 + 12] = 1;              // and a wall block at tile (12, 9)
+  const h = new Harness(cart, `
+    let p = { x: 16, y: 40 };
+    function init() {}
+    function update() {}
+    function draw() { cls(0); }`);
+  assert.ok(h.boot());
+  // solid
+  assert.equal(h.peek('solid(5, 85)'), true);
+  assert.equal(h.peek('solid(5, 70)'), false);
+  // move: falls onto the floor and stops exactly on it
+  assert.equal(h.peek('JSON.stringify(move(p, 0, 100))'), JSON.stringify({ x: false, y: true, ground: true }));
+  assert.equal(h.peek('p.y'), 72);
+  // slides right until the wall block at x = 96
+  assert.equal(h.peek('move(p, 200, 0).x'), true);
+  assert.equal(h.peek('p.x'), 88);
+  // fractional moves add up
+  h.peek('p.x = 40'); h.peek('move(p, 0.5, 0); move(p, 0.5, 0)');
+  assert.equal(h.peek('p.x'), 41);
+  // a bigger object (16 wide) can't squeeze where an 8-wide one fits
+  h.peek('p = { x: 70, y: 72, w: 16, h: 8 }');
+  assert.equal(h.peek('move(p, 20, 0).x'), true);
+  assert.equal(h.peek('p.x'), 80);
+  // overlap
+  assert.equal(h.peek('overlap({ x: 0, y: 0 }, { x: 7, y: 7 })'), true);
+  assert.equal(h.peek('overlap({ x: 0, y: 0 }, { x: 8, y: 0 })'), false);
+  assert.equal(h.peek('overlap({ x: 0, y: 0, w: 20, h: 4 }, { x: 18, y: 3, w: 2, h: 2 })'), true);
+  // anim
+  assert.equal(h.peek('anim([1, 2, 3])'), 1);
+  h.frames(8);
+  assert.equal(h.peek('anim([1, 2, 3])'), 2);
+  assert.equal(h.peek('anim([1, 2, 3], 4)'), 3);
+  assert.equal(h.peek('anim([5, 6], 8, frame())'), 5, 'start: count from a given frame');
+  // player 2
+  h.input.press('2:left');
+  h.frames(1);
+  assert.equal(h.peek('btn("left", 2)'), true);
+  assert.equal(h.peek('btn("left")'), false, 'player 2 is separate from player 1');
+  h.input.release('2:left');
+  h.dispose();
+
+  // say: the game holds still while the box is open; Z finishes the text, then closes it
+  const talk = emptyCart('talk');
+  talk.code = `
+    let n = 0;
+    function init() { say("Hello there! This is a long message that needs more than one line to show.", { who: "Elder" }); say("Bye!"); }
+    function update() { n++; watch("n", n); watch("talking", talking()); }
+    function draw() { cls(1); }`;
+  const t = new Harness(talk, talk.code);
+  assert.ok(t.boot());
+  t.frames(5);
+  assert.equal(t.rt.watches.get('n'), undefined, 'update() waits while someone is talking');
+  assert.ok(t.count(5) > 0, 'the text is being typed');
+  t.tap('a');                    // show all of the first message
+  t.tap('a');                    // next message
+  assert.equal(t.rt.dialog.queue.length, 1);
+  t.frames(10);
+  t.tap('a');                    // close
+  t.frames(2);
+  assert.ok(t.rt.watches.get('n') >= 1, 'the game carries on');
+  assert.equal(t.rt.watches.get('talking'), false);
+  t.dispose();
+  console.log('✓ shortcuts: solid, move, overlap, anim, player 2 and say()');
+}
+
+// ---------- the Shortcuts lesson: every example runs and does what the lesson says ----------
+{
+  const tries = BASICS.find((l) => l.id === 'b-shortcuts').doc.filter(([t]) => t === 'try').map(([, c]) => c);
+  assert.equal(tries.length, 5);
+  const run = (code) => { const h = new Harness(emptyCart(), code); assert.ok(h.boot(), String(h.error)); return h; };
+
+  let h = run(tries[0]);                         // move(): land, stop at the wall, jump over it
+  h.frames(60);
+  assert.equal(Math.floor(h.peek('p.y')), 120, 'the hero lands on the floor');
+  h.frames(120, ['right']);
+  assert.ok(h.peek('p.x') < 88 + 1 && h.peek('p.x') > 80, 'the wall stops the hero');
+  h.tap('a'); h.frames(80, ['right']);
+  assert.ok(h.peek('p.x') > 104 && h.peek('p.x') <= 144, 'the hero jumps the wall and stops at the side');
+
+  h = run(tries[1]);                             // overlap(): collect coins
+  h.frames(34, ['up']); h.frames(40, ['left']); h.frames(80, ['right']);
+  assert.ok(h.peek('score') >= 3, 'coins are collected');
+
+  h = run(tries[2]);                             // anim()
+  assert.ok(h.frames(100));
+
+  h = run(tries[3]);                             // say(): talk to the owl, read both pages
+  h.frames(100, ['right']); h.tap('a');
+  assert.equal(h.peek('talking()'), true);
+  h.frames(80); h.tap('a'); h.frames(80); h.tap('a');
+  assert.equal(h.peek('talking()'), false, 'two presses read both pages');
+  assert.ok(h.frames(10));
+
+  h = run(tries[4]);                             // two players: red and blue meet
+  h.frames(60, ['right', '2:left']);
+  assert.ok(h.peek('tags') >= 1, 'player 2 moves with W A S D');
+  assert.ok(!h.error);
+  console.log('✓ the Shortcuts lesson examples all work');
 }
 
 console.log('\nall feature tests passed');

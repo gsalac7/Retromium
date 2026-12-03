@@ -38,6 +38,35 @@ export function dialog({ title, body = '', confirm = 'OK', cancel = 'CANCEL', ca
   });
 }
 
+/**
+ * A bigger window for lists (MY GAMES, the template picker).
+ * Returns { el, close }: el is the window's box, close() removes it.
+ * Escape or a click outside closes it too; onClose runs either way.
+ */
+export function panel({ className = '', html = '', onClose = () => {} }) {
+  const wrap = document.createElement('div');
+  wrap.className = 'dialog-backdrop';
+  wrap.innerHTML = `<div class="dialog wide ${className}" role="dialog" aria-modal="true">${html}</div>`;
+  let closed = false;
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    document.removeEventListener('keydown', onKey, true);
+    wrap.classList.add('closing');
+    setTimeout(() => wrap.remove(), 150);
+    onClose();
+  };
+  // Escape closes this window, unless a dialog opened on top of it
+  const onKey = (e) => {
+    if (e.key !== 'Escape' || [...document.querySelectorAll('.dialog-backdrop')].pop() !== wrap) return;
+    e.preventDefault(); e.stopPropagation(); close();
+  };
+  wrap.addEventListener('click', (e) => { if (e.target === wrap || e.target.closest('[data-close]')) close(); });
+  document.addEventListener('keydown', onKey, true);
+  document.body.append(wrap);
+  return { el: wrap.querySelector('.dialog'), close };
+}
+
 /** A small message that pops up at the bottom of the screen for a moment. */
 export function toast(text, kind = 'info') {
   let host = document.querySelector('.toasts');

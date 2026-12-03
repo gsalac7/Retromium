@@ -32,7 +32,7 @@ const gettingStarted = {
   doc: [
     ['h1', 'Welcome to Retromium'],
     ['p', 'Retromium is a <b>fantasy console</b>: a pretend handheld from the early 90s, with strict limits just like the real ones. A 160×144 screen, 32 colors, 8×8 sprites and a 4-channel sound chip. The limits are the point: they keep games small enough to finish and give them a recognisable look.'],
-    ['p', 'Everything a game needs lives in one <b>cart</b>: its code, sprites, map and palettes. Your cart autosaves in the browser. Use <b>FILE → Save cart</b> to keep a copy, and <b>PUBLISH</b> to turn it into a game anyone can play.'],
+    ['p', 'Everything a game needs lives in one <b>cart</b>: its code, sprites, map and palettes. Your cart saves itself as you work, and every game you make is kept in <b>MY GAMES</b>. <b>FILE → New game</b> starts a new one from a small working template. Use <b>FILE → Save cart</b> to keep a copy somewhere else, and <b>PUBLISH</b> to turn it into a game anyone can play.'],
 
     ['h2', 'The three special functions'],
     ['code', `function init()   { /* runs once when the cart starts */ }
@@ -64,6 +64,7 @@ play(2, "C3 . E3 . G3 -", { loop: true }); // a little tune`],
     ['ul', [
       'Load this cart, press RUN, and play.',
       'In the code, change <code>JUMP = 3.8</code> to <code>5</code> and run again. Moon jump!',
+      'Try it <b>while the game is running</b>: with <b>⚡ LIVE</b> switched on (next to RUN), code, sprite, map and sound changes show up in the game straight away, without starting over.',
       'In SPRITES, recolor palette P2 to make the hero wear green.',
       'In MAP, paint some extra bricks (sprite #5) and coins (#3), then run.',
       'Then pick a tutorial: <b>Star Lance</b> is the gentlest start.',
@@ -74,7 +75,7 @@ play(2, "C3 . E3 . G3 -", { loop: true }); // a little tune`],
     ['p', 'In code, <code>music(0)</code> starts song 0 and <code>music()</code> stops it. Sound effects still work while music plays. The effect borrows its channel for a moment, and the music on that channel comes back when it ends.'],
 
     ['h2', 'Build your first game from scratch'],
-    ['p', 'Ready to write your own? Use <b>FILE → New cart</b>, then build this tiny game one step at a time. Press RUN after each step to see what changed.'],
+    ['p', 'Ready to write your own? Use <b>FILE → New game</b> and pick <b>BLANK</b>, then build this tiny game one step at a time. Press RUN after each step to see what changed.'],
     ['p', '<b>Step 1: a square that moves.</b>'],
     ['code', `let x = 76, y = 68;
 

@@ -15,7 +15,8 @@ import { SCREEN_W, SCREEN_H } from './console/specs.js';
 // Order matters: each file only uses names from the files before it.
 // (Paths are relative to src/. errors.js gives crashed games their friendly hints.)
 export const ENGINE_FILES = ['console/specs.js', 'console/font.js', 'console/gfx.js', 'console/input.js',
-  'console/sound.js', 'help/errors.js', 'console/juice.js', 'console/runtime.js'];
+  'console/sound.js', 'help/errors.js', 'console/juice.js', 'console/collide.js', 'console/dialog.js',
+  'console/runtime.js'];
 
 /** Strip ES module syntax so several files can share one script scope. */
 export function stripModule(src) {

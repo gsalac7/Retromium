@@ -38,6 +38,14 @@ export const API_DOCS = {
   getpal: { args: ['p', 'slot'], doc: 'Which master color is in slot (0-3) of palette p?', ex: 'const c = getpal(0, 1);' },
   sget: { args: ['x', 'y'], doc: 'Read the sprite sheet: the slot number (0-3) of pixel x, y on the whole 128×128 sheet.', ex: 'sget(8, 0)' },
 
+  // ---- shortcuts: less code for common jobs ----
+  solid: { args: ['x', 'y'], doc: 'Is there a wall at pixel x, y? True if the map tile there (GROUND layer) has flag 0 switched on in the SPRITES tab.', ex: 'if (solid(p.x + 4, p.y + 9)) onFloor = true;' },
+  overlap: { args: ['a', 'b'], doc: 'Are two things touching? Each is an object with x and y (and w, h if it isn\'t 8×8).', ex: 'if (overlap(player, coin)) score++;' },
+  move: { args: ['obj', 'dx', 'dy'], doc: 'Move obj by dx, dy, stopping right at walls (flag 0 tiles). Returns { x, y, ground }: did it bump sideways, bump up or down, and is it standing on something?', ex: 'const hit = move(p, p.vx, p.vy);\nif (hit.y) p.vy = 0;' },
+  anim: { args: ['frames', 'speed?', 'start?'], doc: 'Which sprite of a looping animation to show now. frames is a list of sprite numbers; speed is frames of the game per picture (default 8).', ex: 'spr(anim([1, 2, 3, 2]), x, y)' },
+  say: { args: ['text', 'opts?'], doc: 'Show a text box that types itself out. The game waits until the player presses Z. Several say() calls show one after another. opts: { who, top, speed }.', ex: 'say("Welcome to the village!", { who: "ELDER" })' },
+  talking: { args: [], doc: 'True while a say() box is on the screen.', ex: 'if (!talking() && btnp("a")) say("Hi!")' },
+
   // ---- effects ("juice") ----
   burst: { args: ['x', 'y', 'color?', 'count?', 'opts?'], doc: 'A puff of particles at x, y. color can be a list: they change from the first color to the last as they fade. opts: { speed, life, gravity, size, angle, spread }.', ex: 'burst(coin.x + 4, coin.y + 4, [12, 11, 5], 12)' },
   particles: { args: [], doc: 'Draw the particles now. You only need it to choose when they are drawn (for example, under your score). Otherwise they are drawn after draw().', ex: 'map(); particles(); print(score, 4, 4)' },
@@ -49,8 +57,8 @@ export const API_DOCS = {
   scene: { args: ['obj', 'how?'], doc: 'Switch to another part of your game: obj has its own init, update and draw. Add "fade" to fade through black. scene() tells you the current one.', ex: 'scene(playing, "fade")' },
 
   // ---- input ----
-  btn: { args: ['b'], doc: 'Is button b held down right now? b is "left" "right" "up" "down" "a" "b" "start" or "select". Use for walking.', ex: 'if (btn("left")) x -= 1;' },
-  btnp: { args: ['b'], doc: 'Was button b pressed this frame? True only once per press. Use for jumping, shooting and menus.', ex: 'if (btnp("a")) jump();' },
+  btn: { args: ['b', 'player?'], doc: 'Is button b held down right now? b is "left" "right" "up" "down" "a" "b" "start" or "select". Use for walking. Add 2 for player 2 (W A S D, Q, E or the second gamepad).', ex: 'if (btn("left")) x -= 1;' },
+  btnp: { args: ['b', 'player?'], doc: 'Was button b pressed this frame? True only once per press. Use for jumping, shooting and menus. Add 2 for player 2.', ex: 'if (btnp("a")) jump();' },
 
   // ---- sound ----
   sound: { args: ['ch', 'note', 'secs?', 'vol?', 'opts?'], doc: 'Play one note on channel ch (0, 1 pulse · 2 wave · 3 noise). note is a name like "C4" or a MIDI number. opts: { duty, slide, decay }.', ex: 'sound(0, "C5", 0.1, 0.5, { slide: 12 })' },

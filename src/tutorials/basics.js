@@ -289,6 +289,22 @@ y += vy;
 if (/* same four corners */) { y -= vy; vy = 0; }`],
     ['p', 'Doing the axes separately means you know which side you hit, so you can slide along walls instead of sticking to them.'],
 
+    ['h2', 'Built in: overlap(), solid() and move()'],
+    ['p', 'Everything above is worth understanding, but you don\'t have to type it in every game. The console has all three built in:'],
+    ['table', [
+      ['Shortcut', 'What it does'],
+      ['<code>overlap(a, b)</code>', 'true if two things touch. Each needs <code>x</code> and <code>y</code>; <code>w</code> and <code>h</code> are 8 if you leave them out.'],
+      ['<code>solid(x, y)</code>', 'true if the map tile under that pixel has flag 0 ("solid") switched on.'],
+      ['<code>move(obj, dx, dy)</code>', 'moves <code>obj</code> a pixel at a time and stops it right at walls, sliding along them. It tells you what it bumped.'],
+    ]],
+    ['code', `const hit = move(player, vx, vy);
+if (hit.x) vx = 0;              // bumped a wall on the left or right
+if (hit.y) vy = 0;              // landed on a floor, or bonked a ceiling
+if (hit.ground) canJump = true; // standing on something
+
+if (overlap(player, coin)) score++;`],
+    ['p', 'The lesson <b>Shortcuts: less code</b> has runnable examples of each one.'],
+
     ['h2', 'Seeing your hitboxes'],
     ['p', 'Call <code>hitbox(x, y, w, h)</code> in <code>update()</code>, run the game, open <b>🐞 DEBUG</b> and tick <b>HITBOXES</b>. The boxes are drawn on top of the game, so you can see exactly what\'s being compared. When a collision "feels wrong", this usually shows why in seconds.'],
   ]),
@@ -365,6 +381,9 @@ function init() { scene(title); }   // start on the title screen`],
     ['p', 'Each scene only worries about itself, and its <code>init</code> is the "start function" from above, run automatically every time the scene begins. You don\'t need to write a global <code>update()</code> or <code>draw()</code> at all. If you do, they run first, every frame, whichever scene is on.'],
     ['tip', 'Pick scene names that aren\'t already console functions. <code>play</code> and <code>map</code> are taken, so call them <code>playing</code> or <code>world</code>.'],
 
+    ['h2', 'A state you get for free: talking'],
+    ['p', 'Conversations are a state too: while someone is talking, the game should wait. <code>say(text)</code> does it for you. It opens a text box, types the words out, waits for the player to press A, and holds <code>update()</code> until they\'ve read it all. See <b>Shortcuts: less code</b> for an example.'],
+
     ['h2', 'States are everywhere'],
     ['p', 'The same idea works at every size: a whole game (title/play/over), a character (standing/running/jumping), an enemy\'s brain (patrol/chase/flee), a door (closed/opening/open). Whenever you find yourself writing lots of <code>if</code>s about what something is "doing", a state variable is usually the answer.'],
     ['p', 'See <b>Emberfall</b> for scenes with transitions, <b>Starforge</b> for a turn-based game built as phases, and <b>Burrow</b> for enemies with moods.'],
@@ -380,6 +399,9 @@ function init() { scene(title); }   // start on the title screen`],
 const n = moving ? WALK[flr(frame() / 8) % WALK.length] : 1;   // a new picture every 8 frames
 spr(n, x, y, { flipX: facingLeft });`],
     ['p', '<code>%</code> is the <b>remainder</b>: <code>10 % 4</code> is 2. It makes numbers wrap around, which is exactly what looping animations need.'],
+    ['p', 'That line is so common that the console has a shortcut for it, <code>anim(list, speed)</code>. It picks the right item from the list for this moment:'],
+    ['code', `spr(moving ? anim([1, 2, 3, 2], 8) : 1, x, y, { flipX: facingLeft });`],
+    ['p', 'To start an animation from its first picture, such as a one-time explosion, give it the frame it began on: <code>boomAt = frame()</code> when it happens, then <code>anim([20, 21, 22], 5, boomAt)</code>.'],
 
     ['h2', 'Smooth motion with lerp'],
     ['p', '<code>lerp(a, b, k)</code> gives the value a fraction <code>k</code> of the way from <code>a</code> to <code>b</code>. Moving a fraction of the remaining distance every frame gives a smooth ease-out: fast at first, gently settling.'],
@@ -434,6 +456,192 @@ function draw() {
 
     ['h2', 'Forgiveness'],
     ['p', 'Part of good feel is invisible: the game quietly helps. Slightly small hitboxes on the player, a jump that still works a few frames after running off a ledge ("coyote time"), a jump press remembered just before landing ("buffering"). Players never notice these, but they notice immediately when they\'re missing. See <b>Mossy Peaks</b> and <b>Neon Runner</b>.'],
+  ]),
+
+  lesson('b-shortcuts', 'Shortcuts: less code', 'Built-in helpers for the things every game needs: walls, touching, animation, talking and two players.', [
+    ['h1', 'Shortcuts: less code, more game'],
+    ['p', 'Some jobs come up in almost every game: stop at walls, notice when two things touch, flip through animation frames, show a line of dialog. They\'re fiddly to write, so the console has them built in. Each one is a single line in your game.'],
+    ['table', [
+      ['Shortcut', 'What it does'],
+      ['<code>move(obj, dx, dy)</code>', 'Move something, stopping right at walls'],
+      ['<code>solid(x, y)</code>', 'Is there a wall at this pixel?'],
+      ['<code>overlap(a, b)</code>', 'Are these two things touching?'],
+      ['<code>anim(list, speed)</code>', 'Which animation frame to show right now'],
+      ['<code>say(text, who)</code>', 'A text box that types out, like in an RPG'],
+      ['<code>talking()</code>', 'Is a text box open?'],
+      ['<code>btn(b, 2)</code>', 'Player 2\'s buttons'],
+    ]],
+    ['tip', 'Want to know how one works inside? <b>Collisions</b> and <b>Animation and game feel</b> build the same things by hand.'],
+
+    ['h2', 'Things: an object with x and y'],
+    ['p', 'The collision shortcuts work on <b>things</b>: objects with an <code>x</code> and <code>y</code> (the top-left corner). They\'re 8×8 pixels, the size of a sprite, unless you give them a <code>w</code> (width) and <code>h</code> (height):'],
+    ['code', `let hero = { x: 20, y: 40 };                 // 8 by 8
+let bullet = { x: 0, y: 0, w: 2, h: 4 };    // a thin 2 by 4 box`],
+
+    ['h2', 'move(): walls that stop you'],
+    ['p', '<code>move(thing, dx, dy)</code> moves a thing <code>dx</code> pixels across and <code>dy</code> down, one pixel at a time. When the next pixel would put it inside a wall, it stops there. A wall is any GROUND tile on the map whose sprite has <b>flag 0</b> switched on in the SPRITES tab.'],
+    ['p', 'It hands back what happened, so you can react:'],
+    ['table', [
+      ['Answer', 'true when…'],
+      ['<code>hit.x</code>', 'it bumped something moving left or right'],
+      ['<code>hit.y</code>', 'it bumped something moving up or down (a floor or a ceiling)'],
+      ['<code>hit.ground</code>', 'it is standing on something'],
+    ]],
+    ['p', 'Here\'s a whole platformer hero in a few lines. Arrows walk, Z jumps. The example builds its own floor and wall, so it works with any cart:'],
+    ['try', `let p;
+
+function init() {
+  p = { x: 20, y: 20, vy: 0 };              // 8 by 8
+  fset(255, 0, true);                              // sprite 255 is a wall (flag 0)
+  for (let x = 0; x < 20; x++) mset(x, 16, 255);   // a floor
+  for (let y = 12; y < 16; y++) mset(12, y, 255);  // a wall to jump over
+  for (let y = 0; y < 16; y++) { mset(0, y, 255); mset(19, y, 255); }   // and the sides
+}
+
+function update() {
+  let dx = 0;
+  if (btn("left")) dx = -1.5;
+  if (btn("right")) dx = 1.5;
+  p.vy = min(p.vy + 0.3, 4);                // gravity
+  const hit = move(p, dx, p.vy);
+  if (hit.y) p.vy = 0;                      // landed, or bonked your head
+  if (hit.ground && btnp("a")) p.vy = -5;   // jump, but only from the ground
+}
+
+function draw() {
+  cls(0);
+  for (let ty = 0; ty < 18; ty++)           // draw a gray block on every wall tile
+    for (let tx = 0; tx < 20; tx++)
+      if (solid(tx * 8, ty * 8)) rectfill(tx * 8, ty * 8, 8, 8, 3);
+  rectfill(p.x, p.y, 8, 8, 8);
+}`],
+    ['p', 'For a top-down game, leave out gravity and give <code>move()</code> both directions: <code>move(p, dx, dy)</code>. Because it moves across first and then down, you slide along walls instead of sticking to them.'],
+    ['tip', 'Want the hero to fit through gaps more easily? Make its box a little thinner than the sprite: <code>{ x, y, w: 6, h: 8 }</code>, then draw the sprite 1 pixel to the left: <code>spr(1, p.x - 1, p.y)</code>.'],
+
+    ['h2', 'solid(): is there a wall here?'],
+    ['p', '<code>solid(x, y)</code> takes a <b>pixel</b> position (not a tile) and says whether a wall is there. Use it for things <code>move()</code> doesn\'t do, like turning an enemy around at a wall, or checking the ground in front of it before it walks off a ledge:'],
+    ['code', `if (solid(e.x + 8, e.y) || !solid(e.x + 8, e.y + 8)) e.dir = -e.dir;   // wall ahead, or no floor ahead: turn`],
+
+    ['h2', 'overlap(): are they touching?'],
+    ['p', '<code>overlap(a, b)</code> is true when two things touch. Use it for coins, enemies, bullets, doors: anything that isn\'t a wall. Arrows move, and you collect the coins:'],
+    ['try', `let p = { x: 76, y: 110 };
+let coins = [];
+let score = 0;
+
+function init() {
+  for (let i = 0; i < 5; i++) coins.push({ x: 14 + i * 30, y: 40, w: 5, h: 5 });
+}
+
+function update() {
+  if (btn("left")) p.x -= 2;
+  if (btn("right")) p.x += 2;
+  if (btn("up")) p.y -= 2;
+  if (btn("down")) p.y += 2;
+  for (const c of coins) {
+    if (!c.got && overlap(p, c)) {
+      c.got = true;
+      score++;
+      sound(0, "C6", 0.1);
+    }
+  }
+}
+
+function draw() {
+  cls(0);
+  for (const c of coins) if (!c.got) rectfill(c.x, c.y, c.w, c.h, 12);   // yellow
+  rectfill(p.x, p.y, 8, 8, 8);
+  print("SCORE " + score, 4, 4, 5);
+}`],
+
+    ['h2', 'anim(): flip-book animation'],
+    ['p', '<code>anim(list, speed)</code> picks an item from a list, moving on to the next one every <code>speed</code> frames and going back to the start at the end. Give it sprite numbers and you have a walk cycle:'],
+    ['code', `spr(anim([1, 2, 3, 2], 8), x, y);   // sprites 1, 2, 3, 2, 1, 2… a new one every 8 frames`],
+    ['p', 'It works on any list, not just sprites. Here it flashes colors and pulses a size:'],
+    ['try', `function draw() {
+  cls(0);
+  const color = anim([8, 11, 12, 11], 10);    // a new color every 10 frames
+  const size = anim([10, 12, 14, 12], 6);   // and a new size every 6
+  circfill(80, 72, size, color);
+  print("ANIM!", 70, 100, anim([5, 0], 20)); // blinking text
+}`],
+    ['p', 'Smaller speed = faster. Something that should play once from the start, like an explosion, takes a third number: the frame it began. Set <code>boomAt = frame()</code> when it happens, then draw <code>anim([20, 21, 22], 5, boomAt)</code>.'],
+
+    ['h2', 'say(): talking'],
+    ['p', '<code>say(text, who)</code> opens a text box and types the words out letter by letter, with a little blip. Pressing <b>Z</b> (A) shows the whole thing; pressing it again moves on. Long text is split into pages for you, and several <code>say()</code>s wait in line, one after another.'],
+    ['p', 'While the box is open the game <b>holds still</b>: the console stops calling <code>update()</code> until everything has been read. <code>draw()</code> keeps going, so the world stays on screen behind the box. Press Z near the owl:'],
+    ['try', `let p = { x: 20, y: 70 };
+let owl = { x: 120, y: 70 };
+
+function update() {
+  if (btn("left")) p.x -= 1;
+  if (btn("right")) p.x += 1;
+  const near = abs(p.x - owl.x) < 20;
+  if (near && btnp("a")) {
+    say("Hoo! It is dangerous to go into the forest at night.", "Owl");
+    say("Take this lantern. And watch out for the slimes!", "Owl");
+  }
+}
+
+function draw() {
+  cls(1);
+  rectfill(owl.x, owl.y, 8, 8, 10);
+  rectfill(p.x, p.y, 8, 8, 8);
+  if (!talking()) print("WALK TO THE OWL, PRESS Z", 30, 20, 5);
+}`],
+    ['table', [
+      ['Option', 'What it does'],
+      ['<code>say("Hi!", "Owl")</code>', 'puts the speaker\'s name on a tab above the box'],
+      ['<code>say("Hi!", { top: true })</code>', 'puts the box at the top of the screen instead'],
+      ['<code>say("Hi!", { speed: 3 })</code>', 'types 3 letters a frame (1 is normal, 0.5 is slow and dramatic)'],
+      ['<code>say("Hi!", { sound: false })</code>', 'types quietly'],
+    ]],
+    ['p', '<code>talking()</code> is true while a box is open. Use it in <code>draw()</code> to hide things that would get in the way, like the score or a hint.'],
+    ['tip', 'Put a <code>\\n</code> in the text to start a new line.'],
+
+    ['h2', 'btn(b, 2): two players'],
+    ['p', 'Two people can share one keyboard. Add a <b>2</b> to read player 2\'s buttons: <code>btn("left", 2)</code>, <code>btnp("a", 2)</code>. Plain <code>btn("left")</code> is still player 1.'],
+    ['table', [
+      ['Button', 'Player 1', 'Player 2'],
+      ['move', 'arrow keys', 'W A S D'],
+      ['A', 'Z', 'Q'],
+      ['B', 'X', 'E'],
+      ['start', 'Enter', '1'],
+      ['select', 'Shift', '2'],
+    ]],
+    ['p', 'Gamepads work too: the first one plugged in is player 1, the second is player 2. In this game of tag, red chases blue:'],
+    ['try', `let red = { x: 30, y: 70 }, blue = { x: 120, y: 70 };
+let tags = 0;
+
+// one function moves either player: n is 1 or 2
+function steer(p, n) {
+  if (btn("left", n)) p.x -= 1.5;
+  if (btn("right", n)) p.x += 1.5;
+  if (btn("up", n)) p.y -= 1.5;
+  if (btn("down", n)) p.y += 1.5;
+  p.x = clamp(p.x, 0, W - 8);   // stay on screen
+  p.y = clamp(p.y, 0, H - 8);
+}
+
+function update() {
+  steer(red, 1);    // arrow keys
+  steer(blue, 2);   // W A S D
+  if (overlap(red, blue)) {
+    tags++;
+    blue.x = rnd(140); blue.y = rnd(120);
+    shake(3);
+  }
+}
+
+function draw() {
+  cls(0);
+  rectfill(red.x, red.y, 8, 8, 8);
+  rectfill(blue.x, blue.y, 8, 8, 20);
+  print("TAGS " + tags, 4, 4, 5);
+}`],
+    ['tip', 'Click the game screen first so it gets the keys. When it isn\'t listening, it shows <b>CLICK TO PLAY</b>, so you can type in the editor without moving anyone.'],
+
+    ['h2', 'See them in the templates'],
+    ['p', '<b>FILE → New game…</b> starts you from a template that already uses these: the platformer uses <code>move()</code>, the adventure uses <code>move()</code>, <code>overlap()</code> and <code>anim()</code>, and the shooter uses <code>overlap()</code> for every hit.'],
   ]),
 
   lesson('b-editors', 'The editors: sprites, map, music, SFX', 'A tour of every tab and how it connects to your code.', [
@@ -539,6 +747,15 @@ for (const d of DROPS) {
     ['h1', 'Debugging: finding what went wrong'],
     ['p', 'A <b>bug</b> is when the game does something you didn\'t mean. All programmers spend lots of time debugging. The skill is less about being clever and more about <b>looking at what is actually happening</b> instead of guessing.'],
 
+    ['h2', 'Change it while it runs'],
+    ['p', 'With <b>⚡ LIVE</b> on (the button next to RUN), you can edit while the game is running. Redraw a sprite, paint the map or change a number in the code, and the running game updates a moment later. The game <b>keeps going</b>: the player stays where they are and the score stays the same. That makes it quick to tune things like jump height while you play.'],
+    ['ul', [
+      'Variables you didn\'t touch keep their current values. Change a <code>let x = 10</code> to <code>let x = 20</code> and x becomes 20.',
+      '<code>const</code> values (like <code>SPEED</code>) always use the new number.',
+      '<code>init()</code> doesn\'t run again. If your change needs a fresh start (a new list set up in <code>init()</code>), press <b>RUN</b>.',
+      'Half-typed code doesn\'t break anything: the game keeps the old code until yours makes sense again.',
+    ]],
+
     ['h2', 'When the game crashes'],
     ['p', 'The screen shows CART CRASHED and the panel under the console shows the error and line. Click it to jump to that line in the code. Common messages:'],
     ['table', [
@@ -599,7 +816,7 @@ if (score > best) {
 
     ['h2', 'Saving your cart (your work)'],
     ['ul', [
-      'Your cart <b>autosaves</b> in this browser as you work.',
+      'Your game <b>saves itself</b> as you work, and goes in <b>MY GAMES</b> (the button at the top). Every game you make waits there with a picture of it: click one to carry on. Nothing is lost when you switch.',
       '<b>FILE → Save cart</b> downloads a <code>.rcart.json</code> file: a backup you can keep or send to someone who has Retromium.',
       '<b>FILE → Save as cartridge picture</b> downloads a PNG that looks like a game cartridge, with a picture of your game on the label. The whole game is hidden inside the image file! Open it with FILE → Open cart, or just drag it onto the page.',
     ]],
@@ -615,6 +832,7 @@ if (score > best) {
 
     ['h2', '1. Start smaller than you think'],
     ['p', 'Your first game should be something you could explain in one sentence and build in a weekend. "Catch the falling fruit, avoid the bombs." "Dodge asteroids for as long as you can." Big ideas (an RPG with a story!) are great for later, once you\'ve finished a few small ones.'],
+    ['tip', 'You don\'t have to start from nothing. <b>FILE → New game</b> offers small games that already work: a platformer, an adventure, a space shooter and a catching game. Pick the closest one to your idea, play it, then change it piece by piece until it\'s yours.'],
 
     ['h2', '2. Find the core loop'],
     ['p', 'The <b>core loop</b> is what the player does over and over: <i>jump, land, jump</i>; <i>aim, shoot, dodge</i>; <i>move, match, clear</i>. Build only that first, with rectangles and no art, and play it. Is it at least a little fun? Fiddle with the numbers (speed, gravity, timing) until it is. If it isn\'t fun as rectangles, art won\'t save it.'],

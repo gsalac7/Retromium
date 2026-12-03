@@ -37,10 +37,12 @@
       <span id="save-status"></span>
     </div>
     <div class="cart-actions">
+      <button class="pixel-btn" id="btn-shelf" title="All your games, kept automatically">MY GAMES</button>
       <div class="menu" id="file-menu">
         <button class="pixel-btn" id="btn-file" aria-haspopup="true" aria-expanded="false">FILE ▾</button>
         <div class="menu-list" role="menu" hidden>
-          <button role="menuitem" data-file="new">New cart</button>
+          <button role="menuitem" data-file="new">New game…</button>
+          <button role="menuitem" data-file="shelf">My games…</button>
           <button role="menuitem" data-file="open">Open cart…</button>
           <button role="menuitem" data-file="save">Save cart…</button>
           <button role="menuitem" data-file="savePng">Save as cartridge picture (.png)…</button>
@@ -58,12 +60,14 @@
       <!-- ================= LEARN ================= -->
       <div class="panel" id="panel-learn" hidden>
         <nav class="lesson-list" id="lesson-list"></nav>
+        <div class="splitter" id="split-learn" title="Drag to make the lesson list wider or narrower · double-click to reset"></div>
         <article class="lesson" id="lesson"></article>
       </div>
 
       <!-- ================= CODE ================= -->
       <div class="panel" id="panel-code" hidden>
         <div class="code-wrap" id="code-editor"></div>
+        <div class="splitter" id="split-code" title="Drag to make the cheat sheet wider or narrower · double-click to reset"></div>
         <aside class="cheatsheet">
           <h3>GAME LOOP</h3>
           <p><code>init()</code> once at start<br><code>update()</code> 60× a second<br><code>draw()</code> after each update</p>
@@ -96,10 +100,22 @@
           <p><code>scene(obj,"fade"?)</code> switch to obj<br>
           <span class="dim">obj has its own init / update / draw</span></p>
 
+          <h3>SHORTCUTS</h3>
+          <p><code>move(obj,dx,dy)</code> stop at walls<br>
+          <span class="dim">→ {x, y, ground}: what it bumped</span><br>
+          <code>solid(x,y)</code> wall (flag 0) at this pixel?<br>
+          <code>overlap(a,b)</code> touching?<br>
+          <span class="dim">things: {x, y, w?, h?} · w, h are 8 if left out</span><br>
+          <code>anim([1,2,3],speed)</code> frame to show now<br>
+          <code>say(text,who)</code> text box · <code>talking()</code><br>
+          <span class="dim">say pauses update() until it's read</span></p>
+
           <h3>INPUT</h3>
           <p><code>btn(b)</code> held? <code>btnp(b)</code> just pressed?<br>
           b: "left" "right" "up" "down" "a" "b" "start" "select"<br>
-          <span class="dim">keys: arrows · Z=a · X=b · Enter=start · Shift=select</span></p>
+          <code>btn(b,2)</code> player 2<br>
+          <span class="dim">P1: arrows · Z=a · X=b · Enter=start · Shift=select<br>
+          P2: WASD · Q=a · E=b · 1=start · 2=select</span></p>
 
           <h3>SOUND</h3>
           <p><code>sound(ch,note,secs,vol,{duty,slide,decay})</code><br>
@@ -251,6 +267,7 @@
       <!-- ================= SFX ================= -->
       <div class="panel sfx-panel" id="panel-sfx" hidden></div>
     </section>
+    <div class="splitter" id="split-main" title="Drag to make the game screen bigger or smaller · double-click to reset"></div>
 
     <!-- ================= THE HANDHELD ================= -->
     <aside class="device-area">
@@ -286,6 +303,7 @@
       <div class="device-bar">
         <button class="pixel-btn run" id="btn-run" title="Run (Ctrl/Cmd+Enter)">▶ RUN</button>
         <button class="pixel-btn" id="btn-stop" title="Stop (Esc)">■ STOP</button>
+        <button class="pixel-btn" id="btn-live" title="LIVE: change code, sprites, the map or sounds while the game runs, and see it straight away. The game keeps going: press RUN to start it fresh.">⚡ LIVE</button>
         <button class="pixel-btn" id="btn-fullscreen" title="Play fullscreen (Esc to exit)">⛶ FULL</button>
         <label class="volume">VOL <input type="range" id="volume" min="0" max="1" step="0.05" value="0.5"></label>
         <span class="pad-status" id="pad-status" title="Plug in or press a button on a gamepad to connect it">🎮 NO PAD</span>
