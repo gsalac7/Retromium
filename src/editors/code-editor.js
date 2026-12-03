@@ -83,7 +83,8 @@ const errorLineField = StateField.define({
 // ---------- small code boxes (the examples in LEARN) ----------
 // The same colors, hints and VIM setting as the CODE tab, sized to fit their code.
 const boxTheme = EditorView.theme({
-  '&': { height: 'auto', fontSize: 'calc(var(--editor-size) * 0.95)' },
+  '&': { height: 'auto' },
+  '.cm-scroller': { minHeight: '0' },
   '.cm-gutters': { display: 'none' },
   '.cm-content': { padding: '8px 0' },
   '&:not(.cm-focused) .cm-activeLine': { backgroundColor: 'transparent' },
@@ -123,7 +124,7 @@ export function codeBox(el, { readOnly = false, onRun = null } = {}) {
         javascript(),
         syntaxHighlighting(highlight),
         theme,
-        boxTheme,
+        Prec.highest(boxTheme),   // beats the CODE tab's "fill the panel" height: a box is as tall as its code
         EditorView.editorAttributes.of({ class: `code-box ${readOnly ? 'code-box-read' : 'code-box-edit'}` }),
         EditorView.updateListener.of((u) => { if (u.docChanged && !quiet) for (const fn of listeners) fn(); }),
       ],

@@ -18,7 +18,7 @@ import { LearnPanel } from './editors/learn.js';
 import { MusicEditor } from './editors/music-editor.js';
 import { SfxEditor } from './editors/sfx-editor.js';
 import { publishCart } from './publish.js';
-import { dialog, toast, insertCartAnimation } from './ui.js';
+import { dialog, toast, insertCartAnimation, copyText } from './ui.js';
 import { cartToPng, extractCart } from './cart-png.js';
 import { Achievements, ACHIEVEMENTS } from './achievements.js';
 import { ALL_CHALLENGES } from './tutorials/challenges.js';
@@ -521,14 +521,18 @@ const fileActions = {
     const kb = (url.length / 1024).toFixed(1);
     awards.unlock('shared');
     const where = isPublicPage() ? '' : '<br><span class="dim">It opens the public Retromium website, so it works for anyone, even though you\'re running Retromium on your own computer.</span>';
+    let copied = null;
     const ok = await dialog({
       title: 'SHARE A LINK',
       body: `Anyone who opens this link can play <b>${escapeHtml(store.cart.name)}</b> and look at how it's made. The whole game is inside the link (${kb} KB), so nothing is uploaded.${where}`
         + `<input class="share-url" readonly value="${escapeHtml(url)}" aria-label="Share link">`,
       confirm: 'COPY LINK', cancel: 'CLOSE',
+      // copy while the click is still happening (browsers refuse once the dialog has closed)
+      onConfirm: (box) => { copied = copyText(url, box.querySelector('.share-url')); },
     });
     if (!ok) return;
-    try { await navigator.clipboard.writeText(url); toast('Link copied! Paste it in a message to share your game.'); } catch { toast('Select the link and copy it with Ctrl/Cmd+C', 'error'); }
+    if (await copied) toast('Link copied! Paste it in a message to share your game.');
+    else toast('Couldn\'t copy by itself: open FILE → Share link again, click the link, and press Ctrl/Cmd+C', 'error');
   },
   async savePng() {
     try {
@@ -638,9 +642,10 @@ syncVimBtn();
 
 // Settings: app theme, editor colors, editor font
 let settings = loadSettings();
-const editorEls = () => [$('#code-editor'), $('#panel-music'), $('#panel-sfx')];
+// what gets the EDITOR COLORS: the CODE tab, the music and SFX editors, and every code box in LEARN
+const EDITOR_PARTS = '#code-editor, #panel-music, #panel-sfx, .code-box';
 const applyAll = () => {
-  applySettings(settings, editorEls());
+  applySettings(settings, EDITOR_PARTS);
   gfx.setFilter(settings.filter);
   $('#screen-wrap').dataset.filter = settings.filter;
 };

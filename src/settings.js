@@ -102,20 +102,25 @@ export function saveSettings(s) {
   localStorage.setItem(KEY, JSON.stringify(s));
 }
 
-/** Apply settings to the page. `editorEls` get the editor color scheme. */
-export function applySettings(s, editorEls) {
+/**
+ * Apply settings to the page. `editorSelector` (CSS) picks what gets the editor color scheme.
+ * It's a style rule, not a style on each element, so code boxes made later (the
+ * examples in LEARN) get the same colors as the CODE tab too.
+ */
+export function applySettings(s, editorSelector) {
   const theme = THEMES[s.theme] || THEMES.midnight;
   const root = document.documentElement;
   root.dataset.theme = theme.base;
   for (const [k, v] of Object.entries(theme)) if (k !== 'label' && k !== 'base') root.style.setProperty(`--${k}`, v);
 
   const scheme = s.editorScheme === 'match' ? null : THEMES[s.editorScheme];
-  for (const el of editorEls) {
-    for (const k of CODE_KEYS) {
-      if (scheme) el.style.setProperty(`--${k}`, scheme[k]);
-      else el.style.removeProperty(`--${k}`);
-    }
+  let rule = document.getElementById('editor-scheme');
+  if (!rule) {
+    rule = document.createElement('style');
+    rule.id = 'editor-scheme';
+    document.head.append(rule);
   }
+  rule.textContent = scheme ? `${editorSelector} { ${CODE_KEYS.map((k) => `--${k}: ${scheme[k]};`).join(' ')} }` : '';
   const font = FONTS[s.font] || FONTS.vt323;
   root.style.setProperty('--editor-font', font.css);
   root.style.setProperty('--editor-size', `${s.fontSize}px`);

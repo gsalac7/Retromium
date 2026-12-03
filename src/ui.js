@@ -2,8 +2,12 @@
 //  ui.js: in-app dialogs, toasts, and the cartridge-insert animation
 // =====================================================================
 
-/** A pixel-styled confirm dialog. Resolves true (confirm) or false (cancel). */
-export function dialog({ title, body = '', confirm = 'OK', cancel = 'CANCEL', cartName = null }) {
+/**
+ * A pixel-styled confirm dialog. Resolves true (confirm) or false (cancel).
+ * onConfirm(box) runs during the click itself, before the dialog closes: browsers only allow
+ * some things (like copying to the clipboard) while the click is still happening.
+ */
+export function dialog({ title, body = '', confirm = 'OK', cancel = 'CANCEL', cartName = null, onConfirm = null }) {
   return new Promise((resolve) => {
     const wrap = document.createElement('div');
     wrap.className = 'dialog-backdrop';
@@ -18,6 +22,7 @@ export function dialog({ title, body = '', confirm = 'OK', cancel = 'CANCEL', ca
         </div>
       </div>`;
     const close = (value) => {
+      if (value) onConfirm?.(wrap.querySelector('.dialog'));
       document.removeEventListener('keydown', onKey, true);
       wrap.classList.add('closing');
       setTimeout(() => wrap.remove(), 150);
@@ -36,6 +41,25 @@ export function dialog({ title, body = '', confirm = 'OK', cancel = 'CANCEL', ca
     document.body.append(wrap);
     wrap.querySelector('[data-r="1"]').focus();
   });
+}
+
+/**
+ * Copy text to the clipboard. Call it from inside a click. `field` (an <input> showing the
+ * text) is a backup: it gets selected and copied the old way if the newer clipboard API says no.
+ * Resolves true if the text was copied.
+ */
+export async function copyText(text, field = null) {
+  if (field) {
+    field.focus();
+    field.select();
+    try { if (document.execCommand('copy')) return true; } catch { /* try the other way */ }
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /**
