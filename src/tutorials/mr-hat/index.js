@@ -35,14 +35,16 @@ import underground from './levels/underground.js';
 import city from './levels/city.js';
 import sky from './levels/sky.js';
 
-// The worlds in the order you play them, with the sheet each one's pictures are on
-// (the same as WORLDS in code-main.js).
+// The worlds in the order you play them: their names, their levels, and the sprite
+// sheet each one's pictures are on. These, and LETTERS below, are written into PART 1
+// of the cart's code, so this is the one place to change them.
+const WORLD_NAMES = ['forest', 'desert', 'ice', 'underground', 'city', 'sky'];
 const WORLD_LEVELS = [forest, desert, ice, underground, city, sky];
 const WORLD_SHEETS = [6, 2, 1, 3, 5, 4];
 const MAP_TOP = 18;   // the world map's first row in the MAP (rows 0-17 hold the level being played)
 
 const CREATURES = { ...CREATURES_A, ...CREATURES_B };
-// The letter each creature has in a level (LETTERS in code-main.js says the same).
+// The letter each creature has in a level.
 const LETTERS = {
   g: 'dog', f: 'flower', t: 'turtle', k: 'cactus', s: 'scorpion', p: 'spider',
   i: 'icecream', b: 'bear', n: 'snowman', m: 'cat', w: 'worker', r: 'bird', l: 'cloud', z: 'star',
@@ -51,16 +53,17 @@ const TILE_LETTERS = '.=#oGC';
 
 // Check every level, so a mistake shows up when the cart is built, not halfway through playing.
 function checkLevel(level, w, k) {
-  const where = `${['forest', 'desert', 'ice', 'underground', 'city', 'sky'][w]} level ${k + 1}`;
+  const where = `${WORLD_NAMES[w]} level ${k + 1}`;
   const { rows } = level;
   if (rows.length !== 18) throw new Error(`${where} has ${rows.length} rows, not 18`);
   const width = rows[0].length;
-  if (width < 20 || width > 128) throw new Error(`${where} is ${width} tiles wide (20-128 please)`);
-  let goals = 0;
+  if (width < 20 || width > 128) throw new Error(`${where} is ${width} tiles wide: it must be 20 to 128 tiles wide`);
+  let goals = 0, checkpoints = 0;
   rows.forEach((row, y) => {
     if (row.length !== width) throw new Error(`${where}: row ${y} is ${row.length} wide, not ${width}`);
     for (const ch of row) {
       if (ch === 'G') goals++;
+      if (ch === 'C') checkpoints++;
       if (TILE_LETTERS.includes(ch)) continue;
       const kind = LETTERS[ch];
       if (!kind) throw new Error(`${where}: unknown letter "${ch}" in row ${y}`);
@@ -68,6 +71,7 @@ function checkLevel(level, w, k) {
     }
   });
   if (goals !== 1) throw new Error(`${where} needs exactly one goal flag G (it has ${goals})`);
+  if (checkpoints !== 1) throw new Error(`${where} needs exactly one checkpoint C (it has ${checkpoints})`);
 }
 
 // PART 1 of the cart's code: the data the game reads, written out as JavaScript.
@@ -81,6 +85,12 @@ function dataCode() {
   if (levels.length !== SPOTS.length) console.warn(`Mr. Hat: ${levels.length} levels but ${SPOTS.length} spots on the map`);
   const width = OVERWORLD_ROWS[0].length;
   const json = (v) => JSON.stringify(v);
+  // One line per creature letter, saying which worlds it can appear in
+  // (the worlds whose sheet has its pictures).
+  const letterLines = Object.entries(LETTERS).map(([ch, kind]) => {
+    const worlds = WORLD_SHEETS.flatMap((sheet, w) => CREATURES[kind].sheets.includes(sheet) ? [WORLD_NAMES[w]] : []);
+    return `  ${ch}: ${json(kind)},`.padEnd(18) + `// ${worlds.join(', ')}`;
+  });
   return `
 // =============================================================
 //  PART 1: THE GAME'S DATA
@@ -91,8 +101,19 @@ const LEVELS = [
 ${levels.slice(0, SPOTS.length).join('\n')}
 ];
 
+// Which letter in a level stands for which creature. A creature can only go in the
+// worlds listed next to it: those are the worlds whose sprite sheet has its pictures.
+const LETTERS = {
+${letterLines.join('\n')}
+};
+
 // The creatures' pictures: how many sprites wide and tall, and which sprite each pose starts at.
 const CREATURES = ${json(Object.fromEntries(Object.entries(CREATURES).map(([k, { w, h, frames }]) => [k, { w, h, frames }])))};
+
+// The sprite sheet each world's pictures are on, in the same order as WORLDS (PART 4).
+// The forest uses sheet 6, a copy of sheet 0 with the forest creatures painted in,
+// because on sheet 0 those sprites hold the title picture and the world map's tiles.
+const WORLD_SHEETS = [${WORLD_SHEETS.join(', ')}];
 
 // The world map: where each level's spot is (in tiles, from the map's top row),
 // which tiles are road, the spot pictures, and the map's colors.
@@ -126,7 +147,7 @@ const HEADER = `// =============================================================
 //
 // This cart is big. Use the LEARN page ("Mr. Hat's Great Adventure")
 // as a map. The parts are:
-//   PART 1   data: the levels, creature pictures, map spots, jingles
+//   PART 1   data: the levels, creature letters and pictures, map spots, world sheets, jingles
 //   PART 2   tuning numbers to play with
 //   PART 3-4 pictures, worlds and creatures
 //   PART 5   the game's state, init(), update() and draw()
@@ -141,18 +162,19 @@ function build() {
   const cart = demoCart();
   cart.name = "mr. hat";
 
-  paintHero(cart);                 // the new Mr. Hat on sheet 0
-  cart.map.fill(0);                // Coin Hop's levels go: the levels are text now
+  paintHero(cart);                 // Mr. Hat's poses on sheet 0, in place of Coin Hop's hero
+  cart.map.fill(0);                // an empty MAP: the levels are text in the code (PART 1), copied in one at a time
   paintOverworld(cart);            // the world map: its tiles on sheet 0, its layout in MAP rows 18-35
 
-  // Sheet 6: the forest's level sheet. A copy of sheet 0, so the forest creatures can
-  // use the sprites where sheet 0 keeps the title picture and the map's tiles.
+  // Sheet 6 is the forest's sheet. It starts as a copy of sheet 0, and the forest
+  // creatures are painted onto it later (paintCreaturesA). They can't go on sheet 0
+  // itself, because there sprites 64-255 hold the title picture and the map's tiles.
   const forest = useSheet(cart, 6);
   forest.sprites.set(cart.sprites);
   forest.flags.set(cart.flags);
   forest.spritePal.set(cart.spritePal);
 
-  // Every world sheet needs the new Mr. Hat's poses that live above sprite 63.
+  // Every world sheet needs Mr. Hat's poses that live above sprite 63.
   for (let n = 1; n <= 5; n++) {
     const sheet = useSheet(cart, n);
     for (const [first, end] of HERO_COPY) {
@@ -173,7 +195,7 @@ export const lesson = {
   title: "Mr. Hat's Great Adventure",
   genre: 'Platformer',
   level: 'Intermediate',
-  summary: 'Coin Hop grown into a full adventure: a title screen, a world map, 30 levels in six worlds, lives, a pause menu, running, dash jumps and fourteen creatures that each move their own way.',
+  summary: 'Coin Hop grown into a full adventure: a title screen, a world map, 30 levels in six worlds, lives, a pause menu, running, dash jumps and fourteen creatures with ten different ways to move.',
   build,
   doc: [
     ['h1', "Mr. Hat's Great Adventure"],
@@ -218,8 +240,8 @@ export const lesson = {
       ['Running jump + double + dash', '63 px', '145 px'],
     ]],
 
-    ['h2', '5. Every creature moves its own way'],
-    ['p', 'Fourteen creatures share one function, <code>moveCritter()</code>. The <code>HOW</code> table says how each one moves: "walk", "chase", "hop", "pounce", "fly", "float", "zoom"... Each move is a few lines, so it\'s easy to read one at a time. Walkers check <code>blocked()</code> to turn round at walls and edges instead of walking off. The cat is a tiny state machine of its own: sit, crouch, leap. The worker is <code>tough</code> (a stomp bounces off his hard hat) and the star is <code>spiky</code> (never stomp a star).'],
+    ['h2', '5. Ten ways to move'],
+    ['p', 'Fourteen creatures share one function, <code>moveCritter()</code>, and ten kinds of movement. The <code>HOW</code> table says how each one moves: "walk", "chase", "hop", "pounce", "fly", "float", "zoom"... Some kinds are shared: the turtle, the scorpion, the bear and the worker all "walk", at different speeds. Each move is a few lines, so it\'s easy to read one at a time. Walkers check <code>blocked()</code> to turn round at walls and edges instead of walking off. The cat is a tiny state machine of its own: sit, crouch, leap. The worker is <code>tough</code> (a stomp bounces off his hard hat) and the star is <code>spiky</code> (never stomp a star).'],
     ['p', 'Everything bounces a little: walkers bob a pixel every few frames, hoppers squash when they land and stretch as they rise. Tiny movements like that make a game feel alive.'],
 
     ['h2', '6. Lives, pause and jingles'],
@@ -235,7 +257,7 @@ export const lesson = {
       'Give the dash more power: set <code>DASH_TIME</code> to 20.',
       'Make a dog lazy: in <code>HOW</code>, lower its <code>run</code> to 0.6.',
       'Start with 9 lives: change <code>START_LIVES</code>.',
-      'Design a level of your own: copy a level in <code>LEVELS</code>, change the letters, and play it by changing one spot\'s level.',
+      'Design a level of your own: copy a level in <code>LEVELS</code> and change the letters. Spot n on the world map plays <code>LEVELS[n]</code>, so put your level in place of one in <code>LEVELS</code> to play it from that spot.',
     ]],
   ],
 };

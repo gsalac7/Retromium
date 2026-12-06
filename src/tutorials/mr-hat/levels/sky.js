@@ -2,7 +2,7 @@
 //  mr-hat/levels/sky.js: the levels of Cloud Kingdom
 // ---------------------------------------------------------------------
 //  Cloud Kingdom (sky, sheet 4). Creatures: r bird, l rain cloud (drops rain on you), z shooting star (never stomp it). Rows of # become ledges.
-//  Each level is 18 rows of letters, as wide as you like up to 128.
+//  Each level is 18 rows of letters, 20 to 128 tiles wide.
 //  Letters:  . empty   = ground   # block   o coin   G goal flag
 //            C checkpoint (one per level, about halfway)
 //            and the creature letters above, standing on the tile below the letter
@@ -12,8 +12,7 @@
 
 export default [
   {
-    // Level 1 is Coin Hop's level, as it was.
-    // Level 6, sky: ledges over open sky, so every jump counts. Short hops, a climb, a big
+    // Level 26, sky: ledges over open sky, so every jump counts. Short hops, a climb, a big
     // drop, a pound bounce up to the highest ledge, then down step by step to the flag.
     name: 'Over the clouds',
     rows: [

@@ -265,7 +265,7 @@ const SONGS = [
   },
 
   // ---- song 7, TITLE: the game's main motif ----
-  // One new pattern, then the forest song's first 8 bars (patterns 0-3, free to
+  // A pattern of its own (31), then the forest song's first 8 bars (patterns 0-3, free to
   // reuse). The intro adds parts in layers: melody and bass, then harmony and a
   // drum roll, then the full tune. Pattern 3 ends with a pickup (G A B) that
   // lands on this intro's first note, C6.

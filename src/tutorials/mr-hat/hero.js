@@ -518,7 +518,6 @@ export const LIVES_ICON = [
 
 // Title portrait letters. Each 8x8 tile picks its own palette, so a letter
 // only means a colour once you know the tile's palette.
-export const PORTRAIT_LETTERS = { o: 1, r: 2, b: 2, s: 3 };
 // Letters that only make sense in one palette: hat yellow lives in 2, clothes red in 5.
 const LETTER_PAL = { r: 2, b: 5 };
 

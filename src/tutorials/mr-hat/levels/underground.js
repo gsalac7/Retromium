@@ -4,7 +4,7 @@
 //  Deep Caves (underground, sheet 3). Creatures: m cat (pounces when you come near),
 //  w worker in a hard hat (walks; stomping him only bounces you off his hat, so ground pound him).
 //  Rows of # become ledges on posts. The posts are only pictures: you walk through them.
-//  Each level is 18 rows of letters, as wide as you like up to 128.
+//  Each level is 18 rows of letters, 20 to 128 tiles wide.
 //  Letters:  . empty   = ground   # block   o coin   G goal flag
 //            C checkpoint (one per level, about halfway)
 //            and the creature letters above, standing on the tile below the letter
@@ -14,8 +14,7 @@
 
 export default [
   {
-    // Level 1 is Coin Hop's level, as it was.
-    // Level 4, underground: low ceilings keep jumps short (mind your head!), small ledges over
+    // Level 16, underground: low ceilings keep jumps short (mind your head!), small ledges over
     // a pit, a shaft you can only leave with a pound bounce, and a last tunnel lower still.
     name: 'Ledges in the dark',
     rows: [
@@ -40,7 +39,7 @@ export default [
     ],
   },
   {
-    // Level 2: climb ledges with the double jump and cross gaps with the dash (B in the air).
+    // Level 17, underground: climb ledges with the double jump and cross gaps with the dash (B in the air).
     // First over safe ground, where a fall only means climbing again; then the same over a dark pit,
     // ending with the longest jump: run, jump, and dash (or double jump).
     name: 'Up the ledges',
@@ -66,7 +65,7 @@ export default [
     ],
   },
   {
-    // Level 3: cats sit still until you come near, then crouch and leap at you. Stand at a pit's
+    // Level 18, underground: cats sit still until you come near, then crouch and leap at you. Stand at a pit's
     // edge and watch one leap into it; let one land, then stomp it while it rests; a cat jumps down
     // off its ledge; lure cats off their ledges over the pit; and two more by the flag.
     name: 'Pouncing cats',
@@ -92,7 +91,7 @@ export default [
     ],
   },
   {
-    // Level 4: workers in hard hats. Jumping on one only bounces you off his hat (and gives you
+    // Level 19, underground: workers in hard hats. Jumping on one only bounces you off his hat (and gives you
     // your double jump back); in a low tunnel with no room to hop over, ground pound him; then drop
     // onto a hard hat over a pit and bounce, double jump and dash to the far side.
     name: 'Hard hat bounce',
@@ -118,7 +117,7 @@ export default [
     ],
   },
   {
-    // Level 5, the last cave level: everything at once. A cat off its ledge, a hard hat at the foot
+    // Level 20, the last cave level: everything at once. A cat off its ledge, a hard hat at the foot
     // of a wall (pound him, then spring), cats to lure into the pit, ledges to climb and dash across,
     // a tunnel with a hard hat, and one last hat to bounce off on the way to the flag.
     name: 'Deepest cave',
