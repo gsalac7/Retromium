@@ -29,7 +29,7 @@ import { shareLink, linkedCartText, decodeCart, isPublicPage } from './share.js'
 import { PixelSurface, paintSprite } from './editors/shared.js';
 import { loadSettings, saveSettings, applySettings, settingsForm } from './settings.js';
 import { Shelf, newShelfId } from './shelf.js';
-import { showShelf, pickTemplate } from './shelf-ui.js';
+import { showShelf, showExamples, pickTemplate } from './shelf-ui.js';
 import { splitter } from './splitters.js';
 import { planSwap } from './hot-reload.js';
 import { History } from './history.js';
@@ -100,7 +100,7 @@ function pictureUrl(source) {
   return c.toDataURL('image/png');
 }
 
-// Insert a built-in game's cart (from its LEARN lesson, or from MY GAMES → BUILT-IN GAMES).
+// Insert a built-in game's cart from its LEARN lesson's LOAD button.
 async function insertLesson(lesson) {
   const ok = await dialog({
     title: 'INSERT CARTRIDGE?',
@@ -110,9 +110,31 @@ async function insertLesson(lesson) {
   if (!ok) return;
   await loadCart(lesson.build());
   log(`inserted "${lesson.title}". Press RUN to play, then read along in LEARN.`, 'dim');
+  countBuiltInCart(lesson);
+}
+
+function countBuiltInCart(lesson) {
   awards.unlock('tutorial-cart');
   if (awards.remember('carts', lesson.id) >= 5) awards.unlock('five-carts');
 }
+
+// EXAMPLES: every game that comes with Retromium, one click to play.
+// No "are you sure?": the game you leave is kept in MY GAMES if it's yours,
+// and a built-in game you didn't change comes back from here any time.
+async function playExample(lesson) {
+  await loadCart(lesson.build());
+  run();
+  log(`playing "${lesson.title}". Press STOP, then look around CODE, SPRITES and MAP to see how it's made.`, 'dim');
+  countBuiltInCart(lesson);
+}
+function openExamples() {
+  showExamples({
+    sections: SECTIONS,
+    onPlay: playExample,
+    onLesson: (lesson) => { showTab('learn'); learnPanel.show(lesson.id); },
+  });
+}
+$('#btn-examples').addEventListener('click', openExamples);
 
 async function openShelf() {
   await saveToShelf();
@@ -120,9 +142,7 @@ async function openShelf() {
     shelf,
     currentId: onShelf ? shelfId : null,
     onNew: () => fileActions.new(),
-    // every game in LEARN that has a cart, grouped like LEARN's sections
-    builtIn: SECTIONS.map((s) => ({ title: s.title, lessons: s.lessons.filter((l) => l.build) })).filter((s) => s.lessons.length),
-    onBuiltIn: (lesson) => insertLesson(lesson),
+    onExamples: openExamples,
     onOpen: async (game) => {
       const cart = fromJSON(game.cart);
       cart.name = game.name;
@@ -518,6 +538,7 @@ const fileActions = {
     log(`started "${pick.cart.name}" from the ${pick.title} template. Press RUN to play it, then change the numbers at the top of the CODE tab.`, 'dim');
   },
   shelf() { openShelf(); },
+  examples() { openExamples(); },
   open() { $('#file-input').click(); },
   save() {
     awards.unlock('saved-cart');

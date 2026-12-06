@@ -1,5 +1,6 @@
 // =====================================================================
-//  shelf-ui.js: the MY GAMES window and the New cart template picker
+//  shelf-ui.js: the MY GAMES window, the EXAMPLES window and the New
+//  cart template picker
 // =====================================================================
 
 import { dialog, panel } from './ui.js';
@@ -66,13 +67,74 @@ export function pickTemplate() {
   });
 }
 
+/** The games that come with Retromium: every LEARN section that has carts, in LEARN's order. */
+export function exampleShelves(sections) {
+  return sections
+    .map((s) => ({ title: s.title, about: s.about ?? '', lessons: s.lessons.filter((l) => l.build) }))
+    .filter((s) => s.lessons.length);
+}
+
+// Pictures of the example games, made once and kept while the page is open.
+const examplePics = new Map();
+
+/**
+ * The EXAMPLES window: every game that comes with Retromium, as a picture.
+ * onPlay(lesson): load its cart and play it. onLesson(lesson): read its LEARN lesson.
+ */
+export function showExamples({ sections, onPlay, onLesson }) {
+  const shelves = exampleShelves(sections);
+  const all = shelves.flatMap((s) => s.lessons);
+  const card = (l) => `<div class="shelf-card example" data-play="${esc(l.id)}" role="button" tabindex="0" title="Play ${esc(l.title)}">
+      <span class="shelf-thumb" data-pic="${esc(l.id)}"></span>
+      <b>${esc(l.title.toUpperCase())}</b>
+      <span class="shelf-about">${esc(l.genre || '')}</span>
+      <span class="shelf-actions"><button class="pixel-btn small" data-lesson title="Read how ${esc(l.title)} is made, in LEARN">LESSON</button></span>
+    </div>`;
+  const { el, close } = panel({
+    className: 'shelf-dialog examples-dialog',
+    html: `<h2>EXAMPLE GAMES</h2>
+      <p>The ${all.length} games that come with Retromium. Click one to play it. Its code, sprites, map and music open in the editors, so you can see how it's made. Your own games stay safe in MY GAMES.</p>
+      ${shelves.map((s) => `<h3>${esc(s.title)}</h3>${s.about ? `<p class="dim">${esc(s.about)}</p>` : ''}
+        <div class="shelf-grid">${s.lessons.map(card).join('')}</div>`).join('')}
+      <div class="dialog-actions"><button class="pixel-btn" data-close>CLOSE</button></div>`,
+  });
+
+  // Each picture is the game after 1.5 seconds of play, usually its title
+  // screen. Make one per animation frame, so the window opens straight away.
+  let next = 0;
+  const paint = () => {
+    if (!el.isConnected || next >= all.length) return;
+    const l = all[next++];
+    if (!examplePics.has(l.id)) {
+      let url = null;
+      try { url = previewPicture(l.build()).toDataURL('image/png'); } catch { /* no picture: still playable */ }
+      examplePics.set(l.id, url);
+    }
+    const url = examplePics.get(l.id);
+    if (url) el.querySelector(`[data-pic="${l.id}"]`).innerHTML = `<img src="${url}" alt="">`;
+    requestAnimationFrame(paint);
+  };
+  requestAnimationFrame(paint);
+
+  el.addEventListener('click', (e) => {
+    const box = e.target.closest('[data-play]');
+    if (!box) return;
+    const lesson = all.find((l) => l.id === box.dataset.play);
+    close();
+    if (e.target.closest('[data-lesson]')) onLesson(lesson);
+    else onPlay(lesson);
+  });
+  el.addEventListener('keydown', (e) => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.shelf-card[data-play]')) { e.preventDefault(); e.target.click(); }
+  });
+}
+
 /**
  * The MY GAMES window.
  * onOpen(entry): open a game from the shelf. onNew(): start a new one.
+ * onExamples(): open the EXAMPLES window instead.
  */
-//   builtIn: [{ title, lessons }]: the games that come with Retromium, by LEARN section.
-//   Clicking one calls onBuiltIn(lesson), which inserts its cart like LEARN's LOAD button.
-export async function showShelf({ shelf, currentId, onOpen, onNew, builtIn = [], onBuiltIn = () => {} }) {
+export async function showShelf({ shelf, currentId, onOpen, onNew, onExamples = () => {} }) {
   const games = await shelf.list();
   const card = (g) => {
     const now = g.id === currentId;
@@ -94,22 +156,13 @@ export async function showShelf({ shelf, currentId, onOpen, onNew, builtIn = [],
         <button class="shelf-card new" data-new><span class="shelf-thumb"><span class="shelf-plus">+</span></span><b>NEW GAME</b><span class="shelf-about">start from a template</span></button>
         ${games.map(card).join('')}
       </div>
-      <details class="fold shelf-builtin">
-        <summary>BUILT-IN GAMES <span class="fold-note">(${builtIn.reduce((n, s) => n + s.lessons.length, 0)} to play and pull apart)</span></summary>
-        ${builtIn.map((s) => `<h3>${esc(s.title)}</h3>
-          <div class="shelf-list">${s.lessons.map((l) => `<button class="pixel-btn small" data-lesson="${esc(l.id)}" title="${esc(l.summary || '')}">${esc(l.title.toUpperCase())}${l.genre ? `<span>${esc(l.genre)}</span>` : ''}</button>`).join('')}</div>`).join('')}
-      </details>
+      <p class="shelf-note">Want to play the games that come with Retromium? <button class="pixel-btn small" data-examples>EXAMPLE GAMES</button></p>
       <p class="dim shelf-note">Games here live in this browser${globalThis.navigator?.userAgent?.includes('Electron') ? ' (this app)' : ''}. To keep a copy somewhere else, use FILE → Save cart.</p>
       <div class="dialog-actions"><button class="pixel-btn" data-close>CLOSE</button></div>`,
   });
   el.addEventListener('click', async (e) => {
     if (e.target.closest('[data-new]')) { close(); onNew(); return; }
-    const lessonBtn = e.target.closest('[data-lesson]');
-    if (lessonBtn) {
-      close();
-      onBuiltIn(builtIn.flatMap((s) => s.lessons).find((l) => l.id === lessonBtn.dataset.lesson));
-      return;
-    }
+    if (e.target.closest('[data-examples]')) { close(); onExamples(); return; }
     const box = e.target.closest('[data-id]');
     if (!box) return;
     const game = games.find((g) => g.id === box.dataset.id);
@@ -126,7 +179,7 @@ export async function showShelf({ shelf, currentId, onOpen, onNew, builtIn = [],
         confirm: 'DELETE', cartName: game.name,
       });
       if (ok) await shelf.remove(game.id);
-      showShelf({ shelf, currentId, onOpen, onNew });
+      showShelf({ shelf, currentId, onOpen, onNew, onExamples });
       return;
     }
     close();

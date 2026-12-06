@@ -175,8 +175,8 @@ export const SECTIONS = [
   { title: 'TIPS AND TRICKS', lessons: TIPS },
   { title: 'ART AND SOUND: SPRITES, SFX, MUSIC', lessons: ART_SOUND },
   { title: 'UNDER THE HOOD: MATH, GRAPHICS, PHYSICS', lessons: UNDER_THE_HOOD },
-  { title: 'TUTORIAL GAMES', lessons: [gettingStarted, shmup, thicket, platformer, adventure, rpg, raycaster] },
-  { title: 'DEMO GAMES', lessons: [bricklight, tetrabyte, pipes, runner, burrow, starforge, rhythm, wisp, cogworks, lanternVale, kart, bloomdeep, starwell, mrHat] },
+  { title: 'TUTORIAL GAMES', about: 'Small games, each with a step-by-step lesson in LEARN.', lessons: [gettingStarted, shmup, thicket, platformer, adventure, rpg, raycaster] },
+  { title: 'DEMO GAMES', about: 'Bigger, finished games to play and pull apart.', lessons: [bricklight, tetrabyte, pipes, runner, burrow, starforge, rhythm, wisp, cogworks, lanternVale, kart, bloomdeep, starwell, mrHat] },
 ];
 
 // Every lesson, in order. Lessons without build() are reading only.
