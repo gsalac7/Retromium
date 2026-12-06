@@ -2,7 +2,7 @@
 //  Tutorial: EMBERFALL (a small overworld RPG with turn-based battles)
 // =====================================================================
 
-import { makeCart, sprite, bigSprite, flags, asciiMap, pattern, song, seq, rep } from './util.js';
+import { makeCart, sprite, bigSprite, spriteBlock, flags, asciiMap, pattern, song, seq, rep } from './util.js';
 
 const CODE = `// =============================================
 //  EMBERFALL: a tiny overworld RPG
@@ -69,7 +69,7 @@ const PEOPLE = [
   ] },
   { x: 44, y: 12, spr: 8, pal: 0, kind: "talk", text: [
     "HUNTER: STAY ON THE ROADS IF YOU WANT TO AVOID MONSTERS. THEY ONLY JUMP OUT OF THE GRASS.",
-    "AND HOLD X TO RUN. YOUR BOOTS WILL THANK YOU.",
+    "AND HOLD {B} TO RUN. YOUR BOOTS WILL THANK YOU.",
   ] },
   { x: 96, y: 8, spr: 36, pal: 5, big: true, kind: "boss" },
 ];
@@ -113,30 +113,41 @@ const SPELLS = {
   AURA: { cost: 10, power: 16, target: "party", color: 16 },
 };
 
-// spr = top-left sprite of a 16x16 picture, pal = palette to draw it with
+// In battle, every fighter is drawn with palette 7, recolored just for them:
+// colors are [outline, main color, light color]. That's how MAGMA can be
+// the slime's drawing in fire colors, and why the heroes can have more
+// colors in battle than on the map.
+// frames = [idle, idle 2, attack]: the first sprite of each picture.
+// size = 2 for 16x16 pictures, 4 for 32x32.
 const MONSTERS = {
-  SLIME: { spr: 32, pal: 3, hp: 20,  atk: 9,  def: 2, spd: 3, exp: 6,  gold: 3 },
-  BAT:   { spr: 34, pal: 4, hp: 16,  atk: 10, def: 1, spd: 9, exp: 7,  gold: 4 },
-  MAGMA: { spr: 32, pal: 5, hp: 42,  atk: 15, def: 5, spd: 4, exp: 16, gold: 9 },  // the slime, recolored!
-  WYRM:  { spr: 36, pal: 5, hp: 320, atk: 22, def: 9, spd: 6, exp: 0,  gold: 0, boss: true },
+  SLIME: { frames: [76, 78, 108],   size: 2, colors: [14, 16, 17], hp: 20,  atk: 9,  def: 2, spd: 3, exp: 6,  gold: 3 },
+  BAT:   { frames: [110, 140, 142], size: 2, colors: [22, 23, 25], hp: 16,  atk: 10, def: 1, spd: 9, exp: 7,  gold: 4 },
+  MAGMA: { frames: [76, 78, 108],   size: 2, colors: [6, 11, 13],  hp: 42,  atk: 15, def: 5, spd: 4, exp: 16, gold: 9 },  // the slime, recolored!
+  WYRM:  { frames: [160, 160, 164], size: 4, colors: [0, 11, 13],  hp: 320, atk: 22, def: 9, spd: 6, exp: 0,  gold: 0, boss: true },
 };
+const FLASH = [5, 5, 5];   // everyone turns white for a moment when hit
 
 // Heroes: starting stats, how much they grow each level,
-// and spells they learn at certain levels.
+// and spells they learn at certain levels. spr is their 8x8 map sprite;
+// battle is the first of their six 16x16 battle frames (see POSE).
 const HEROES = [
-  { name: "KNIGHT", spr: 1, hp: 60, mp: 0,  atk: 13, def: 7, mag: 2,  spd: 5, spells: [],
+  { name: "KNIGHT", spr: 1, battle: 64,  colors: [18, 4, 19],  hp: 60, mp: 0,  atk: 13, def: 7, mag: 2,  spd: 5, spells: [],
     grow: { hp: 10, mp: 0, atk: 3, def: 2, mag: 0 }, learn: {} },
-  { name: "MAGE",   spr: 2, hp: 32, mp: 24, atk: 5,  def: 3, mag: 13, spd: 8, spells: ["FIRE"],
+  { name: "MAGE",   spr: 2, battle: 96,  colors: [22, 23, 29], hp: 32, mp: 24, atk: 5,  def: 3, mag: 13, spd: 8, spells: ["FIRE"],
     grow: { hp: 5, mp: 4, atk: 1, def: 1, mag: 3 }, learn: { 3: "BOLT" } },
-  { name: "CLERIC", spr: 3, hp: 42, mp: 20, atk: 7,  def: 5, mag: 9,  spd: 6, spells: ["CURE"],
+  { name: "CLERIC", spr: 3, battle: 128, colors: [26, 5, 29],  hp: 42, mp: 20, atk: 7,  def: 5, mag: 9,  spd: 6, spells: ["CURE"],
     grow: { hp: 7, mp: 4, atk: 2, def: 1, mag: 2 }, learn: { 4: "AURA" } },
 ];
 
 // Total EXP needed to reach the next level: 12, 36, 72, 120, 180...
 const expFor = (level) => 6 * level * (level + 1);
 
-// where monsters stand, by how many there are
-const FOE_SPOTS = [[], [[28, 30]], [[18, 18], [40, 44]], [[16, 12], [44, 32], [16, 52]]];
+// A hero's battle frames, in order on the sprite sheet (2 sprites apart)
+const POSE = { idle: 0, breathe: 1, windup: 2, strike: 3, cheer: 4, down: 5 };
+
+// where monsters stand, by how many there are (the boss stands alone)
+const FOE_SPOTS = [[], [[30, 44]], [[16, 34], [44, 58]], [[12, 28], [46, 46], [14, 68]]];
+const BOSS_SPOT = [14, 36];
 const MAIN_MENU = ["FIGHT", "MAGIC", "ITEM", "DEFEND", "RUN"];
 
 // =============================================
@@ -161,6 +172,8 @@ let fade;         // the running transition (see TRANSITIONS)
 // the battle
 let foes, zone, state, timer, heroIndex, mode, cursor, targets, choice;
 let actions, queue, message, popups, report, escaped;
+let act;          // the action being acted out right now (see "acting it out")
+let shine;        // frames of white screen flash left (lightning!)
 
 // =============================================
 //  3. MAIN LOOP
@@ -169,14 +182,16 @@ let actions, queue, message, popups, report, escaped;
 function init() {
   party = HEROES.map((h, i) => ({
     ...h, maxHp: h.hp, maxMp: h.mp, spells: [...h.spells],
-    level: 1, exp: 0, defending: false, flash: 0, lunge: 0, hero: true,
-    x: 128, y: 22 + i * 22,   // where they stand in battle
+    level: 1, exp: 0, defending: false, flash: 0, hero: true,
+    x: 126, y: 30 + i * 22,   // where they stand in battle
   }));
   gold = 30;
   potions = 2;
   opened = {};
   popups = [];
   foes = [];
+  act = null;
+  shine = 0;
   steps = 0;
   banner = 0;
   talk = null;
@@ -217,7 +232,7 @@ function startGame() {
     player.dy = -1;
     say([
       "YOUR PARTY ARRIVES IN BRAMBLEWICK. SMOKE RISES FROM THE MOUNTAINS IN THE EAST...",
-      "TALK TO THE ELDER BY THE POND. (FACE SOMEONE AND PRESS Z.)",
+      "TALK TO THE ELDER BY THE POND. (FACE SOMEONE AND PRESS {A}.)",
     ]);
   }, 60);
 }
@@ -230,8 +245,9 @@ function tickEffects() {
   }
   for (const f of [...party, ...foes]) {
     if (f.flash > 0) f.flash--;
-    if (f.lunge > 0) f.lunge--;
+    if (f.dying > 0) f.dying--;
   }
+  if (shine > 0) shine--;
   if (banner > 0) banner--;
 }
 
@@ -518,9 +534,10 @@ function startBattle(list, z) {
   zone = z;
   foes = list.map((type, i) => {
     const m = MONSTERS[type];
-    const [x, y] = FOE_SPOTS[list.length][i];
-    return { ...m, name: type, maxHp: m.hp, x, y, flash: 0, lunge: 0 };
+    const [x, y] = m.boss ? BOSS_SPOT : FOE_SPOTS[list.length][i];
+    return { ...m, name: type, maxHp: m.hp, x, y, flash: 0, dying: 0 };
   });
+  act = null;
   for (const h of party) h.defending = false;
   escaped = false;
   message = foes[0].boss ? "THE WYRM ATTACKS!" : list.length > 1 ? "MONSTERS APPEAR!" : "A " + list[0] + " APPEARS!";
@@ -562,14 +579,23 @@ function wakeAtInn() {
   }, 90);
 }
 
+// the middle of a fighter (heroes and most monsters are 16x16, the boss 32x32)
+const midX = (o) => o.x + (o.size ?? 2) * 4;
+const midY = (o) => o.y + (o.size ?? 2) * 4;
+
 function popup(target, text, color) {
-  popups.push({ x: target.x + 2, y: target.y - 2, text: "" + text, color, life: 40 });
+  popups.push({ x: midX(target) - 4, y: target.y - 4, text: "" + text, color, life: 40 });
 }
 
 function damage(target, amount, color) {
   target.hp = max(0, target.hp - amount);
   target.flash = 16;
   popup(target, amount, color ?? 5);
+  if (target.boss) shake(2, 10);
+  if (target.hp <= 0 && !target.hero) {
+    target.dying = 24;                         // blink away, then burst into sparks
+    burst(midX(target), midY(target), target.colors, target.boss ? 40 : 16, { speed: 1.4, life: 30 });
+  }
 }
 
 function heal(target, amount) {
@@ -692,6 +718,7 @@ function startResolve() {
 }
 
 function updateResolve() {
+  if (act) { updateAct(); return; }        // an action is still playing out
   if (timer > 0) { timer--; return; }
   if (escaped) { leaveBattle(); return; }
   // after every action: is the battle over?
@@ -705,20 +732,83 @@ function updateResolve() {
     return;
   }
   if (a.actor.hp <= 0) return;             // knocked out before their turn came
-  perform(a);
-  timer = 50;                              // pause so the player can read what happened
+  startAct(a);
+}
+
+// ---------- acting it out ----------
+// Each action plays like a tiny cutscene. act.t counts its frames: the
+// fighter steps out and winds up, at act.hit the blow lands (perform()
+// does the real work), and at act.end the next action can start.
+// TIMING: [hit, end] in frames, for each kind of action.
+const TIMING = { fight: [18, 38], spell: [34, 56], item: [16, 36], defend: [4, 24], run: [6, 30], breath: [44, 70] };
+
+function startAct(a) {
+  aim(a);
+  const [hit, end] = TIMING[a.kind];
+  act = { a, t: 0, hit, end };
+  const who = a.actor.name;
+  message = a.kind === "fight" ? who + " ATTACKS!"
+    : a.kind === "spell" ? who + " CASTS " + a.spell + "!"
+    : a.kind === "item" ? who + " USES A POTION!"
+    : a.kind === "defend" ? who + " DEFENDS."
+    : a.kind === "breath" ? who + " BREATHES FIRE!"
+    : who + " TRIES TO RUN...";
+}
+
+function updateAct() {
+  const { a, t } = act;
+  act.t++;
+  if (act.t === act.hit) perform(a);
+  // particles that belong to the moment (the hit itself makes its own in perform)
+  if (a.kind === "spell" && t < act.hit && t % 2 === 0) {
+    const c = SPELLS[a.spell].color;
+    burst(a.actor.x + 2, a.actor.y + 2, [c, 5], 1, { speed: 0.6, life: 16 });   // sparks round the caster
+  }
+  if (a.kind === "spell" && a.spell === "FIRE" && t > 14 && t < act.hit) {
+    const [x, y] = fireball(t);
+    burst(x, y, [12, 11, 8], 2, { speed: 0.4, life: 12 });                      // the fireball's trail
+  }
+  if (a.kind === "breath" && t > 14 && t < act.hit + 12) {
+    // a stream of fire from the wyrm's mouth towards the party
+    const f = a.actor, mx = f.x + 30, my = f.y + 14;
+    burst(mx, my, [13, 12, 11, 8], 4, { angle: atan2(52 - my, 120 - mx), spread: 0.35, speed: 3.2, life: 26 });
+  }
+  if ((a.kind === "item" || healing(a)) && t > 8 && t < act.hit + 10 && t % 3 === 0) {
+    for (const h of healTargets(a)) burst(midX(h) + rnd(12) - 6, h.y + 14, [16, 17, 5], 1, { angle: -PI / 2, spread: 0.3, speed: 0.6, life: 22 });
+  }
+  if (act.t >= act.end) { act = null; timer = 10; }
+}
+
+// Decide targets when the action starts, so the animation knows where to go.
+// Monsters pick a random hero. Heroes re-target if their target already fell.
+function aim(a) {
+  const actor = a.actor;
+  if (a.kind === "fight") {
+    let target = actor.hero ? a.target : pick(alive(party));
+    if (!target || target.hp <= 0) target = pick(actor.hero ? alive(foes) : alive(party));
+    a.target = target;
+  } else if (a.kind === "spell") {
+    const spell = SPELLS[a.spell];
+    if (spell.target === "enemy" && (!a.target || a.target.hp <= 0)) a.target = pick(alive(foes));
+    if (spell.target === "ally" && (!a.target || a.target.hp <= 0)) a.target = alive(party).sort((x, y) => x.hp - y.hp)[0];  // lowest hp
+  } else if (a.kind === "item" && (!a.target || a.target.hp <= 0)) a.target = actor;
+}
+const healing = (a) => a.kind === "spell" && (SPELLS[a.spell].target === "ally" || SPELLS[a.spell].target === "party");
+const healTargets = (a) => (a.kind === "spell" && SPELLS[a.spell].target === "party" ? alive(party) : [a.target]);
+
+// where the fireball is at frame t: it flies from the caster to the target
+function fireball(t) {
+  const { a, hit } = act, k = clamp((t - 14) / (hit - 14), 0, 1);
+  return [lerp(a.actor.x - 2, midX(a.target), k), lerp(a.actor.y + 2, midY(a.target), k) - sin(k * PI) * 10];
 }
 
 function perform(a) {
   const actor = a.actor;
-  actor.lunge = 12;   // step forward
 
   if (a.kind === "fight") {
-    // Monsters pick a random hero. Heroes re-target if their target already fell.
-    let target = actor.hero ? a.target : pick(alive(party));
-    if (!target || target.hp <= 0) target = pick(actor.hero ? alive(foes) : alive(party));
-    message = actor.name + " ATTACKS!";
+    const target = a.target;
     damage(target, physical(actor, target));
+    burst(midX(target), midY(target), [5, 13, 12], 6, { speed: 1.2, life: 12 });
     sound(3, "C4", 0.12, 0.5, { slide: -12 });
   }
 
@@ -726,20 +816,15 @@ function perform(a) {
     const spell = SPELLS[a.spell];
     if (actor.mp < spell.cost) { message = actor.name + " IS OUT OF MP!"; return; }
     actor.mp -= spell.cost;
-    message = actor.name + " CASTS " + a.spell + "!";
-    const healing = spell.target === "ally" || spell.target === "party";
-    sound(1, "C5", 0.3, 0.4, { duty: 0, slide: healing ? 12 : -12 });
-    if (spell.target === "party") {
-      for (const h of alive(party)) heal(h, spell.power + actor.mag + rndi(6));
-    } else if (spell.target === "ally") {
-      let target = a.target;
-      if (!target || target.hp <= 0) target = alive(party).sort((x, y) => x.hp - y.hp)[0];  // lowest hp
-      heal(target, spell.power + actor.mag + rndi(6));
+    sound(1, "C5", 0.3, 0.4, { duty: 0, slide: healing(a) ? 12 : -12 });
+    if (healing(a)) {
+      for (const h of healTargets(a)) heal(h, spell.power + actor.mag + rndi(6));
     } else {
-      let list = spell.target === "all" ? alive(foes) : [a.target];
-      if (spell.target === "enemy" && (!a.target || a.target.hp <= 0)) list = [pick(alive(foes))];
+      const list = spell.target === "all" ? alive(foes) : [a.target];
+      if (a.spell === "BOLT") shine = 2;          // lightning lights up the screen, for one frame
       for (const target of list) {
         damage(target, max(1, spell.power + flr(actor.mag / 2) + rndi(6) - flr(target.def / 2)), spell.color);
+        burst(midX(target), midY(target), a.spell === "FIRE" ? [13, 12, 11, 8] : [13, 12, 5], 18, { speed: 1.6, life: 22 });
       }
     }
   }
@@ -747,14 +832,8 @@ function perform(a) {
   else if (a.kind === "item") {
     if (potions <= 0) { message = "NO POTIONS LEFT!"; return; }
     potions--;
-    const target = a.target && a.target.hp > 0 ? a.target : actor;
-    message = actor.name + " USES A POTION!";
-    heal(target, 40);
+    heal(a.target, 40);
     sound(1, "E5", 0.2, 0.35, { slide: 7 });
-  }
-
-  else if (a.kind === "defend") {
-    message = actor.name + " DEFENDS.";
   }
 
   else if (a.kind === "run") {
@@ -768,7 +847,7 @@ function perform(a) {
   }
 
   else if (a.kind === "breath") {   // the boss's special attack: hits everyone
-    message = actor.name + " BREATHES FIRE!";
+    shake(3, 20);
     for (const h of alive(party)) {
       let d = 14 + rndi(8);
       if (h.defending) d = flr(d / 2);
@@ -780,6 +859,7 @@ function perform(a) {
 
 function victory() {
   state = "victory";
+  message = "";
   music();
   play(0, "C5 C5 C5 - G4 - A4 - C5 - A4 C5 - - -", { bpm: 300, vol: 0.4 });
   const exp = foes.reduce((sum, f) => sum + f.exp, 0);
@@ -791,7 +871,7 @@ function victory() {
     h.exp += exp;
     while (h.exp >= expFor(h.level)) levelUp(h);
   }
-  report.push("", "PRESS Z");
+  report.push("", "PRESS {A}");
 }
 
 function levelUp(h) {
@@ -846,7 +926,7 @@ function drawTitle() {
   center("EMBERFALL", 30, 12, 2);
   party.forEach((h, i) => spr(h.spr, 64 + i * 12, 56 + (frame() % 40 < 20 && i === 1 ? 1 : 0)));
   center("A TINY RPG FOR RETROMIUM", 76, 3);
-  if (frame() % 60 < 40) center("PRESS START", 104, 5);
+  if (frame() % 60 < 40) center("PRESS {START}", 104, 5);
 }
 
 function drawEnd() {
@@ -861,7 +941,7 @@ function drawEnd() {
     print("LV" + h.level, 52 + i * 22, 94, 3);
   });
   center("THANKS FOR PLAYING!", 112, 12);
-  if (frame() % 60 < 40) center("PRESS START", 126, 3);
+  if (frame() % 60 < 40) center("PRESS {START}", 126, 3);
 }
 
 // ---------- the overworld ----------
@@ -909,7 +989,7 @@ function drawPartyStatus() {
     print("NEXT " + (expFor(h.level) - h.exp), 108, y, 3);
     print("HP " + h.hp + "/" + h.maxHp + (h.maxMp ? "  MP " + h.mp + "/" + h.maxMp : ""), 26, y + 7, h.hp <= 0 ? 8 : 3);
   });
-  center("PRESS Z TO CLOSE", 88, 3);
+  center("PRESS {A} TO CLOSE", 88, 3);
 }
 
 function drawTalk() {
@@ -943,31 +1023,25 @@ function drawBattle() {
   rectfill(0, 26, 160, 70, bd.ground);   // everyone stands on the ground below the horizon
   rectfill(0, 26, 160, 2, bd.edge);
 
-  // monsters (blink while hurt, gone once defeated)
-  for (const f of foes) {
-    if (f.hp <= 0 && f.flash === 0) continue;
-    if (f.flash > 0 && f.flash % 4 < 2) continue;
-    spr(f.spr, f.x + (f.lunge > 0 ? 4 : 0), f.y, { w: 2, h: 2, pal: f.pal });
-  }
-
-  // heroes: step left when acting, lie down gray when knocked out
-  party.forEach((h, i) => {
-    if (h.flash > 0 && h.flash % 4 < 2) return;
-    let x = h.x - (h.lunge > 0 ? 6 : 0);
-    if (state === "command" && i === heroIndex) x -= 6;   // the hero choosing steps forward
-    if (h.hp <= 0) spr(h.spr, h.x + 2, h.y + 4, { pal: 7, flipY: true });
-    else spr(h.spr, x, h.y);
-    if (h.defending && h.hp > 0) print("D", h.x + 10, h.y, 20);
-  });
+  // Palette 7 gets borrowed for every fighter; remember its colors to put them back.
+  const keep = [getpal(7, 1), getpal(7, 2), getpal(7, 3)];
+  // At the start, monsters slide in from the left and heroes from the right.
+  const slide = state === "intro" ? max(0, timer - 40) * 3 : 0;
+  for (const f of foes) drawFoe(f, slide);
+  party.forEach((h, i) => drawHero(h, i, slide));
+  for (let i = 0; i < 3; i++) setpal(7, i + 1, keep[i]);
+  drawEffects();
 
   // target cursor
   if (state === "command" && mode === "target" && frame() % 20 < 14) {
     const target = targets[cursor];
-    if (target.hero) print(">", target.x - 10, target.y + 2, 12);
-    else print(">", target.x - 6, target.y + 5, 12);
+    if (target.hero) print(">", target.x - 10, target.y + 5, 12);
+    else print(">", target.x - 7, midY(target) - 2, 12);
   }
 
-  for (const p of popups) print(p.text, p.x, p.y, p.color);
+  // damage numbers, with a shadow so they read on any background
+  for (const p of popups) { print(p.text, p.x + 1, p.y + 1, 0); print(p.text, p.x, p.y, p.color); }
+  if (shine === 2) rectfill(0, 0, 160, 96, 5);   // the lightning flash (just one frame: gentle on the eyes)
 
   if (message) { box(0, 0, 160, 11); print(message, 4, 3, 5); }
 
@@ -975,14 +1049,100 @@ function drawBattle() {
   drawCommandWindow();
 
   if (state === "victory") {
-    box(8, 14, 144, 82);
-    report.forEach((l, i) => center(l, 20 + i * 8, i === 0 ? 12 : 5));
+    // on the left, so you can see the heroes cheering on the right
+    box(2, 14, 114, 78);
+    report.forEach((l, i) => print(l, 59 - textw(l) / 2, 20 + i * 8, i === 0 ? 12 : 5));
   }
   if (state === "gameover") {
     box(30, 40, 100, 30);
     center("THE PARTY HAS FALLEN", 47, 8);
-    center("PRESS Z", 59, 5);
+    center("PRESS {A}", 59, 5);
   }
+}
+
+// Draw a battle picture with palette 7 recolored: [outline, main, light]
+function fighter(n, x, y, size, colors, flipX) {
+  for (let i = 0; i < 3; i++) setpal(7, i + 1, colors[i]);
+  spr(n, x, y, { w: size, h: size, pal: 7, flipX });
+}
+
+function drawHero(h, i, slide) {
+  let x = h.x + slide, y = h.y;
+  // idle: breathing in and out, the three heroes out of step with each other
+  let pose = (frame() + i * 20) % 60 < 30 ? "idle" : "breathe";
+  if (h.hp <= 0) pose = "down";
+  else if (state === "victory") { pose = "cheer"; y -= abs(sin(frame() / 8 + i)) * 3; }
+  else if (state === "command" && i === heroIndex) x -= 6;   // the hero choosing steps forward
+  if (act && act.a.actor === h) {
+    const { a, t } = act;
+    if (a.kind === "fight") {
+      // walk out, wind up, swing, walk back
+      x -= min(t, 10, max(0, act.end - t)) * 1.6;
+      pose = t < 10 || t > act.hit + 8 ? (t % 8 < 4 ? "idle" : "breathe") : t < act.hit - 2 ? "windup" : "strike";
+    } else if (a.kind === "spell" || a.kind === "item") { x -= 6; if (t < act.hit + 8) pose = "cheer"; }
+    else if (a.kind === "run" && escaped) x += t * 4;        // off the edge of the screen
+  }
+  if (escaped && state === "resolve") x += act ? 0 : 200;
+  // hit: a white flash and a little knock backwards
+  let colors = h.colors;
+  if (h.flash > 0 && h.hp > 0) { x += h.flash > 8 ? 2 : 0; if (h.flash % 6 < 3) colors = FLASH; }
+  fighter(h.battle + POSE[pose] * 2, x, y, 2, colors);
+  if (h.defending && h.hp > 0) circ(x + 8, y + 8, 10 + (frame() % 20 < 10 ? 1 : 0), 21);   // a shield of light
+}
+
+function drawFoe(f, slide) {
+  if (f.hp <= 0 && f.dying <= 0) return;           // gone
+  if (f.dying > 0 && f.dying % 4 < 2) return;      // blinking away
+  let x = f.x - slide, y = f.y;
+  let n = f.frames[(frame() + f.x) % 40 < 20 ? 0 : 1];  // a slow idle: the slime squishes...
+  if (f.name === "BAT") { n = f.frames[flr(frame() / 6) % 2]; y += sin(frame() / 12 + f.x) * 2; }   // ...the bat flaps
+  if (f.boss) y += sin(frame() / 25) * 2;           // the wyrm breathes slowly
+  if (act && act.a.actor === f) {
+    const { a, t } = act;
+    if (a.kind === "fight" && t > 6 && t < act.hit + 6) { n = f.frames[2]; x += min(t - 6, act.hit + 6 - t, 8) * 2.5; }   // lunge at a hero
+    if (a.kind === "breath" && t > 8) n = f.frames[2];   // jaws open
+  }
+  let colors = f.colors;
+  if (f.flash > 0) { x -= f.flash > 8 ? 2 : 0; if (f.flash % 6 < 3) colors = FLASH; }
+  fighter(n, x, y, f.size, colors);
+}
+
+// Shapes drawn on top of the fighters: slashes, claws, the fireball, lightning, rings.
+function drawEffects() {
+  if (!act) return;
+  const { a, t, hit } = act, target = a.target;
+  if (a.kind === "fight" && target) {
+    const cx = midX(target), cy = midY(target);
+    if (a.actor.hero && t >= hit - 2 && t < hit + 5) {
+      // a sword slash: a bright line that grows across the foe
+      const k = (t - hit + 3) / 7;
+      line(cx + 10, cy - 10, cx + 10 - 20 * k, cy - 10 + 20 * k, 5);
+      line(cx + 11, cy - 9, cx + 11 - 20 * k, cy - 9 + 20 * k, 13);
+    } else if (!a.actor.hero && t >= hit - 1 && t < hit + 6) {
+      // claws: three short scratches
+      for (let i = -1; i <= 1; i++) line(cx - 6 + i * 4, cy - 6, cx - 2 + i * 4, cy + 6, t % 2 ? 5 : 8);
+    }
+  }
+  if (a.kind === "spell" && a.spell === "FIRE" && t > 14 && t < hit) {
+    const [x, y] = fireball(t);
+    circfill(x, y, 4, 8); circfill(x, y, 3, 11); circfill(x, y, 1, 13);
+  }
+  if (a.kind === "spell" && a.spell === "BOLT" && t >= hit - 3 && t < hit + 4) {
+    // lightning: a jagged line from the sky to every foe
+    for (const f of foes) {
+      if (f.hp <= 0 && f.dying <= 0) continue;
+      let x = midX(f), y = 0;
+      while (y < midY(f)) {
+        const nx = midX(f) + rnd(10) - 5, ny = min(midY(f), y + 6 + rnd(6));
+        line(x, y, nx, ny, 12); line(x + 1, y, nx + 1, ny, 13);
+        x = nx; y = ny;
+      }
+    }
+  }
+  if (healing(a) && t >= hit && t < hit + 12) {
+    for (const h of healTargets(a)) circ(midX(h), midY(h), (t - hit) * 2 + 2, 16);   // a ring of light
+  }
+  if (a.kind === "defend" && t < 16) circ(midX(a.actor), midY(a.actor), 16 - t, 21);
 }
 
 // A few cheap details make each zone feel like a different place.
@@ -1103,6 +1263,333 @@ const WYRM = [
   '0000300030030000',
   '0000000000000000',
 ];
+
+
+// ---------------------------------------------------------------------
+//  Battle art: 16x16 heroes and monsters, and a 32x32 wyrm.
+//  Each hero is drawn ONCE, below. Their other frames are made from that
+//  drawing by code, when the cart is built: the weapon painted somewhere
+//  else (wind-up, strike, cheer), the top half sunk by a pixel (breathing),
+//  or the whole picture turned on its side (knocked out). Monsters lean
+//  forward to attack the same way. '.' is see-through; 1, 2 and 3 are the
+//  three colors, which the cart code picks for each fighter (see colors:).
+// ---------------------------------------------------------------------
+
+// A 16x16 picture as a grid of characters. A row of the wrong width is a
+// typo in the drawing, so say so instead of quietly cutting or padding it.
+function grid(rows) {
+  rows.forEach((r, y) => {
+    if (r.length !== 16) throw new Error(`battle art: row ${y} is ${r.length} pixels wide, not 16: '${r}'`);
+  });
+  return rows.map((r) => [...r]);
+}
+const text = (g) => g.map((r) => r.join(''));
+const copy = (g) => g.map((r) => [...r]);
+
+function clearBox(g, x0, y0, x1, y1) {
+  for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) g[y][x] = '.';
+}
+// a 1-pixel-wide blade (fill) with an outline (edge) round it
+function stroke(g, pts, fill = '2', edge = '1') {
+  for (const [x, y] of pts) {
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const X = x + dx, Y = y + dy;
+      if (X >= 0 && X < 16 && Y >= 0 && Y < 16 && g[Y][X] === '.') g[Y][X] = edge;
+    }
+  }
+  for (const [x, y] of pts) g[y][x] = fill;
+}
+function put(g, x, y, s) { [...s].forEach((ch, i) => { if (ch !== ' ') g[y][x + i] = ch; }); }
+// a thin pole (wood or iron), drawn only where nothing else is
+function pole(g, pts) { for (const [x, y] of pts) if (g[y][x] === '.') g[y][x] = '1'; }
+// a round glowing ball (3) with an outline
+function orb(g, x, y) {
+  for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+    const X = x + dx, Y = y + dy;
+    if (X >= 0 && X < 16 && Y >= 0 && Y < 16 && g[Y][X] === '.' && Math.abs(dx) + Math.abs(dy) <= 3) g[Y][X] = '1';
+  }
+  for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) g[y + dy][x + dx] = '3';
+}
+// a mace head: a cross of 2 with dark corners
+function maceHead(g, x, y) {
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) g[y + dy][x + dx] = dx === 0 || dy === 0 ? '2' : '1';
+}
+
+// Breathing: everything above the feet sinks 1 pixel
+function breathe(rows) {
+  const g = grid(rows), top = copy(g.slice(0, 12));
+  g[0] = [...'.'.repeat(16)];
+  for (let i = 0; i < 12; i++) g[i + 1] = top[i];
+  return text(g);
+}
+// Knocked out: turned a quarter turn (head to the left) and dropped to the floor
+function lying(rows) {
+  const g = grid(rows);
+  const r = g.map((_, y) => g.map((_, x) => g[x][15 - y]));
+  const used = r.filter((row) => row.some((c) => c !== '.'));
+  return text([...Array(16 - used.length).fill(0).map(() => [...'.'.repeat(16)]), ...used]);
+}
+// Attacking: skewed towards the heroes. The top moves most, the bottom stays.
+function lean(rows, amount = 3) {
+  const g = grid(rows), n = g.length;
+  return text(g.map((row, y) => {
+    const s = Math.round((n - 1 - y) * amount / (n - 1));
+    return row.map((_, x) => row[x - s] ?? '.');
+  }));
+}
+
+// ---------- the knight: a sword and a shield ----------
+const KNIGHT = [
+  '.........33.....',
+  '........3331..1.',
+  '......11113..121',
+  '.....1222221.121',
+  '....12222221.121',
+  '....11112221.121',
+  '....12122221.121',
+  '.....1222221.121',
+  '..1111111111.121',
+  '.122211333311111',
+  '.12332133332122.',
+  '.1233213333121..',
+  '.12332122221....',
+  '..1221.12.121...',
+  '...11.1221.121..',
+  '......111..1111.',
+];
+function knightFrames() {
+  const body = grid(KNIGHT);
+  clearBox(body, 12, 0, 15, 11);                       // the body without its sword
+  const sword = (pts, [hx, hy]) => { const g = copy(body); stroke(g, pts); put(g, hx, hy, '11'); return text(g); };
+  const idle = text(grid(KNIGHT));
+  return [idle, breathe(idle),
+    sword([[15, 0], [14, 1], [13, 2], [12, 3], [11, 4]], [10, 6]),            // wind-up: over the shoulder
+    sword([[0, 7], [1, 7], [2, 7], [3, 7], [4, 7], [5, 8]], [6, 8]),          // strike: thrust over the shield
+    sword([[12, 0], [12, 1], [12, 2], [12, 3], [12, 4]], [12, 6]),            // cheer: held high
+    lying(text(body))];
+}
+
+// ---------- the mage: a pointed hat and a staff with an orb ----------
+const MAGE = [
+  '..........11....',
+  '.........1221...',
+  '........12221...',
+  '.......122221...',
+  '......1222221...',
+  '....11111111111.',
+  '.....13333331...',
+  '.....13133331...',
+  '......1333331...',
+  '.....11222221...',
+  '....1222222221..',
+  '....1212222121..',
+  '....1122222211..',
+  '....1222222221..',
+  '...12222222221..',
+  '...11111111111..',
+];
+function mageFrames() {
+  const body = grid(MAGE);
+  const staff = (pts, top, [hx, hy]) => { const g = copy(body); pole(g, pts); orb(g, ...top); put(g, hx, hy, '33'); return text(g); };
+  const line = (x, y0, y1) => Array.from({ length: y1 - y0 + 1 }, (_, i) => [x, y0 + i]);
+  const idle = staff(line(3, 4, 15), [3, 2], [2, 11]);
+  return [idle, breathe(idle),
+    staff([[12, 9], [13, 8], [14, 7]], [14, 5], [11, 10]),
+    staff([[2, 12], [3, 11], [4, 10]], [1, 13], [4, 11]),
+    staff(line(4, 2, 10), [4, 1], [4, 9]),              // casting: staff up, orb high
+    lying(text(body))];
+}
+
+// ---------- the cleric: a hood, a white robe and a mace ----------
+const CLERIC = [
+  '................',
+  '.......1111.....',
+  '......122221....',
+  '.....12222221...',
+  '....1222222221..',
+  '....1213333221..',
+  '....1313133221..',
+  '....1213333221..',
+  '.....11333221...',
+  '....12211122221.',
+  '....12221222221.',
+  '....12111112221.',
+  '...122221222221.',
+  '...122221222221.',
+  '...121111111121.',
+  '...11111111111..',
+];
+function clericFrames() {
+  const body = grid(CLERIC);
+  const mace = (pts, head, [hx, hy]) => { const g = copy(body); pole(g, pts); maceHead(g, ...head); put(g, hx, hy, '33'); return text(g); };
+  const idle = mace([[2, 10], [2, 11], [2, 12]], [2, 9], [2, 12]);
+  return [idle, breathe(idle),
+    mace([[13, 6], [13, 5], [14, 4]], [14, 3], [12, 7]),
+    mace([[2, 9], [1, 10]], [1, 11], [3, 9]),
+    mace([[3, 5], [3, 6], [3, 7]], [3, 4], [3, 7]),
+    lying(text(body))];
+}
+
+// ---------- monsters ----------
+const SLIME_IDLE = [
+  '................',
+  '................',
+  '.......11.......',
+  '......1331......',
+  '.....133221.....',
+  '....13322221....',
+  '...1332222221...',
+  '...1322222221...',
+  '..132212212221..',
+  '..122212212221..',
+  '.12222222222221.',
+  '.12222222222221.',
+  '.12222111122221.',
+  '.12222222222211.',
+  '..111111111111..',
+  '................',
+];
+const SLIME_SQUISH = [
+  '................',
+  '................',
+  '................',
+  '................',
+  '.......11.......',
+  '.....113311.....',
+  '....13322221....',
+  '...1332222221...',
+  '..132212212221..',
+  '.13222122122221.',
+  '.12222222222221.',
+  '1222222222222221',
+  '1222221111222221',
+  '1222222222222221',
+  '.11111111111111.',
+  '................',
+];
+const BAT_UP = [
+  '................',
+  '.1............1.',
+  '.11..........11.',
+  '.121........121.',
+  '.1221..11..1221.',
+  '.12221122112221.',
+  '.12222222222221.',
+  '..122213312221..',
+  '...1222222221...',
+  '....12311321....',
+  '.....111111.....',
+  '................',
+  '................',
+  '................',
+  '................',
+  '................',
+];
+const BAT_DOWN = [
+  '................',
+  '................',
+  '................',
+  '................',
+  '.......11.......',
+  '......1221......',
+  '....11222211....',
+  '..112213312211..',
+  '.12222222222221.',
+  '122221231122221.',
+  '12221.1111.12221',
+  '1221........1221',
+  '121..........121',
+  '11............11',
+  '1..............1',
+  '................',
+];
+// the wyrm, 32x32: wings, horns, a scaled belly
+const WYRM_BIG = [
+  '................................',
+  '...................1......1.....',
+  '..................131....131....',
+  '.1...............1331...1331....',
+  '.11..............12211111221....',
+  '.111............12222222222211..',
+  '.1211..........1222222222222221.',
+  '.12211........12222221122222221.',
+  '.122211.......12222213122222221.',
+  '.1122211......12222211222221111.',
+  '.12122211.....1222222222221.....',
+  '.122122211....1222222222221.....',
+  '.1222112211...12222222211111111.',
+  '..12222122111.1222222213131311..',
+  '..1222221221211222222222222221..',
+  '...122222122222222221111111111..',
+  '...1222222222222222221..........',
+  '....12222222222222222221........',
+  '....12222222222333322222211.....',
+  '.....122222222222222222222221...',
+  '.....122222223333333322222221...',
+  '......12222222222222222222221...',
+  '.....1222222233333333322222221..',
+  '....12222222222222222222222221..',
+  '...1222111222223333322222222221.',
+  '..122211.12222222222221112222221',
+  '..12221..1222211122221..1222221.',
+  '.12221...12221..12221...1222221.',
+  '.1221....1221...1221.....11111..',
+  '.121....11111..11111............',
+  '.11.............................',
+  '................................',
+];
+// the same, roaring: the jaw drops open
+const WYRM_ROAR = [
+  '................................',
+  '...................1......1.....',
+  '..................131....131....',
+  '.1...............1331...1331....',
+  '.11..............12211111221....',
+  '.111............12222222222211..',
+  '.1211..........1222222222222221.',
+  '.12211........12222221122222221.',
+  '.122211.......12222213122222221.',
+  '.1122211......12222211222221111.',
+  '.12122211.....1222222222221.....',
+  '.122122211....1222222222221.....',
+  '.1222112211...12222221111111....',
+  '..12222122111.122222131313131...',
+  '..1222221221211222221..........1',
+  '...12222212222222222213131311111',
+  '...1222222222222222221111111....',
+  '....12222222222222222221........',
+  '....12222222222333322222211.....',
+  '.....122222222222222222222221...',
+  '.....122222223333333322222221...',
+  '......12222222222222222222221...',
+  '.....1222222233333333322222221..',
+  '....12222222222222222222222221..',
+  '...1222111222223333322222222221.',
+  '..122211.12222222222221112222221',
+  '..12221..1222211122221..1222221.',
+  '.12221...12221..12221...1222221.',
+  '.1221....1221...1221.....11111..',
+  '.121....11111..11111............',
+  '.11.............................',
+  '................................',
+];
+
+// Where the battle frames go on the sprite sheet. A 16x16 frame is 2x2
+// sprites, so frames sit 2 apart. (The cart code has the same numbers.)
+const BATTLE_ART = [
+  [64, knightFrames], [96, mageFrames], [128, clericFrames],
+];
+const MONSTER_ART = [
+  [76, SLIME_IDLE], [78, SLIME_SQUISH], [108, lean(SLIME_IDLE)],
+  [110, BAT_UP], [140, BAT_DOWN], [142, lean(BAT_UP)],
+  [160, WYRM_BIG], [164, WYRM_ROAR],
+];
+const digits = (rows) => rows.map((r) => r.replace(/\./g, '0'));
+function battleArt(cart) {
+  // palette 7 is borrowed and recolored for each fighter when they're drawn
+  for (const [n, frames] of BATTLE_ART) frames().forEach((f, i) => spriteBlock(cart, n + i * 2, 7, digits(f)));
+  for (const [n, rows] of MONSTER_ART) spriteBlock(cart, n, 7, digits(rows));
+}
 
 // 8x8 sprites: [number, palette, rows]
 const SPRITES = [
@@ -1325,6 +1812,7 @@ export function build() {
   bigSprite(cart, 32, 3, SLIME);
   bigSprite(cart, 34, 4, BAT);
   bigSprite(cart, 36, 5, WYRM);
+  battleArt(cart);
   flags(cart, FLAGS);
   asciiMap(cart, WORLD, WORLD_TILES, 0, 0);
   asciiMap(cart, TOWN, TOWN_TILES, 40, 0);
@@ -1355,6 +1843,8 @@ export const lesson = {
       '<b>Callbacks</b>: "run this code when the player closes the box"',
       '<b>Data-driven design</b>: people, signs, chests, monsters and heroes are all tables',
       'A full <b>turn-based battle</b> with a speed-sorted turn queue',
+      '<b>Battle animation</b>: every action is a little timeline, and the damage lands on the right frame',
+      '<b>Six animation frames from one drawing</b>, made by code',
       '<b>Levelling up</b> with stat growth and new spells',
       '<b>Palette cycling</b> to animate water for free',
       '<b>Music</b> that changes with the scene: 5 songs from the MUSIC tab',
@@ -1449,6 +1939,18 @@ queue.sort((a, b) => b.speed - a.speed);`],
     ['p', '<b>Formulas.</b> Physical damage is <code>atk + luck - def</code>, halved when defending and never below 1. Spells use <code>power + mag / 2</code> against half the target\'s defense. That\'s why the MAGE\'s FIRE hits hard while a swing of the staff barely scratches anything.'],
     ['p', '<b>RUN</b> works 60% of the time, but never against the boss. When it works, it sets <code>escaped</code>, and <code>updateResolve()</code> leaves the battle once the message has been shown.'],
 
+    ['h2', '8b. Acting it out: an action is a timeline'],
+    ['p', 'A battle that just changes numbers feels flat. Here every action plays like a tiny cutscene. <code>startAct()</code> stores the action in <code>act</code> with a frame counter, <code>t</code>, and two moments from <code>TIMING</code>: <b>hit</b>, when the blow lands, and <b>end</b>, when the next action may start.'],
+    ['code', `const TIMING = { fight: [18, 38], spell: [34, 56], ... };   // [hit, end] in frames
+
+function updateAct() {
+  act.t++;
+  if (act.t === act.hit) perform(act.a);   // the damage happens HERE, not at the start
+  if (act.t >= act.end) act = null;        // done: the next action can go
+}`],
+    ['p', 'Everything else just <b>looks at <code>act.t</code></b> to decide what to draw. A hero attacking walks out for 10 frames, shows the wind-up frame, then the strike frame just before <code>hit</code>, then walks back. The fireball\'s position is worked out from <code>t</code> with <code>lerp</code> (and a <code>sin</code> to make it arc). The slash, the claw marks and the lightning are drawn only for the few frames around <code>hit</code>. Nothing needs its own timer.'],
+    ['p', 'The order matters for game feel: the <b>anticipation</b> (stepping out, winding up), then the <b>hit</b> (white flash, knock-back, sparks, the number popping up, a sound), then the <b>recovery</b> (walking back). Change the numbers in <code>TIMING</code> to make battles snappier or more dramatic.'],
+
     ['h2', '9. Levelling up'],
     ['code', `const expFor = (level) => 6 * level * (level + 1);   // 12, 36, 72, 120, 180...`],
     ['p', 'Each level needs more EXP than the last, so early levels come fast and later ones take real effort. This is called an <b>experience curve</b>. Each hero has a <code>grow</code> table (how much each stat rises per level) and a <code>learn</code> table (spells unlocked at certain levels). The MAGE learns BOLT at level 3 and the CLERIC learns AURA at level 4. <code>levelUp()</code> uses a <code>while</code> loop, so one huge battle can give several levels at once.'],
@@ -1457,12 +1959,22 @@ queue.sort((a, b) => b.speed - a.speed);`],
     ['h2', '10. Graphics tricks'],
     ['ul', [
       '<b>Opaque map drawing</b>: <code>map(..., { opaque: true })</code> draws color slot 0 too, so every map tile gets all 4 colors. Sprites drawn normally treat slot 0 as see-through. Each palette below does double duty: the same palette colors a monster and a group of tiles.',
-      '<b>Palette swaps</b>: MAGMA is the SLIME\'s drawing with the fire palette. The KO\'d heroes are drawn with the gray palette, upside down.',
+      '<b>Borrowing a palette</b>: in battle, every fighter is drawn with palette 7, recolored just before with <code>setpal()</code> to their own <code>colors</code>. The battle screen shows no map tiles, so palette 7 is free to borrow, and <code>drawBattle()</code> puts its colors back afterwards for the cave. That\'s how MAGMA is the slime\'s drawing in fire colors, and how a hit turns anyone white for a moment (<code>FLASH</code>).',
       '<b>Palette cycling</b>: <code>drawWorld()</code> swaps two colors of the water palette with <code>setpal()</code> every 20 frames. Every water tile on the map shimmers, and no tiles were redrawn. Games used this trick for waterfalls, lava and glowing signs.',
-      '<b>16×16 monsters</b> are four 8×8 sprites drawn with <code>spr(n, x, y, { w: 2, h: 2 })</code>.',
+      '<b>Big sprites</b>: the 16×16 fighters are four 8×8 sprites drawn with <code>spr(n, x, y, { w: 2, h: 2 })</code>, and the 32×32 wyrm is sixteen, with <code>w: 4, h: 4</code>.',
       '<b>Stateless particles</b>: the floating embers compute their position from <code>frame()</code> alone, so no list of particles is stored at all.',
     ]],
-    ['table', [['Palette', 'Used for'], ['P0', 'knight, mountains'], ['P1', 'mage, houses, chests'], ['P2', 'cleric, paths, signs, bridge'], ['P3', 'slime, grass, trees, forest'], ['P4', 'bat, elder'], ['P5', 'wyrm, magma slime, lava'], ['P6', 'water (cycled)'], ['P7', 'knocked-out heroes, the cave']]],
+    ['table', [['Palette', 'Used for'], ['P0', 'knight, mountains'], ['P1', 'mage, houses, chests'], ['P2', 'cleric, paths, signs, bridge'], ['P3', 'slime, grass, trees, forest'], ['P4', 'bat, elder'], ['P5', 'wyrm, magma slime, lava'], ['P6', 'water (cycled)'], ['P7', 'the cave, and borrowed for every fighter in battle']]],
+
+    ['h2', '10b. Six frames from one drawing'],
+    ['p', 'Each hero has six battle frames: idle, breathing, wind-up, strike, cheer and knocked out. Only <b>one</b> of them was drawn by hand. Look near the bottom of the file, after the code: the knight is drawn once (<code>KNIGHT</code>), and <code>knightFrames()</code> makes the rest when the cart is built:'],
+    ['ul', [
+      '<b>A new weapon position</b>: the sword is erased, then painted back as a line of pixels somewhere else (over the shoulder, thrust forward, held high).',
+      '<b>Breathing</b>: <code>breathe()</code> sinks everything above the feet by one pixel. Swap between the two every half second and the hero is alive.',
+      '<b>Knocked out</b>: <code>lying()</code> turns the picture a quarter turn and drops it to the floor.',
+      '<b>Lunging</b>: <code>lean()</code> skews a monster towards the heroes, top first, for its attack frame.',
+    ]],
+    ['p', 'Artists on real consoles worked the same way: draw one good pose, then make the others by changing as little as possible. It saves time, and the frames match each other perfectly. Open the SPRITES tab and look from sprite 64 onwards to see them all.'],
 
     ['h2', '11. Music for every scene'],
     ['p', 'Open the MUSIC tab and step through songs 0 to 4: overworld, town, battle, boss and cave. The code only ever says <code>music(n)</code> to start a song and <code>music()</code> to stop it. <code>enterArea()</code> plays the area\'s song, and battles switch to song 2 or 3. Jingles such as the victory fanfare use <code>play()</code> after the music stops.'],

@@ -252,7 +252,7 @@ function draw() {
 
   if (state === "title") {
     center("STAR LANCE", 40, 12, 2);
-    center("PRESS Z TO START", 80, frame() % 40 < 20 ? 5 : 3);
+    center("PRESS {A} TO START", 80, frame() % 40 < 20 ? 5 : 3);
     center("HI-SCORE " + hiscore, 120, 3);
     spr(1, 76, 96);
     return;
@@ -284,7 +284,7 @@ function draw() {
   if (state === "over") {
     center("GAME OVER", 56, 8, 2);
     center("SCORE " + score, 74, 5);
-    if (timer > 60) center("PRESS Z", 90, frame() % 40 < 20 ? 5 : 3);
+    if (timer > 60) center("PRESS {A}", 90, frame() % 40 < 20 ? 5 : 3);
   }
 }
 `;

@@ -121,7 +121,7 @@ const title = {
     shade(0, 30, 160, 54);
     logo("LANTERN", 40);
     logo("VALE", 60);
-    const msg = "PRESS Z TO BEGIN";
+    const msg = "PRESS {A} TO BEGIN";
     if (frame() % 60 < 40) outlined(msg, (160 - textw(msg)) / 2, 100, 13);
   },
 };
@@ -209,7 +209,7 @@ const ending = {
     const secs = flr(clock / 60);
     outlined("THE VALE IS LIT", (160 - textw("THE VALE IS LIT", 2)) / 2, 24, 13, 2);
     outlined("TIME " + flr(secs / 60) + ":" + (secs % 60 < 10 ? "0" : "") + secs % 60, 56, 46, 12);
-    if (this.time > 120 && frame() % 60 < 40) outlined("PRESS Z", 66, 120, 5);
+    if (this.time > 120 && frame() % 60 < 40) outlined("PRESS {A}", 66, 120, 5);
   },
 };
 

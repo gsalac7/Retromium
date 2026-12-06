@@ -266,9 +266,9 @@ function drawTitle() {
   center("RHYTHM RANGER", 56, 12, 2);
   center("BEST " + best, 74, 5);
   center("OFFSET " + (offset > 0 ? "+" : "") + offset + " FRAMES  < >", 88, 3);
-  if (frame() % 50 < 34) center("PRESS Z", 102, 5);
+  if (frame() % 50 < 34) center("PRESS {A}", 102, 5);
   center("HIT THE ARROWS ON THE LINE", 124, 3);
-  center("WITH THE ARROW KEYS", 132, 3);
+  center("USING {DPAD}", 132, 3);
 }
 
 function drawResults() {
@@ -285,7 +285,7 @@ function drawResults() {
   print("MAX COMBO " + maxCombo, 40, 92, 5);
   print("SCORE " + score, 40, 100, 5);
   center(score >= best && !failedSong ? "NEW BEST!" : "BEST " + best, 112, 12);
-  if (timer > 40 && frame() % 40 < 26) center("PRESS Z", 126, 5);
+  if (timer > 40 && frame() % 40 < 26) center("PRESS {A}", 126, 5);
 }
 `;
 

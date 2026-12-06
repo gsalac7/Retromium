@@ -23,7 +23,7 @@ export const API_DOCS = {
   rectfill: { args: ['x', 'y', 'w', 'h', 'c?'], doc: 'Draw a filled box, w wide and h tall, with its top-left corner at x, y.', ex: 'rectfill(0, 120, 160, 24, 14)' },
   circ: { args: ['x', 'y', 'r', 'c?'], doc: 'Draw the outline of a circle centered on x, y with radius r.', ex: 'circ(80, 72, 10, 12)' },
   circfill: { args: ['x', 'y', 'r', 'c?'], doc: 'Draw a filled circle centered on x, y with radius r.', ex: 'circfill(80, 72, 10, 12)' },
-  print: { args: ['text', 'x?', 'y?', 'c?', 'scale?'], doc: 'Write text on the screen. Each letter is 4 pixels wide; scale 2 doubles the size.', ex: 'print("SCORE " + score, 4, 4, 5)' },
+  print: { args: ['text', 'x?', 'y?', 'c?', 'scale?'], doc: 'Write text on the screen. Each letter is 4 pixels wide; scale 2 doubles the size. {A}, {B}, {DPAD}, {START} and {SELECT} show the key or the gamepad button, whichever the player is using.', ex: 'print("SCORE " + score, 4, 4, 5)' },
   textw: { args: ['text', 'scale?'], doc: 'How many pixels wide some text is. Handy for centering it.', ex: 'print(msg, (W - textw(msg)) / 2, 60)' },
 
   // ---- sprites and map ----
@@ -43,7 +43,7 @@ export const API_DOCS = {
   overlap: { args: ['a', 'b'], doc: 'Are two things touching? Each is an object with x and y (and w, h if it isn\'t 8×8).', ex: 'if (overlap(player, coin)) score++;' },
   move: { args: ['obj', 'dx', 'dy'], doc: 'Move obj by dx, dy, stopping right at walls (flag 0 tiles). Returns { x, y, ground }: did it bump sideways, bump up or down, and is it standing on something?', ex: 'const hit = move(p, p.vx, p.vy);\nif (hit.y) p.vy = 0;' },
   anim: { args: ['frames', 'speed?', 'start?'], doc: 'Which sprite of a looping animation to show now. frames is a list of sprite numbers; speed is frames of the game per picture (default 8).', ex: 'spr(anim([1, 2, 3, 2]), x, y)' },
-  say: { args: ['text', 'opts?'], doc: 'Show a text box that types itself out. The game waits until the player presses Z. Several say() calls show one after another. opts: { who, top, speed }.', ex: 'say("Welcome to the village!", { who: "ELDER" })' },
+  say: { args: ['text', 'opts?'], doc: 'Show a text box that types itself out. The game waits until the player presses A (Z on the keyboard). Several say() calls show one after another. opts: { who, top, speed }.', ex: 'say("Welcome to the village!", { who: "ELDER" })' },
   talking: { args: [], doc: 'True while a say() box is on the screen.', ex: 'if (!talking() && btnp("a")) say("Hi!")' },
 
   // ---- effects ("juice") ----

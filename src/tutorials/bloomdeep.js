@@ -10,18 +10,20 @@ import { makeCart, spriteBlock, flags, pattern, song, seq, rep, sfxList } from '
 const CODE = `// =============================================
 //  BLOOMDEEP
 // =============================================
-// A blight is eating the roots of the old bloom tree. Wren goes down
-// to cut it out: four floors of rooms, a guardian on each, and the
-// Blight Heart at the very bottom.
+// A blight is eating the roots of the old bloom tree. Pick a hero and
+// go down to cut it out: four floors of rooms, a guardian on each, and
+// the Blight Heart at the very bottom.
 //
-// Controls: arrows move, Z swings the sword (tap it 3 times for a combo), X dodges.
+// Controls: arrows move, Z swings your weapon (tap it 3 times for a combo),
+// X dodges, ENTER (START) pauses.
 // Walk over an item to take it. Items stack, some pairs combine into
-// SYNERGIES, and every item changes how Wren looks.
+// SYNERGIES, and every item changes how your hero looks.
 // Seeds are kept when you fall: spend them at the camp to make the
 // next run stronger. Beating a guardian the first time unlocks a new item.
 //
 // Things to look at in this code:
 //   * makeFloor(): a random map of rooms, made new every floor
+//   * HEROES: four heroes, each a weapon, stats and colors, all plain data
 //   * COMBO, swingAngle(), drawSmear(): a sword combo with smears, sweeping in arcs
 //   * ITEMS and SYNERGIES: items are just data; has("ember") checks them
 //   * dressHero(): items change the hero's colors with setpal()
@@ -31,8 +33,7 @@ const CODE = `// =============================================
 // Open the LEARN tab ("Bloomdeep") for the full walkthrough.
 
 // ---------- tuning ----------
-const SPEED = 1.15;          // walking speed (pixels per frame)
-const START_HP = 6;          // in half hearts: 6 = 3 hearts
+// (each hero's speed, hearts and weapon are in HEROES, further down)
 const FLOOR_NAMES = ["THE ROOTWAYS", "BONE HOLLOWS", "EMBER VEINS", "THE HEARTWOOD"];
 
 // ---------- sprite numbers (see the SPRITES tab) ----------
@@ -175,11 +176,64 @@ const SFX = { swing: 0, hit: 1, hurt: 2, seed: 3, item: 4, boom: 5, blip: 6, doo
               swing2: 14, spin: 15, thump: 16, crunch: 17, heavy: 18, clink: 19 };
 
 // =============================================
+//  HEROES: four ways to play, all plain data
+// =============================================
+// You pick one at the camp. Each has a weapon (a combo of three swings,
+// see THE SWORD below for what the numbers mean), stats, and the colors
+// of palettes P2 (head), P3 (tunic) and P4 (weapon).
+//   hp: half hearts      speed: pixels per frame     dmg: damage per hit
+//   reach: a longer blade knock: how far hits push  roll: time between dodges (1 = normal)
+//   bolts: every swing also throws a moon bolt      unlock: what you must do to meet them
+const SPIN = -1.6 + PI * 2 + 0.5;   // where a spin ends: a full turn and a bit more
+const HEROES = [
+  { id: "wren", name: "WREN", title: "THE WANDERER", weapon: "ROOT SWORD",
+    text: "Slash, backhand, spin. Good at everything.",
+    hp: 6, speed: 1.15, dmg: 2, reach: 0, knock: 1, roll: 1,
+    head: [0, 11, 29], tunic: [0, 19, 20], blade: [1, 3, 5],
+    combo: [
+      { from: -1.7, to: 0.35,  sweep: 4, len: 12, lunge: 1.1, power: 1,   sound: SFX.swing },   // slash
+      { from: 1.7,  to: -0.35, sweep: 4, len: 12, lunge: 1.1, power: 1,   sound: SFX.swing2 },  // backhand
+      { from: -1.6, to: SPIN,  sweep: 9, len: 21, lunge: 0.5, power: 1.6, sound: SFX.spin },    // spin
+    ] },
+  { id: "bram", name: "BRAM", title: "THE WARDEN", weapon: "GREATAXE",
+    text: "Slow, wide swings that hit hard and send foes flying. Tough.",
+    hp: 8, speed: 0.95, dmg: 3, reach: 4, knock: 1.5, roll: 1.3,
+    head: [0, 26, 28], tunic: [0, 10, 11], blade: [1, 2, 4],
+    combo: [
+      { from: -2.2, to: 0.7,  sweep: 7,  len: 20, lunge: 1.4, power: 1.2, sound: SFX.swing },  // a wide chop
+      { from: 2.2,  to: -0.7, sweep: 7,  len: 20, lunge: 1.4, power: 1.2, sound: SFX.swing2 }, // and back
+      { from: -1.6, to: SPIN, sweep: 14, len: 30, lunge: 0.3, power: 2.2, sound: SFX.spin },   // a heavy whirl
+    ] },
+  { id: "sable", name: "SABLE", title: "THE THORN", weapon: "TWIN DAGGERS",
+    text: "Tiny, very fast stabs and a quick dodge. Only 2 hearts!",
+    hp: 4, speed: 1.45, dmg: 1, reach: 0, knock: 0.6, roll: 0.55,
+    head: [0, 1, 29], tunic: [0, 14, 15], blade: [22, 24, 25],
+    combo: [
+      { from: -0.8, to: 0.5,  sweep: 2, len: 7,  lunge: 1.3, power: 1,   sound: SFX.swing },   // flick
+      { from: 0.8,  to: -0.5, sweep: 2, len: 7,  lunge: 1.3, power: 1,   sound: SFX.swing2 },  // flick
+      { from: 0,    to: 0,    sweep: 3, len: 11, lunge: 3.2, power: 1.5, sound: SFX.spin },    // a lunging stab
+    ] },
+  { id: "moth", name: "MOTH", title: "THE LANTERN", weapon: "MOON STAFF",
+    text: "A weak bonk, but every swing also throws a moon bolt.",
+    hp: 6, speed: 1.05, dmg: 1, reach: 0, knock: 0.8, roll: 1, bolts: true, unlock: "boss1",
+    head: [0, 5, 29], tunic: [0, 23, 24], blade: [26, 27, 13],
+    combo: [
+      { from: -1.2, to: 0.5,  sweep: 5,  len: 15, lunge: 0.4, power: 1,   sound: SFX.swing },
+      { from: 1.2,  to: -0.5, sweep: 5,  len: 15, lunge: 0.4, power: 1,   sound: SFX.swing2 },
+      { from: -1.6, to: SPIN, sweep: 10, len: 22, lunge: 0.3, power: 1.4, sound: SFX.spin },
+    ] },
+];
+const heroById = (id) => HEROES.find((h) => h.id === id) ?? HEROES[0];
+const heroOpen = (h) => !h.unlock || meta.unlocked[h.unlock];
+
+// =============================================
 //  STATE
 // =============================================
 let meta;                  // kept between runs: seeds, upgrades, unlocks, records
 let run;                   // this run: floor, health, items...
 let p;                     // the hero
+let hero = HEROES[0];      // who you picked: their weapon, stats and colors (see HEROES)
+let paused = false, pauseSel = 0, giveUpSure = false;   // the pause screen (START)
 let rooms, room;           // the rooms of this floor (a 7 x 7 grid), and the one you're in
 let foes = [], shots = [], waves = [], drops = [], pops = [], bolts = [], banners = [], petals = [];
 let sparks = [];            // hit sparks and rings (drawn with lines and circles)
@@ -192,6 +246,7 @@ function init() {
   meta = load("meta", null) ?? {};
   meta.seeds ??= 0; meta.bought ??= {}; meta.unlocked ??= {}; meta.seen ??= {};
   meta.runs ??= 0; meta.wins ??= 0; meta.deepest ??= 0; meta.best ??= 0;
+  meta.hero ??= "wren"; meta.heroWins ??= {};
   for (let i = 0; i < 40; i++) petals.push({ x: rnd(160), y: rnd(144), s: 0.2 + rnd(0.4), ph: rnd(6) });
   theme(0);
   scene(title);
@@ -211,7 +266,10 @@ function theme(n) {
 //  A RUN, A FLOOR
 // =============================================
 function newRun() {
-  const hp = START_HP + (meta.bought.sturdy ? 2 : 0);
+  hero = heroById(meta.hero);
+  COMBO = hero.combo;                  // the sword code below swings whatever weapon this is
+  paused = false;
+  const hp = hero.hp + (meta.bought.sturdy ? 2 : 0);
   run = { floor: 0, hp, maxHp: hp, items: [], synergies: [], placed: [], seeds: 0, kills: 0,
           time: 0, unlocks: [], bossDeath: null, endIn: 0 };
   meta.runs++;
@@ -444,7 +502,7 @@ const title = {
     drawTree(0);
     logo("BLOOMDEEP", 80);
     outlined("A BLIGHT IN THE ROOTS", 80 - textw("A BLIGHT IN THE ROOTS") / 2, 100, 24);
-    if (frame() % 60 < 40) outlined("PRESS Z", 66, 116, 13);
+    if (frame() % 60 < 40) outlined("PRESS {A}", 66, 116, 13);
   },
 };
 
@@ -459,7 +517,7 @@ const camp = {
     if (btnp("down")) { this.sel = (this.sel + 1) % n; sfx(SFX.blip); }
     if (this.msgT > 0) this.msgT--;
     if (btnp("a") || btnp("start")) {
-      if (this.sel === 0) { newRun(); scene(floorIntro, "fade"); return; }
+      if (this.sel === 0) { scene(pick, "fade"); return; }   // choose a hero first
       const u = UPGRADES[this.sel - 1];
       if (meta.bought[u.id]) { this.msg = "YOU ALREADY HAVE IT"; }
       else if (meta.seeds < u.cost) { this.msg = "NOT ENOUGH SEEDS"; sfx(SFX.hurt); }
@@ -472,6 +530,7 @@ const camp = {
     }
   },
   draw() {
+    dressAs(heroById(meta.hero));    // your last hero rests by the fire
     drawCamp();
     const X = 72, W = 84;
     shadeBox(X, 4, W, 136);
@@ -505,6 +564,71 @@ const camp = {
 };
 
 // =============================================
+//  CHOOSE A HERO
+// =============================================
+// Left and right pick a card. The cards and the details below are all
+// drawn from the HEROES data, so a new hero only needs a new entry there.
+const pick = {
+  init() { this.sel = max(0, HEROES.findIndex((h) => h.id === meta.hero)); },
+  update() {
+    const n = HEROES.length;
+    if (btnp("left")) { this.sel = (this.sel + n - 1) % n; sfx(SFX.blip); }
+    if (btnp("right")) { this.sel = (this.sel + 1) % n; sfx(SFX.blip); }
+    if (btnp("b")) { sfx(SFX.blip); scene(camp, "fade"); return; }
+    if (btnp("a") || btnp("start")) {
+      const h = HEROES[this.sel];
+      if (!heroOpen(h)) { sfx(SFX.hurt); shake(2, 8); return; }
+      meta.hero = h.id;
+      saveMeta();
+      sfx(SFX.item);
+      newRun();
+      scene(floorIntro, "fade");
+    }
+  },
+  draw() {
+    dressAs(HEROES[this.sel]);
+    drawCamp();
+    camera();
+    rectfill(4, 4, 152, 136, 0);     // a solid panel: the camp only shows round the edges
+    rect(4, 4, 152, 136, 22);
+    outlined("CHOOSE YOUR HERO", 80 - textw("CHOOSE YOUR HERO") / 2, 9, 13);
+    // the cards
+    HEROES.forEach((h, i) => {
+      const x = 8 + i * 37, y = 18, on = i === this.sel, open = heroOpen(h);
+      rectfill(x, y, 33, 36, on ? 22 : 0);
+      rect(x, y, 33, 36, on ? (frame() % 30 < 20 ? 13 : 12) : 1);
+      dressAs(open ? h : { head: [0, 1, 1], tunic: [0, 1, 1], blade: [0, 1, 1] });   // locked: a shadow
+      const step = on && open ? flr(frame() / 12) % 2 : 0;
+      spr(HERO.down[step], x + 8, y + 4, { w: 2, h: 2 });
+      const name = open ? h.name : "???";
+      print(name, x + 17 - textw(name) / 2, y + 26, on ? 13 : 3);
+      if (meta.heroWins[h.id]) print("*", x + 27, y + 3, 12);    // this hero has won a run
+    });
+    // details of the one picked
+    const h = HEROES[this.sel], X = 12;
+    if (!heroOpen(h)) {
+      outlined("LOCKED", 80 - textw("LOCKED") / 2, 66, 8);
+      wrap("Beat the guardian of the first floor to meet this hero.", 34).forEach((l, i) => print(l, X, 80 + i * 8, 4));
+    } else {
+      outlined(h.name + ", " + h.title, X, 60, 13);
+      print("WEAPON: " + h.weapon, X, 70, 12);
+      wrap(h.text, 34).forEach((l, i) => print(l, X, 79 + i * 7, 4));
+      // stats as pips: worked out from the numbers in HEROES
+      const stats = [["SPEED", round((h.speed - 0.7) * 6)], ["POWER", round(h.dmg * 1.5)], ["DODGE", round(3 / h.roll)]];
+      print("HEARTS", X, 96, 3);
+      for (let i = 0; i < h.hp / 2; i++) spr(S.heart, X + 34 + i * 8, 94);
+      stats.forEach(([label, n], j) => {
+        const y = 105 + j * 8;
+        print(label, X, y, 3);
+        for (let i = 0; i < 5; i++) rectfill(X + 35 + i * 8, y, 6, 4, i < clamp(n, 1, 5) ? 12 : 1);
+      });
+    }
+    const keys = "{DPAD} CHOOSE   {A} GO   {B} BACK";
+    print(keys, 80 - textw(keys) / 2, 131, 3);
+  },
+};
+
+// =============================================
 //  FLOOR INTRO
 // =============================================
 const floorIntro = {
@@ -534,6 +658,12 @@ const floorIntro = {
 // =============================================
 const playing = {
   update() {
+    if (paused) { updatePause(); return; }       // the world holds still while paused
+    if (btnp("start") && run.hp > 0 && !run.bossDeath && !slide && run.endIn === 0) {
+      paused = true; pauseSel = 0; giveUpSure = false;
+      sfx(SFX.blip);
+      return;
+    }
     run.time++;
     if (banners.length && --banners[0].t <= 0) banners.shift();
     for (const n of pops) { n.t--; n.y -= 0.35; }
@@ -563,7 +693,8 @@ const playing = {
     if (slide) drawSlide();
     else drawRoom();
     drawHud();
-    drawBanner();
+    if (paused) drawPause();
+    else drawBanner();
     // for the DEBUG panel
     camera(0, -16);
     hitbox(p.x, p.y, p.w, p.h, 12);
@@ -578,9 +709,52 @@ const playing = {
 };
 
 // =============================================
+//  THE PAUSE SCREEN
+// =============================================
+// START (or B) carries on. GIVE UP ends the run, but you keep your seeds.
+// It asks twice, so a slip of the thumb can't throw a good run away.
+function updatePause() {
+  if (btnp("start") || btnp("b")) { paused = false; sfx(SFX.blip); return; }
+  if (btnp("up") || btnp("down")) { pauseSel = 1 - pauseSel; giveUpSure = false; sfx(SFX.blip); }
+  if (btnp("a")) {
+    if (pauseSel === 0) { paused = false; sfx(SFX.blip); }
+    else if (!giveUpSure) { giveUpSure = true; sfx(SFX.hurt); }
+    else { paused = false; run.gaveUp = true; fall(); }
+  }
+}
+
+function drawPause() {
+  camera();
+  shadeBox(10, 20, 140, 112);
+  shadeBox(10, 20, 140, 112);      // twice: dark enough to read over, but you can still see the room
+  logo("PAUSED", 25);
+  outlined(hero.name + ", " + hero.title, 80 - textw(hero.name + ", " + hero.title) / 2, 44, 13);
+  print("WEAPON  " + hero.weapon, 16, 54, 4);
+  print("FLOOR " + (run.floor + 1) + "  " + FLOOR_NAMES[run.floor], 16, 61, 4);
+  print("TIME " + clock(run.time) + "  FOES " + run.kills + "  SEEDS " + run.seeds, 16, 68, 4);
+  // items, and the synergies they've made
+  if (!run.items.length) print("NO ITEMS YET", 16, 78, 2);
+  run.items.forEach((id, i) => drawIcon(itemById(id), 16 + (i % 12) * 10, 77 + flr(i / 12) * 10));
+  wrap(run.synergies.join(", "), 30).slice(0, 2).forEach((l, i) => print(l, 16, 90 + i * 7, 25));
+  // the menu
+  ["RESUME", giveUpSure ? "GIVE UP? PRESS {A} AGAIN" : "GIVE UP (KEEP YOUR SEEDS)"].forEach((label, i) => {
+    const y = 108 + i * 9, on = i === pauseSel;
+    if (on) rectfill(14, y - 2, 132, 9, 22);
+    if (on && frame() % 30 < 20) print(">", 17, y, 13);
+    print(label, 24, y, on ? (i === 1 && giveUpSure ? 8 : 13) : 3);
+  });
+}
+
+// frames as minutes:seconds
+function clock(frames) {
+  const secs = flr(frames / 60);
+  return flr(secs / 60) + ":" + (secs % 60 < 10 ? "0" : "") + secs % 60;
+}
+
+// =============================================
 //  THE HERO
 // =============================================
-function heroSpeed() { return SPEED * (has("boots") ? 1.3 : 1); }
+function heroSpeed() { return hero.speed * (has("boots") ? 1.3 : 1); }
 
 function moveHero() {
   if (p.hurt > 0) p.hurt--;
@@ -615,7 +789,7 @@ function moveHero() {
     const n = dx && dy ? 0.71 : 1, speed = has("cape") ? 3.1 : 2.5;
     p.rx = dx * n * speed; p.ry = dy * n * speed;
     p.roll = has("cape") ? 14 : 11;
-    p.rollCD = syn("GALE") ? 14 : has("cape") ? 28 : 42;
+    p.rollCD = ceil((syn("GALE") ? 14 : has("cape") ? 28 : 42) * hero.roll);   // Sable's dodge comes back quicker
     p.rollHit = {};
     sfx(SFX.dash);
     burst(p.x + 4, p.y + 5, [3, 2], 5, { speed: 0.6, life: 16 });
@@ -659,11 +833,11 @@ function heal(halves) {
 //   len: frames until you can swing again          lunge: a step forward
 // The blade is put away 5 frames after the sweep: holding it out longer
 // looks stiff.
-const COMBO = [
-  { from: -1.7, to: 0.35,  sweep: 4, len: 12, lunge: 1.1, power: 1,   sound: SFX.swing },   // slash
-  { from: 1.7,  to: -0.35, sweep: 4, len: 12, lunge: 1.1, power: 1,   sound: SFX.swing2 },  // backhand
-  { from: -1.6, to: -1.6 + PI * 2 + 0.5, sweep: 9, len: 21, lunge: 0.5, power: 1.6, sound: SFX.spin },  // spin
-];
+// Every hero's weapon is three of these (see HEROES). Wren's sword:
+//   { from: -1.7, to: 0.35,  sweep: 4, len: 12, lunge: 1.1, power: 1 }     slash
+//   { from: 1.7,  to: -0.35, sweep: 4, len: 12, lunge: 1.1, power: 1 }     backhand
+//   { from: -1.6, to: SPIN,  sweep: 9, len: 21, lunge: 0.5, power: 1.6 }   spin
+let COMBO = HEROES[0].combo;        // newRun() sets it to the hero you picked
 const FACE_ANGLE = [PI / 2, -PI / 2, PI, 0];    // down, up, left, right (y grows downward)
 
 // Where the blade points at frame t of swing s
@@ -685,7 +859,7 @@ function blade(a) {
   else if (vx === 0) b = { n: SWORD_V, w: 8, h: 16, x: cx - 4, y: vy > 0 ? cy + 3 : cy - 19, flipY: vy < 0 };
   else b = { n: SWORD_D, w: 16, h: 16, x: vx > 0 ? cx : cx - 16, y: vy > 0 ? cy : cy - 16, flipX: vx < 0, flipY: vy < 0 };
   b.vx = vx; b.vy = vy;
-  b.long = has("long") ? 6 : 0;
+  b.long = (has("long") ? 6 : 0) + hero.reach;   // Bram's axe reaches further
   return b;
 }
 // The box the blade can hit (bigger with the Long Edge)
@@ -704,7 +878,8 @@ function startSwing(kind) {
   p.swings++;
   sfx(k.sound);
   if (has("echo")) p.echoIn = 9;
-  if (has("moon") && run.hp >= run.maxHp) crescent(p.face, false);
+  if (hero.bolts) crescent(p.face, false);                          // Moth's staff: a bolt every swing
+  if (has("moon") && run.hp >= run.maxHp) crescent(p.face, hero.bolts);   // with the staff, the charm adds two more
   if (has("storm") && p.swings % 4 === 0) {
     const f = nearestFoe(110);
     if (f) lightning(f);
@@ -768,7 +943,7 @@ function swordHits(box, s) {
   }
 }
 
-function swordDamage() { return 2 + (has("horns") ? 1 : 0) + (meta.bought.sharp ? 1 : 0); }
+function swordDamage() { return hero.dmg + (has("horns") ? 1 : 0) + (meta.bought.sharp ? 1 : 0); }
 
 function breakUrn(tx, ty) {
   const bx = (tx - 2) >> 1, by = (ty - 2) >> 1, x = 2 + bx * 2, y = 2 + by * 2;
@@ -795,7 +970,7 @@ function strike(f, dmg, fx, fy, how, power = 1) {
   pops.push({ x: f.x + f.w / 2, y: f.y - 4, text: "" + dmg, t: 26, c: power > 1 ? 12 : null });
   const cx = f.x + f.w / 2, cy = f.y + f.h / 2, a = atan2(cy - fy, cx - fx);
   if (!target.boss) {
-    const k = (has("horns") ? 3.4 : 2.2) * power;
+    const k = (has("horns") ? 3.4 : 2.2) * power * hero.knock;
     f.kx = cos(a) * k; f.ky = sin(a) * k;
   }
   const bySword = how === "sword";
@@ -871,7 +1046,7 @@ function updateWaves() {
       if (f.dead || w.hit[f.id] || !hittable(f)) continue;
       if (overlap({ x: w.x - 5, y: w.y - 5, w: 10, h: 10 }, f)) {
         w.hit[f.id] = true;
-        strike(f, swordDamage(), w.x - w.vx * 4, w.y - w.vy * 4, "wave");
+        strike(f, swordDamage() + (hero.bolts ? 1 : 0), w.x - w.vx * 4, w.y - w.vy * 4, "wave");
         if (syn("STORM MOON") && !w.zapped && !f.dead) { w.zapped = true; lightning(f); }
       }
     }
@@ -1237,10 +1412,10 @@ const fallen = {
     drawTree(0);
     camera();
     shadeBox(14, 14, 132, 116);
-    logo("WREN FELL", 24);
+    logo(hero.name + (run.gaveUp ? " TURNS BACK" : " FELL"), 24);
     outlined("ON FLOOR " + (run.floor + 1) + ": " + FLOOR_NAMES[run.floor], 80 - textw("ON FLOOR " + (run.floor + 1) + ": " + FLOOR_NAMES[run.floor]) / 2, 46, 3);
     summary(62);
-    if (this.t > 60 && frame() % 60 < 40) outlined("PRESS Z", 66, 130, 13);
+    if (this.t > 60 && frame() % 60 < 40) outlined("PRESS {A}", 66, 130, 13);
   },
 };
 
@@ -1250,7 +1425,8 @@ const ending = {
     bank();
     meta.wins++;
     if (!meta.best || run.time < meta.best) meta.best = run.time;
-    if (!meta.unlocked.crown) { meta.unlocked.crown = true; run.unlocks.push("WREN'S CROWN"); }
+    if (!meta.unlocked.crown) { meta.unlocked.crown = true; run.unlocks.push("THE BLOOM CROWN"); }
+    meta.heroWins[hero.id] = true;     // a star on this hero's card
     saveMeta();
     tune(3);
     theme(0);
@@ -1262,7 +1438,7 @@ const ending = {
     const lines = ["THE BLIGHT IS GONE.", "THE OLD TREE BLOOMS AGAIN."];
     lines.forEach((l, i) => { if (this.t > 30 + i * 40) outlined(l, 80 - textw(l) / 2, 70 + i * 9, 13); });
     if (this.t > 120) summary(90);
-    if (this.t > 240 && frame() % 60 < 40) outlined("PRESS Z", 66, 137, 5);
+    if (this.t > 240 && frame() % 60 < 40) outlined("PRESS {A}", 66, 137, 5);
   },
 };
 
@@ -1281,14 +1457,19 @@ function summary(y) {
 // Items change palettes 3 (tunic) and 4 (blade) every frame. Every sprite
 // that uses them changes too: that's how one hero sprite can look so many ways.
 function dressHero() {
-  let tunic = [0, 19, 20];                         // blue
+  let tunic = hero.tunic;                          // each hero starts in their own colors
   if (has("thorn")) tunic = syn("BLOODTHORN") ? [6, 15, 16] : [0, 15, 16];
-  let blade = [1, 3, 5];                           // steel
+  let blade = hero.blade;
   if (has("moon")) blade = [2, 21, 5];
   if (has("ember")) blade = [6, 11, 13];
   if (has("frost")) blade = [18, 20, 21];
   if (syn("STEAMBLADE")) blade = frame() % 40 < 20 ? [6, 11, 13] : [18, 20, 21];   // palette cycling
-  for (let i = 0; i < 3; i++) { setpal(PTUNIC, i + 1, tunic[i]); setpal(PBLADE, i + 1, blade[i]); }
+  dressAs({ head: hero.head, tunic, blade });
+}
+
+// Set the hero palettes: P2 head, P3 tunic, P4 weapon
+function dressAs(h) {
+  for (let i = 0; i < 3; i++) { setpal(PHEAD, i + 1, h.head[i]); setpal(PTUNIC, i + 1, h.tunic[i]); setpal(PBLADE, i + 1, h.blade[i]); }
 }
 
 function drawHero(x, y, face, step, attacking, pal) {
@@ -1469,7 +1650,7 @@ function drawSmear(s, pal) {
   if (t < 2 || t > k.sweep + 3) return;
   const a1 = swingAngle(s, t), a0 = swingAngle(s, max(1, t - 3));
   if (abs(a1 - a0) < 0.15) return;
-  const cx = p.x + 4, cy = p.y - 2, R = 17 + (has("long") ? 6 : 0);
+  const cx = p.x + 4, cy = p.y - 2, R = 17 + (has("long") ? 6 : 0) + hero.reach;
   const light = getpal(pal ?? PBLADE, 3), mid = getpal(pal ?? PBLADE, 2);
   const steps = ceil(abs(a1 - a0) * R);
   for (let i = 0; i <= steps; i++) {
@@ -1844,7 +2025,7 @@ function drawCamp() {
   // the floor
   rectfill(0, 112, 160, 32, 27);
   for (let x = 0; x < 160; x += 1) { pset(x, 112, 28); if (hash(x, 2, 9) % 6 === 0) pset(x, 114 + hash(x, 3, 9) % 20, 26); }
-  // a bedroll, the fire, and Wren resting
+  // a bedroll, the fire, and your hero resting
   rectfill(8, 116, 22, 5, 7); rectfill(8, 116, 22, 1, 8); rectfill(26, 115, 5, 6, 3);
   rectfill(30, 118, 20, 3, 26); line(31, 120, 49, 116, 27); line(31, 116, 49, 120, 26);
   if (frame() % 3 === 0) burst(40, 112, [13, 12, 11, 7], 1, { speed: 0.5, angle: -PI / 2, spread: 0.6, life: 28, gravity: -0.015 });
@@ -2662,17 +2843,18 @@ export const lesson = {
   title: 'Bloomdeep',
   genre: 'Action roguelike',
   level: 'Advanced',
-  summary: 'Random floors of rooms, an arcing sword, items that combine and change how you look, bosses, and unlocks that last between runs.',
+  summary: 'Random floors of rooms, four heroes with their own weapons, items that combine and change how you look, bosses, a pause screen, and unlocks that last between runs.',
   build,
   doc: [
     ['h1', 'Bloomdeep: a roguelike with a sword'],
-    ['p', 'A blight is eating the great tree\'s roots. Go down through four floors of rooms, fight what lives there, pick up items, and beat the guardian at the bottom of each floor. When you fall, you lose the run, but the <b>seeds</b> you gathered stay. Spend them at the camp, and every boss you beat adds new items to the deep for next time.'],
+    ['p', 'A blight is eating the great tree\'s roots. Go down through four floors of rooms, fight what lives there, pick up items, and beat the guardian at the bottom of each floor. Pick one of four <b>heroes</b>, each with their own weapon. When you fall, you lose the run, but the <b>seeds</b> you gathered stay. Spend them at the camp, and every boss you beat adds new items to the deep for next time.'],
     ['p', 'This is the biggest demo cart, so don\'t try to read all of it at once. Play a few runs first. Then use this page as a map: each section points at one idea and the function that does it.'],
     ['table', [
       ['Key', 'Does'],
-      ['Arrows', 'walk (and pick a menu line at the camp)'],
-      ['Z', 'swing your sword. Press it again quickly for a combo: slash, backhand, spin. Also: pick at the camp'],
+      ['Arrows', 'walk (and pick a menu line at the camp, or a hero)'],
+      ['Z', 'swing your weapon. Press it again quickly for a combo (Wren: slash, backhand, spin). Also: pick at the camp'],
       ['X', 'roll: a quick dash you can\'t be hit in'],
+      ['Enter (START)', 'pause: see your items and synergies, or give up the run'],
       ['Walk into a doorway', 'go to the next room, once the room is cleared'],
     ]],
 
@@ -2681,6 +2863,8 @@ export const lesson = {
       'Making a <b>random map of rooms</b> that always works',
       'Keeping only <b>one room in the map</b> and sliding to the next',
       'A sword <b>combo</b> that sweeps in arcs, with a smear behind the blade',
+      'Four <b>heroes</b> whose weapons and stats are just data',
+      'A <b>pause screen</b> that freezes the world',
       '<b>Game feel</b>: hit-stop, flashes, sparks and sounds in layers',
       'Items and synergies stored as <b>data</b>, not as special code',
       'Changing how the hero <b>looks</b> with palettes and extra sprites',
@@ -2749,7 +2933,7 @@ function draw() {
     }
     line(80, 72, 80 + cos(a) * 18, 72 + sin(a) * 18, 5);   // the blade
   }
-  print("Z: SWING   ARROWS: TURN", 30, 120, 3);
+  print("{A}: SWING   {DPAD}: TURN", 30, 120, 3);
 }`],
     ['p', 'One more detail: a fast blade can jump right past a small foe between two frames. So <code>sweep()</code> checks every direction the blade passed through since the last frame, not only where it is now. Each swing also has an id, so one swing can\'t hit the same foe twice.'],
 
@@ -2793,13 +2977,26 @@ function update() {
 
 function draw() {
   cls(0);
-  print("Z: TAKE AN ITEM", 4, 4, 3);
+  print("{A}: TAKE AN ITEM", 4, 4, 3);
   mine.forEach((m, i) => print(m, 4, 20 + i * 10, 12));
   found.forEach((n, i) => print("SYNERGY! " + n, 60, 20 + i * 10, 25));
 }`],
     ['tip', 'The fun of a roguelike is in these pairs. Try adding a new one to <code>SYNERGIES</code>, like <code>{ a: "boots", b: "cape", ... }</code>, and then make one <code>if (syn(...))</code> do something with it.'],
 
-    ['h2', '7. The hero changes as you go'],
+    ['h2', '7. Four heroes, one set of code'],
+    ['p', 'Wren, Bram, Sable and Moth play very differently, but there\'s no "if Bram" anywhere in the fighting code. Each hero is one entry in <code>HEROES</code>: hearts, speed, damage, reach, knockback, how soon the dodge comes back, colors, and a weapon. The weapon is three swings, written as numbers:'],
+    ['code', `{ id: "bram", name: "BRAM", weapon: "GREATAXE",
+  hp: 8, speed: 0.95, dmg: 3, reach: 4, knock: 1.5, roll: 1.3,
+  combo: [
+    { from: -2.2, to: 0.7, sweep: 7, len: 20, lunge: 1.4, power: 1.2 },   // a wide chop
+    ...`],
+    ['p', '<code>newRun()</code> copies the hero\'s combo into <code>COMBO</code>, and the sword code (<code>swingAngle()</code>, <code>sweep()</code>, <code>drawSmear()</code>) just swings whatever is there. A big <code>from</code>-to-<code>to</code> gap is a wide arc; a big <code>sweep</code> is a slow one; <code>from: 0, to: 0</code> with a big <code>lunge</code> is Sable\'s stab. Moth\'s <code>bolts: true</code> fires the Moon Charm\'s crescent on every swing, reusing code that was already there.'],
+    ['p', 'The hero screen is built from the same data: the cards, the description and even the stat pips are worked out from those numbers. Moth has <code>unlock: "boss1"</code>, the same unlock rule the items use, so beating the first guardian brings a new hero.'],
+
+    ['h2', '8. A pause screen'],
+    ['p', 'Pausing is one line at the top of <code>playing.update()</code>: if <code>paused</code> is true, run the pause menu instead and <code>return</code>, so nothing in the world moves. <code>draw()</code> still draws the room, then darkens a box over it with <code>shadeBox()</code> and lists your items and synergies on top. GIVE UP asks twice, so a slip of the thumb can\'t end a good run.'],
+
+    ['h2', '9. The hero changes as you go'],
     ['p', 'Your items show on the hero, and that takes two tricks.'],
     ['p', '<b>Palettes.</b> The hero\'s tunic is drawn with palette P3 and the blade with P4. <code>dressHero()</code> runs every frame and sets those palettes from your items: the Thorn Mail turns the tunic green, the Ember Edge makes the blade orange. Since palettes are read when things are drawn, every sprite that uses P3 changes at once, and you never redraw the hero. STEAMBLADE even swaps the blade between hot and cold colors every 20 frames.'],
     ['code', `let blade = [1, 3, 5];                         // steel
@@ -2809,11 +3006,11 @@ for (let i = 0; i < 3; i++) setpal(PBLADE, i + 1, blade[i]);`],
     ['p', '<b>Extra sprites.</b> Horns, a hood, a crown, a cape and wings are separate sprites drawn on top of (or behind) the hero in <code>drawHero()</code>. The cape is drawn first so the hero covers it, unless you face away from us. The wings flap with the frame count.'],
     ['p', '<b>Code-drawn details.</b> The red scarf isn\'t a sprite at all. It\'s 6 points in a chain: the first is tied to your neck, and each of the others falls a little, gets pushed by a breeze, and is then put back 2 pixels from the one before it (<code>updateScarf()</code>). That small rule is enough to make it trail behind you when you run and flutter when you stand still. <code>drawScarf()</code> joins the points with <code>line()</code>.'],
 
-    ['h2', '8. Guardians'],
+    ['h2', '10. Guardians'],
     ['p', 'Each guardian is a small loop of attacks driven by a timer, <code>f.t</code>. For example, the Mossback stops and rumbles for 40 frames to warn you, then charges. If it hits a wall it\'s stunned for a moment, and that\'s your chance. Always give a <b>warning</b> before a big attack: it\'s what makes a fight feel fair.'],
     ['p', 'The Heart, the last guardian, gets a <b>second phase</b> at half health: it starts slamming roots across the room. A flashing stripe shows where, 50 frames (almost a second) before. The Root Serpent shows another trick: its body segments all point to the head as their <code>owner</code>, and <code>strike()</code> takes health from the owner, so hitting any segment hurts the whole serpent.'],
 
-    ['h2', '9. What stays between runs'],
+    ['h2', '11. What stays between runs'],
     ['p', 'Everything about the current run is in <code>run</code>, and it\'s thrown away when you fall. Everything that should last is in <code>meta</code>, and it\'s saved with <code>save("meta", meta)</code> whenever it changes:'],
     ['ul', [
       '<b>seeds</b> to spend at the camp',
@@ -2828,7 +3025,8 @@ for (let i = 0; i < 3; i++) setpal(PBLADE, i + 1, blade[i]);`],
 
     ['h2', 'Things to try'],
     ['ul', [
-      'Make the game easier or harder with the numbers at the top: <code>START_HP</code>, <code>SPEED</code>, and the foe stats in <code>FOES</code>.',
+      'Make the game easier or harder: change a hero\'s <code>hp</code> and <code>speed</code> in <code>HEROES</code>, or the foe stats in <code>FOES</code>.',
+      'Invent a new weapon: change one hero\'s <code>combo</code>. Try a very wide, very slow first swing, or three stabs in a row (<code>from: 0, to: 0</code>).',
       'Add a new item: one line in <code>ITEMS</code>, an icon in SPRITES, and an <code>if (has(...))</code> somewhere.',
       'Add a fifth floor: another entry in <code>FLOOR_NAMES</code>, <code>THEMES</code> and <code>FLOOR_FOES</code>, and move the ending to <code>run.floor === 4</code>.',
       'Recolor a whole floor by changing its line in <code>THEMES</code>. All four floors use the same tiles.',

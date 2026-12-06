@@ -163,7 +163,7 @@ function draw() {
   if (hurtTime > 0) { rect(0, 0, VIEW_W, VIEW_H, 8); rect(1, 1, VIEW_W - 2, VIEW_H - 2, 7); }
   if (msgTime > 0) { rectfill(0, 2, 160, 9, 0); center(msg, 4, 12); }
   if (showMap) drawAutomap();
-  if (scene === "dead") banner("YOU HAVE FALLEN", "PRESS START TO TRY AGAIN", 8);
+  if (scene === "dead") banner("YOU HAVE FALLEN", "PRESS {START} TO TRY AGAIN", 8);
   if (scene === "won") banner("YOU ESCAPED!", kills + "/" + total + " DEFEATED IN " + flr(frames / 60) + "S", 16);
 }
 
@@ -546,8 +546,8 @@ function drawTitle() {
   center("GLOOMHOLD", 25, 9, 2);
   center("A RAYCASTING TUTORIAL", 42, 3);
   rectfill(0, 104, 160, 40, 0);
-  if (frame() % 60 < 40) center("PRESS START", 112, 5);
-  center("ARROWS MOVE  Z FIRES  X STRAFES", 126, 3);
+  if (frame() % 60 < 40) center("PRESS {START}", 112, 5);
+  center("{DPAD} MOVE  {A} FIRES  {B} STRAFES", 126, 3);
 }
 `;
 

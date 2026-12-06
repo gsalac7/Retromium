@@ -461,7 +461,7 @@ function draw() {
     center("GAME OVER", 52, 8, 2);
     center("SCORE " + score, 68, 5);
     center(newBest ? "NEW BEST!" : "BEST " + best, 78, newBest ? 12 : 3);
-    if (timer > 40 && frame() % 40 < 26) center("PRESS Z", 88, 5);
+    if (timer > 40 && frame() % 40 < 26) center("PRESS {A}", 88, 5);
   }
 }
 
@@ -479,8 +479,8 @@ function drawTitle() {
   spr(7, 30, 74);
   center("BURROW", 14, 5, 3);
   center("BEST " + best, 50, 13);
-  if (frame() % 50 < 34) center("PRESS Z TO DIG IN", 62, 5);
-  center("ARROWS DIG  Z SEED  SELECT PATHS", 130, 13);
+  if (frame() % 50 < 34) center("PRESS {A} TO DIG IN", 62, 5);
+  center("{DPAD} DIG  {A} SEED  {SELECT} PATHS", 130, 13);
 }
 `;
 

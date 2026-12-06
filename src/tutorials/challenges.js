@@ -185,7 +185,7 @@ function update() {
 
 function draw() {
   cls(0);
-  if (state === "title") print("PRESS Z TO START", 48, 70, 5);
+  if (state === "title") print("PRESS {A} TO START", 48, 70, 5);
   if (state === "play") print("PLAYING!", 64, 70, 16);
 }`,
     hint: 'Use <code>btnp</code> (pressed this frame): <code>if (btnp("a")) state = "play";</code>',

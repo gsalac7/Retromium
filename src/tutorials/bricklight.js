@@ -349,7 +349,7 @@ function draw() {
   camera(0, 0);
   drawHud();
 
-  if (state === "play" && balls.length && balls[0].stuck && frame() % 60 < 40) center("PRESS Z TO LAUNCH", 100, 5);
+  if (state === "play" && balls.length && balls[0].stuck && frame() % 60 < 40) center("PRESS {A} TO LAUNCH", 100, 5);
   if (state === "clear") {
     center("LEVEL " + (level + 1) + " CLEAR!", 60, 12, 2);
     center("+100", 80, 5);
@@ -360,7 +360,7 @@ function draw() {
     center("GAME OVER", 52, 8, 2);
     center("SCORE " + score, 70, 5);
     center(newBest ? "NEW BEST!" : "BEST " + best, 80, newBest ? 12 : 3);
-    if (timer > 30 && frame() % 40 < 26) center("PRESS Z", 90, 5);
+    if (timer > 30 && frame() % 40 < 26) center("PRESS {A}", 90, 5);
   }
 }
 
@@ -418,8 +418,8 @@ function drawTitle() {
   }
   center("BRICKLIGHT", 66, 5, 2);
   center("BEST " + best, 86, 12);
-  if (frame() % 50 < 34) center("PRESS Z TO START", 104, 5);
-  center("LEFT/RIGHT MOVE   Z LAUNCH", 128, 3);
+  if (frame() % 50 < 34) center("PRESS {A} TO START", 104, 5);
+  center("LEFT/RIGHT MOVE   {A} LAUNCH", 128, 3);
   for (const p of parts) pset(p.x, p.y, p.c);
 }
 `;

@@ -463,7 +463,7 @@ function draw() {
     center("FLEET LOST", 46, 8, 2);
     center("REACHED SECTOR " + sector, 62, 5);
     center("BEST: SECTOR " + best, 72, 3);
-    if (timer > 40 && frame() % 40 < 26) center("PRESS Z", 82, 5);
+    if (timer > 40 && frame() % 40 < 26) center("PRESS {A}", 82, 5);
   }
 }
 
@@ -482,7 +482,7 @@ function drawInfo() {
   } else {
     const m = map[cursor.y][cursor.x];
     print(m === ROCK ? "ASTEROID: BLOCKS" : m === NEBULA ? "NEBULA: 2 MOVES" : "OPEN SPACE", 3, 131, 3);
-    print(state === "move" ? "Z MOVE HERE  X BACK" : "Z SHIP  START END TURN", 3, 137, 2);
+    print(state === "move" ? "{A} MOVE HERE  {B} BACK" : "{A} SHIP  {START} END TURN", 3, 137, 2);
   }
   print("S" + sector + " T" + turn, 132, 131, 12);
 }
@@ -496,7 +496,7 @@ function drawTitle() {
   spr(9, 130, 100 + sin(t() * 2 + 4) * 3, { w: 2, h: 2, flipX: true });
   center("STARFORGE", 24, 12, 2);
   center("BEST: SECTOR " + best, 44, 3);
-  if (frame() % 50 < 34) center("PRESS Z", 56, 5);
+  if (frame() % 50 < 34) center("PRESS {A}", 56, 5);
 }
 `;
 
