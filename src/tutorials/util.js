@@ -16,7 +16,11 @@ export function makeCart(name, code, palettes) {
   return cart;
 }
 
-/** Draw an 8x8 sprite from 8 strings of digits 0-3. */
+/**
+ * Draw an 8x8 sprite from 8 strings of digits 0-3.
+ * sprite(), bigSprite() and flags() work on any sheet: pass useSheet(cart, 2)
+ * (from cart.js) instead of cart to draw on sheet 2, for games that use bank().
+ */
 export function sprite(cart, n, pal, rows) {
   if (rows.length !== 8 || rows.some((r) => r.length !== 8)) throw new Error(`sprite ${n}: art must be 8x8`);
   cart.spritePal[n] = pal;

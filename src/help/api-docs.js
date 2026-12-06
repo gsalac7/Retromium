@@ -36,7 +36,8 @@ export const API_DOCS = {
   fset: { args: ['n', 'bit', 'on'], doc: 'Switch flag bit (0-7) of sprite n on or off from code.', ex: 'fset(5, 0, true)' },
   setpal: { args: ['p', 'slot', 'c'], doc: 'Change palette p (0-7): slot (0-3) becomes master color c. Every sprite using that palette changes at once.', ex: 'setpal(1, 2, 8)  // make palette 1\'s middle color red' },
   getpal: { args: ['p', 'slot'], doc: 'Which master color is in slot (0-3) of palette p?', ex: 'const c = getpal(0, 1);' },
-  sget: { args: ['x', 'y'], doc: 'Read the sprite sheet: the slot number (0-3) of pixel x, y on the whole 128×128 sheet.', ex: 'sget(8, 0)' },
+  sget: { args: ['x', 'y'], doc: 'Read the sprite sheet that is loaded now: the slot number (0-3) of pixel x, y on the whole 128×128 sheet.', ex: 'sget(8, 0)' },
+  bank: { args: ['n?', 'first?', 'last?'], doc: 'Load sprite sheet n (0-7) in place of the one on screen now, like a new tileset for a cave or a town. bank(n, first, last) swaps only sprites first..last, so the hero can stay. bank() says which sheet was loaded last. Every game starts on sheet 0.', ex: 'bank(2, 64, 255)  // cave tiles, same hero' },
 
   // ---- shortcuts: less code for common jobs ----
   solid: { args: ['x', 'y'], doc: 'Is there a wall at pixel x, y? True if the map tile there (GROUND layer) has flag 0 switched on in the SPRITES tab.', ex: 'if (solid(p.x + 4, p.y + 9)) onFloor = true;' },

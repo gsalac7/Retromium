@@ -90,7 +90,8 @@
           <code>mget(x,y,"top"?)</code> <code>mset(x,y,n,"top"?)</code><br>
           <code>fget(n,bit)</code> <code>fset(n,bit,on)</code><br>
           <code>setpal(p,slot,c)</code> <code>getpal(p,slot)</code><br>
-          <code>sget(x,y)</code> sheet pixel → slot 0-3</p>
+          <code>sget(x,y)</code> sheet pixel → slot 0-3<br>
+          <code>bank(n,first?,last?)</code> load sprite sheet n (0-7)</p>
 
           <h3>EFFECTS</h3>
           <p><code>burst(x,y,color,count)</code> puff of sparks<br>
@@ -200,9 +201,14 @@
           </details>
         </div>
         <div class="col">
-          <div class="panel-title">SHEET</div>
+          <div class="panel-title">SHEET <span id="spr-sheet-num" class="status" title="The sheet you're drawing on. Change it under MORE SHEETS."></span></div>
           <canvas id="sheet-canvas" class="pixelated framed" width="384" height="384"></canvas>
           <p class="hint">Click a sprite to draw it. In code, draw sprite n with <code>spr(n, x, y)</code>.</p>
+          <details class="fold">
+            <summary>MORE SHEETS <span class="fold-note">for big games: new tiles for each area</span></summary>
+            <div class="sheet-btns" id="spr-sheets"></div>
+            <p class="hint">Only one sheet is on screen at a time, like on real handhelds. Every game starts with sheet 0. Swap in another with <code>bank(2)</code>, e.g. when the player walks into a cave. <code>bank(2, 64, 255)</code> swaps only sprites 64-255, so your hero can stay.</p>
+          </details>
           <details class="fold" id="spr-anim-fold">
             <summary>ANIMATION PREVIEW <span class="fold-note">see frames play in a loop</span></summary>
             <div class="anim-box" id="spr-anim">
@@ -260,6 +266,7 @@
         <div class="col">
           <div class="panel-title">TILE <span id="map-tile"></span></div>
           <canvas id="map-sheet" class="pixelated framed" width="256" height="256"></canvas>
+          <p class="hint sheet-note" id="map-sheet-note" hidden>These are the tiles of <b>sheet <span data-out="bank"></span></b>, so the map shows them too. In a game, it looks like this after <code data-out="call"></code>. <button class="pixel-btn small" data-act="sheet0" title="Show sheet 0, the one every game starts with">BACK TO SHEET 0</button></p>
           <p class="hint">Tiles use their sprite's palette.<br>In code: <code>map()</code>, <code>maptop()</code>, <code>mget(x,y)</code>, <code>mset(x,y,n)</code>.</p>
           <div class="panel-title small">SCREEN PREVIEW</div>
           <canvas id="map-preview" class="pixelated framed" width="160" height="144" title="What the player sees: one screen (20×18 tiles) around the mouse, at the console's real size"></canvas>

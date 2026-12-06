@@ -46,7 +46,7 @@ The **LEARN** tab starts with **BASICS**: reading lessons for people who have ne
 
 Then **BUILD ALONG**: write a whole game yourself, *Star Catcher*, in 11 small steps (paint the sky, move a basket, catch falling stars, dodge rocks, game over, sound, a saved high score, sparks and screen shake). Each step explains one idea and is checked before the next one opens, and your code carries over from step to step. When you finish, put the game in a cart of its own.
 
-Next come **TIPS AND TRICKS**, short lists of advice for programming, sprites and pixel art, sound effects and music. Then **ART AND SOUND**: longer lessons on the sprite editor, pixel art at 8×8 (with pictures), making sound effects (with recipes), writing your first song in the MUSIC tab, and writing melodies (with examples you can play).
+Next come **TIPS AND TRICKS**, short lists of advice for programming, sprites and pixel art, sound effects and music. Then **ART AND SOUND**: longer lessons on the sprite editor, pixel art at 8×8 (with pictures), extra sprite sheets for big games (`bank()`), making sound effects (with recipes), writing your first song in the MUSIC tab, and writing melodies (with examples you can play).
 
 **UNDER THE HOOD** explains the math behind games, without asking you to write any of it: how the screen is a list of numbers, how lines and circles become pixels (Bresenham's line and the midpoint circle), fake 3D, cameras and tiles, `sin`/`cos`/`atan2` with pictures, distance and the diagonal-speed bug, physics one frame at a time (gravity, friction, bounces, tunnelling through walls), smooth motion with `lerp` and easing, and a cheat sheet of which math fixes which problem.
 
@@ -93,8 +93,8 @@ Every demo game uses sound effects from the SFX tab, saves its high score with `
 
 - **Code**: [CodeMirror 6](https://codemirror.net) with syntax highlighting and **Vim keybindings** (toggle with VIM; `:w` saves, `:run` runs). Ctrl/Cmd+Enter runs, Esc stops, Ctrl/Cmd+S saves.
 - **Code hints**: start typing and autocomplete lists every console function with what it does and an example. Enter fills in the arguments and Tab jumps between them. Hover a function name for its guide, and while you type inside `spr(` a bar shows `spr(n, x, y, opts?)` with the current argument highlighted.
-- **Sprites**: a pixel editor kept simple for first-timers. Its buttons come in plain groups (DRAW: pen, line, box, fill; CHANGE: mirror, upside down, turn; MOVE: nudge; EDIT: undo, copy, paste, clear). Edit one sprite or a 2×2 (16×16) or 4×4 (32×32) block as a single picture. Flags and the animation preview fold away until you need them. The **animation preview** loops the open sprite and the ones after it at the speed you pick, with an **onion skin** (the previous frame showing faintly) and the `spr()` code to play it.
-- **Map**: two **layers**: GROUND (behind the player) and TOP (in front, like treetops and roofs, drawn by `maptop()`). A tile painter with pen, rectangle, flood fill and select tools. Drag across the sheet or copy a map region to paint multi-tile stamps. Overlays show sprite flags and screen boundaries. **RANDOM** paints a random tile from the brush in each cell, for natural-looking grass and stones. **SWAP** changes every copy of a tile at once. The **screen preview** shows the 20×18 tiles around the mouse at the console's real size.
+- **Sprites**: a pixel editor kept simple for first-timers. Its buttons come in plain groups (DRAW: pen, line, box, fill; CHANGE: mirror, upside down, turn; MOVE: nudge; EDIT: undo, copy, paste, clear). Edit one sprite or a 2×2 (16×16) or 4×4 (32×32) block as a single picture. Flags and the animation preview fold away until you need them. The **animation preview** loops the open sprite and the ones after it at the speed you pick, with an **onion skin** (the previous frame showing faintly) and the `spr()` code to play it. **MORE SHEETS** (folded away too) opens the cart's 8 sprite sheets for big games; a game shows one at a time and swaps with `bank(n)`.
+- **Map**: two **layers**: GROUND (behind the player) and TOP (in front, like treetops and roofs, drawn by `maptop()`). A tile painter with pen, rectangle, flood fill and select tools. Drag across the sheet or copy a map region to paint multi-tile stamps. Overlays show sprite flags and screen boundaries. **RANDOM** paints a random tile from the brush in each cell, for natural-looking grass and stones. **SWAP** changes every copy of a tile at once. The **screen preview** shows the 20×18 tiles around the mouse at the console's real size. The map draws with the sprite sheet open in the SPRITES tab, with a one-click way back to sheet 0.
 - **Music**: laid out like a desktop DAW. A transport with play, stop, cycle, tempo and a bar/beat display. An arrangement with one lane per track (pulse, pulse, wave, noise), mute and solo, level meters, and regions you can add, repeat (linked), copy and drag to reorder. A piano roll where you draw, drag, stretch and delete notes, with a velocity lane and musical typing from the keyboard. An inspector for duty, volume, effects and the drawable wave shape, with ready-made **instruments** (lead, pluck, soft, buzz, bell; bass, slap, pad), **drum pads** (kick, snare, hat, crash), a **BASIC BEAT** button, and **FEEL** tools (accent beats, humanize, octave up and down). The classic tracker grid is still one click away. 32 patterns, 8 songs; games play them with `music(n)`.
 - **SFX**: 32 sound effects, each drawn as a pitch curve and a volume curve (up to 32 steps) on a pulse, wave or noise voice, with presets. Games play them with `sfx(n)`.
 - **Debugger** (🐞 DEBUG): pause (F6), step one frame (F7), FPS and update/draw timings, live values from `watch(name, value)`, and hitbox outlines from `hitbox(x, y, w, h)`.
@@ -121,7 +121,8 @@ CodeMirror is pre-bundled into `vendor/codemirror.js`, so the app still has no b
 |------------|------|
 | Screen     | 160 × 144 pixels, 60 frames per second |
 | Colors     | 32-color master palette; 8 palettes of 4 colors each (color 0 = transparent) |
-| Sprites    | 256 sprites, 8 × 8 pixels, 2 bits per pixel (values 0-3) |
+| Sprites    | 256 sprites on screen, 8 × 8 pixels, 2 bits per pixel (values 0-3) |
+| Sprite sheets | 8 sheets of 256 per cart; one is loaded at a time, swapped with `bank(n)` (like copying tiles from a cartridge into video memory) |
 | Sprite flags | 8 on/off flags per sprite (e.g. "solid", "coin") |
 | Map        | 128 × 64 tiles, in two layers (ground and top) |
 | Sound      | 4 channels: 2 pulse, 1 wave, 1 noise; music sequencer with 32 patterns and 8 songs; 32 sound effects |
@@ -213,5 +214,6 @@ Key ideas, in the order worth reading them:
 - [x] Desktop app (Electron) for Mac, Windows and Linux
 - [x] Map layers, particles, tweens, screen shake and scenes
 - [x] Starter templates and a MY GAMES shelf
+- [x] Sprite banks: 8 sheets per cart, swapped in with `bank()`
 - [ ] Starwell chapters 2-8 (the plan is in [docs/starwell-design.md](docs/starwell-design.md))
 - [ ] Per-tile palette override

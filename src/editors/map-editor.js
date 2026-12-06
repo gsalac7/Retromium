@@ -88,6 +88,7 @@ export class MapEditor {
     this.bindEvents();
     store.on((kind, info) => {
       if (kind === 'load') { this.vx = 0; this.vy = 0; this.sel = null; }
+      if (kind === 'bank') this.render();
       if (kind === 'restore' && info.kind === 'map') {   // UNDO / REDO / HISTORY: scroll to what changed
         const { x, y, top } = info.focus;
         if (x !== undefined && (x < this.vx || x >= this.vx + VIEW_W || y < this.vy || y >= this.vy + VIEW_H)) {
@@ -98,9 +99,15 @@ export class MapEditor {
         this.render();
       }
     });
+    // "BACK TO SHEET 0": shown while another sheet is open, so a map that suddenly
+    // looks empty (because sheet 3 is blank) is one click from normal again
+    this.els.sheetNote?.querySelector('[data-act=sheet0]')?.addEventListener('click', () => this.store.setBank(0));
   }
 
   get cart() { return this.store.cart; }
+  // What the tiles look like: the sprite sheet open in the SPRITES tab. The map only
+  // stores tile numbers 0-255; in a game they show whichever sheet bank() loaded.
+  get tiles() { return this.store.sheet; }
   /** The tiles of the layer we're painting on. */
   get grid() { return this.layer === 'top' ? (this.cart.mapTop ??= new Uint8Array(MAP_W * MAP_H)) : this.cart.map; }
 
@@ -365,11 +372,19 @@ export class MapEditor {
 
   render() {
     this.renderMap();
-    renderSheet(this.sheetSurf, this.cart);
+    renderSheet(this.sheetSurf, this.tiles);
     this.sheetSurf.blitTo(this.sctx, 0, 0, SHEET_SCALE);
     const b = this.brush;
     if (b.fromSheet || (b.w === 1 && b.h === 1)) drawSheetSelection(this.sctx, b.tiles[0], SHEET_SCALE, b.w, b.h);
-    this.els.tileNum.textContent = b.w * b.h > 1 ? `${b.w}×${b.h} STAMP` : pad3(this.tile);
+    const bank = this.store.bank;
+    this.els.tileNum.textContent = (b.w * b.h > 1 ? `${b.w}×${b.h} STAMP` : pad3(this.tile)) + (bank ? ` · SHEET ${bank}` : '');
+    this.els.tileNum.title = bank ? `Showing sheet ${bank}. Change sheets in the SPRITES tab, under MORE SHEETS.` : '';
+    const note = this.els.sheetNote;
+    if (note) {
+      note.hidden = !bank;
+      note.querySelector('[data-out=bank]').textContent = bank;
+      note.querySelector('[data-out=call]').textContent = `bank(${bank})`;
+    }
     const tools = this.els.tools;
     if (tools) {
       for (const el of tools.querySelectorAll('[data-tool]')) el.classList.toggle('active', el.dataset.tool === this.tool);
@@ -408,7 +423,7 @@ export class MapEditor {
       for (let j = 0; j < VIEW_H; j++) {
         for (let i = 0; i < VIEW_W; i++) {
           const t = this.get(this.vx + i, this.vy + j);
-          const f = t ? this.cart.flags[t] : 0;
+          const f = t ? this.tiles.flags[t] : 0;
           if (!f) continue;
           ctx.fillStyle = 'rgba(0,0,0,0.45)';
           ctx.fillRect(i * cell, j * cell, cell, 4);
@@ -480,16 +495,17 @@ export class MapEditor {
    */
   paintLayers(surf, x0, y0, w, h, emptyRGB, dimOther) {
     const top = this.cart.mapTop;
+    const tiles = this.tiles;
     const editingTop = this.layer === 'top';
     for (let j = 0; j < h; j++) {
       for (let i = 0; i < w; i++) {
         const k = (y0 + j) * MAP_W + x0 + i;
         const g = this.cart.map[k];
-        if (g) paintSprite(surf, this.cart, g, i * TILE, j * TILE);
+        if (g) paintSprite(surf, tiles, g, i * TILE, j * TILE);
         else surf.fillRect(i * TILE, j * TILE, TILE, TILE, emptyRGB);
         if (dimOther && editingTop) shade(surf, i * TILE, j * TILE, 0.55);
         const t = top?.[k];
-        if (t) paintTileOver(surf, this.cart, t, i * TILE, j * TILE, dimOther && !editingTop ? 0.35 : 1);
+        if (t) paintTileOver(surf, tiles, t, i * TILE, j * TILE, dimOther && !editingTop ? 0.35 : 1);
       }
     }
   }

@@ -11,7 +11,8 @@
 //  block of sprites as one picture. Draw it with spr(n, x, y, {w: 2, h: 2}).
 // =====================================================================
 
-import { MASTER_PALETTE, PALETTE_COUNT, SPRITE_COUNT, SHEET_COLS } from '../console/specs.js';
+import { MASTER_PALETTE, PALETTE_COUNT, SPRITE_COUNT, SHEET_COLS, BANK_COUNT } from '../console/specs.js';
+import { sheetOf, sheetInUse } from '../cart.js';
 import {
   PixelSurface, paintSprite, renderSheet, sheetIndexFromEvent, drawSheetSelection, pad3, EMPTY_CSS, EMPTY_CSS_ALT, FLAG_COLORS,
 } from './shared.js';
@@ -43,14 +44,18 @@ export class SpriteEditor {
 
     store.on((kind, info) => {
       if (kind === 'load') { this.cur = 1; this.clampBlock(); }
+      if (kind === 'bank') this.render();
       if (kind === 'restore' && info.kind === 'sprites') {   // UNDO / REDO / HISTORY: show what changed
+        if (info.focus.bank !== undefined) this.store.setBank(info.focus.bank);
         if (info.focus.sprite !== undefined && !this.blockSprites().includes(info.focus.sprite)) { this.cur = info.focus.sprite; this.size = 1; }
         this.render();
       }
     });
   }
 
-  get cart() { return this.store.cart; }
+  // The sheet that's open (see store.sheet): shaped like a cart, so everything below
+  // reads and writes sprites, flags and palettes the same way on any of the 8 sheets.
+  get cart() { return this.store.sheet; }
   get pal() { return this.cart.spritePal[this.cur]; }
   get span() { return this.size * 8; }          // block width/height in pixels
   slotColor(p, s) { return MASTER_PALETTE[this.cart.palettes[p * 4 + s]]; }
@@ -89,7 +94,17 @@ export class SpriteEditor {
   // ---------- building the UI ----------
 
   buildDom() {
-    const { colors, palettes, master, flags } = this.els;
+    const { colors, palettes, master, flags, sheets } = this.els;
+
+    // MORE SHEETS: one button per sprite sheet (bank). Most games never open this.
+    this.sheetEls = Array.from({ length: BANK_COUNT }, (_, s) => {
+      const b = document.createElement('button');
+      b.className = 'pixel-btn small sheet-btn';
+      b.textContent = s;
+      b.addEventListener('click', () => this.store.setBank(s));
+      sheets?.append(b);
+      return b;
+    });
 
     this.colorEls = [0, 1, 2, 3].map((s) => {
       const b = document.createElement('button');
@@ -357,6 +372,14 @@ export class SpriteEditor {
     this.els.num.textContent = pad3(this.cur)
       + (S > 1 ? ` · ${S * 8}×${S * 8}` : '')
       + (this.cur === 0 && S === 1 ? ' (empty tile in the map)' : '');
+    const bank = this.store.bank, cart = this.store.cart;
+    if (this.els.sheetNum) this.els.sheetNum.textContent = bank ? String(bank) : '';
+    this.sheetEls.forEach((el, s) => {
+      el.classList.toggle('active', s === bank);
+      el.classList.toggle('empty', s > 0 && !sheetInUse(sheetOf(cart, s)));
+      el.title = s === 0 ? 'Sheet 0: the one every game starts with'
+        : `Sheet ${s}${sheetInUse(sheetOf(cart, s)) ? '' : ' (empty)'}. Load it in your game with bank(${s})`;
+    });
     this.colorEls.forEach((el, s) => {
       el.style.background = s === 0 ? '' : this.slotColor(p, s);
       el.classList.toggle('transparent', s === 0);
