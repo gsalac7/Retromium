@@ -35,6 +35,7 @@ export const ART_SOUND = [
       ['<b>ALL COLORS</b>', 'The console\'s 32 colors. Click a color in a palette row, then click one here to change it.'],
       ['<b>FLAGS</b> (click to unfold)', '8 on/off switches per sprite, for your code to read, e.g. "this tile is solid".'],
       ['<b>ANIMATION PREVIEW</b> (click to unfold)', 'Plays the open sprite and the next ones on the sheet in a loop, so you can check a walk cycle. ONION shows the previous frame faintly while you draw.'],
+      ['<b>MORE SHEETS</b> (click to unfold)', 'For big games: 8 sheets of 256 sprites, with one on screen at a time. See the lesson <i>More than 256 sprites</i>.'],
     ]],
 
     ['h2', 'Four colors per sprite'],
@@ -164,6 +165,67 @@ spr(16 + f, x, y, { flipX: facingLeft });`],
       'Make a grass tile and a wall tile and paint a room with them in the MAP tab. Do they repeat nicely?',
       'Recolor your character with two other palettes for enemies.',
       'Look at the tutorial carts\' sprites in the SPRITES tab and copy one pixel by pixel. Copying is how everyone learns.',
+    ]],
+  ]),
+
+  // -------------------------------------------------------------------
+  lesson('a-sheets', 'More than 256 sprites: sheets and bank()', 'Big games need more tiles than one sheet holds. Swap in a new sheet for each area, the way real handhelds did.', [
+    ['h1', 'More than 256 sprites'],
+    ['p', 'One sheet holds 256 sprites. That\'s plenty for a small game, but a bigger one with a town, a forest, a cave and a castle soon runs out. Retromium gives every cart <b>8 sheets</b> (0 to 7). Only <b>one is on screen at a time</b>, and your game swaps in another with <code>bank()</code>.'],
+
+    ['h2', 'How real handhelds did it'],
+    ['p', 'Old handhelds had two kinds of memory for pictures:'],
+    ['table', [
+      ['Memory', 'On a real handheld', 'In Retromium'],
+      ['<b>Video memory</b>', 'A tiny chip the screen draws from. It held a few hundred tiles, no more.', 'The sheet on screen: 256 sprites. <code>spr()</code>, <code>map()</code> and <code>fget()</code> all use it.'],
+      ['<b>The cartridge</b>', 'Much bigger. It held every tile in the game, but the screen couldn\'t draw from it directly.', 'All 8 sheets, saved in your cart.'],
+    ]],
+    ['p', 'When the hero walked into a cave, the game copied the cave tiles from the cartridge into video memory. That\'s why the screen often went dark for a moment between areas: the game was loading the new tiles. <code>bank(n)</code> does the same thing: it copies sheet <code>n</code> onto the screen\'s sheet.'],
+
+    ['h2', 'Drawing on another sheet'],
+    ['ul', [
+      'In the SPRITES tab, unfold <b>MORE SHEETS</b> under the sheet. Faded buttons are empty sheets.',
+      'Click a sheet number. The SHEET title shows which one you\'re on, and everything you draw goes on that sheet.',
+      'The <b>MAP tab shows the open sheet too</b>, so you can paint your cave with cave tiles. Its tile label says <b>SHEET 2</b> while sheet 2 is open.',
+    ]],
+    ['tip', 'The map only stores tile <b>numbers</b>. Tile 40 might be grass on sheet 0 and a rock wall on sheet 2. Which one you see depends on the sheet that\'s loaded. So give each area its own part of the map, and remember which sheet it uses.'],
+
+    ['h2', 'Swapping sheets in code'],
+    ['p', 'Every game starts on sheet 0. Call <code>bank(n)</code> when the player enters a new area. A fade hides the swap, just like on the real thing:'],
+    ['code', `const cave = {
+  init() {
+    bank(2);              // load the cave tiles (sheet 2)
+  },
+  draw() {
+    cls(0);
+    map(64, 0, 0, 0);     // the cave is in the right half of the map
+    spr(1, hero.x, hero.y);
+  },
+};
+
+// when the hero steps on the cave door:
+scene(cave, "fade");`],
+    ['p', '<code>bank()</code> with nothing in the brackets says which sheet was loaded last, if you need to check.'],
+
+    ['h2', 'Keep your hero on every sheet'],
+    ['p', 'If <code>bank(2)</code> swapped all 256 sprites, you\'d need a copy of your hero, coins and hearts on every sheet. Instead, give it a range: <code>bank(2, 64, 255)</code> swaps <b>only sprites 64 to 255</b> and leaves 0 to 63 alone. A good plan for a big game:'],
+    ['table', [
+      ['Sprites', 'What goes there', 'Which sheet'],
+      ['<b>0-63</b>', 'The hero, items, hearts, letters: things every area needs', 'Sheet 0 only'],
+      ['<b>64-255</b>', 'The tiles and enemies of one area', 'A different sheet for each area'],
+    ]],
+    ['code', `bank(0);            // the town: everything from sheet 0
+bank(2, 64, 255);   // the cave: same hero, cave scenery
+bank(3, 64, 255);   // the castle: same hero, castle scenery`],
+    ['p', 'Real games did this too. The hero\'s tiles stayed in video memory the whole game while the scenery around them changed.'],
+
+    ['h2', 'Good to know'],
+    ['ul', [
+      '<b>Flags come with the sheet.</b> A tile can be solid on one sheet and not on another. If your game changed a flag with <code>fset()</code>, loading the sheet again puts back the flags you set in the SPRITES tab.',
+      '<b>Palettes are shared.</b> All 8 sheets use the same 8 palettes, so <code>setpal()</code> changes colors on every sheet.',
+      '<b>Swapping is fast</b> (about 17,000 numbers copied), but it belongs at a door or a scene change, not in the middle of drawing.',
+      '<b>Empty sheets can\'t be loaded.</b> <code>bank(5)</code> on a sheet you never drew on stops the game with a message saying so.',
+      '<b>Small games don\'t need this at all.</b> If your game fits on one sheet, never call <code>bank()</code> and nothing changes.',
     ]],
   ]),
 

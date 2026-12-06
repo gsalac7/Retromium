@@ -7,7 +7,7 @@
 // =====================================================================
 
 import {
-  SPRITE_COUNT, MAP_W, MAP_H, DEFAULT_PALETTES, PATTERN_COUNT, PATTERN_ROWS, CELL_BYTES, CHANNELS, SONG_COUNT, DEFAULT_WAVE,
+  SPRITE_COUNT, BANK_COUNT, MAP_W, MAP_H, DEFAULT_PALETTES, PATTERN_COUNT, PATTERN_ROWS, CELL_BYTES, CHANNELS, SONG_COUNT, DEFAULT_WAVE,
   SFX_COUNT, SFX_STEPS, SFX_PITCHES, SFX_INSTRUMENTS, newSfx,
 } from './console/specs.js';
 
@@ -15,7 +15,8 @@ const PATTERN_BYTES = PATTERN_COUNT * CHANNELS * PATTERN_ROWS * CELL_BYTES;
 export const newSong = () => ({ bpm: 120, loop: true, order: [0] });
 
 export const CART_FORMAT = 'retromium-cart';
-export const CART_VERSION = 1;
+// Version 2 added sprite banks (extra sheets). Version 1 carts still open: they just have none.
+export const CART_VERSION = 2;
 const STORAGE_KEY = 'retromium.cart';
 
 export const STARTER_CODE = `// My new Retromium game!
@@ -57,8 +58,40 @@ export function emptyCart(name = 'untitled') {
     songs: Array.from({ length: SONG_COUNT }, newSong),
     waveform: DEFAULT_WAVE.slice(),              // the wave channel's shape
     sfx: Array.from({ length: SFX_COUNT }, newSfx), // sound effects (see specs.js)
+    // Sheets 1-7 for bank(n) (sheet 0 is sprites/flags/spritePal above). null = not used yet.
+    banks: new Array(BANK_COUNT - 1).fill(null),
   };
 }
+
+// ---------- sprite banks ----------
+// A "sheet" is one bank's worth of tile data: pixels, flags and each sprite's palette.
+// Sheet 0 lives directly on the cart (so carts from before banks need no changes);
+// sheets 1-7 live in cart.banks. Each sheet is stored exactly once: sheetOf() is
+// the one place that knows where to find it.
+
+/** A blank sheet of 256 sprites. */
+export const emptySheet = () => ({
+  sprites: new Uint8Array(SPRITE_COUNT * 64),
+  flags: new Uint8Array(SPRITE_COUNT),
+  spritePal: new Uint8Array(SPRITE_COUNT),
+});
+
+/** Sheet n of a cart ({ sprites, flags, spritePal }), or null if it isn't used yet. */
+export function sheetOf(cart, n) {
+  if (n === 0) return cart;
+  return cart.banks?.[n - 1] ?? null;
+}
+
+/** Sheet n of a cart, created blank if it didn't exist yet (for editors and demo carts). */
+export function useSheet(cart, n) {
+  if (!(n >= 0 && n < BANK_COUNT)) throw new Error(`There are only ${BANK_COUNT} sheets (0-${BANK_COUNT - 1}), not ${n}.`);
+  if (n === 0) return cart;
+  if (!cart.banks) cart.banks = new Array(BANK_COUNT - 1).fill(null);
+  return (cart.banks[n - 1] ??= emptySheet());
+}
+
+/** Does a sheet hold anything at all? Blank sheets aren't saved. */
+export const sheetInUse = (sheet) => !!sheet && (sheet.sprites.some((v) => v) || sheet.flags.some((v) => v) || sheet.spritePal.some((v) => v));
 
 // ---------- packing helpers ----------
 const digits = (arr) => Array.from(arr).join('');
@@ -94,6 +127,10 @@ export function toJSON(cart) {
     waveform: cart.waveform,
     // each effect: speed, instrument, length, then pitches and volumes as hex strings
     sfx: cart.sfx.map((f) => [f.speed, f.inst, f.len, hex(f.pitch), hex(f.vol)]),
+    // extra sheets, packed like sheet 0; left out entirely when a cart has none (smaller files)
+    ...(cart.banks?.some(sheetInUse) ? {
+      banks: cart.banks.map((b) => (sheetInUse(b) ? { sprites: digits(b.sprites), flags: hex(b.flags), spritePal: digits(b.spritePal) } : null)),
+    } : {}),
   };
 }
 
@@ -133,6 +170,18 @@ export function fromJSON(obj) {
   }
   if (Array.isArray(obj.sfx)) cart.sfx = cart.sfx.map((def, i) => (obj.sfx[i] ? sfxFromJSON(obj.sfx[i]) : def));
   if (Array.isArray(obj.waveform) && obj.waveform.length === 32) cart.waveform = obj.waveform.map((v) => Math.min(15, Math.max(0, v | 0)));
+  // sprite banks arrived in version 2; older carts have only sheet 0
+  if (Array.isArray(obj.banks)) {
+    cart.banks = cart.banks.map((_, i) => {
+      const b = obj.banks[i];
+      if (!b) return null;
+      return {
+        sprites: unpackDigits(b.sprites || '', SPRITE_COUNT * 64),
+        flags: unpackHex(b.flags || '', SPRITE_COUNT),
+        spritePal: unpackDigits(b.spritePal || '', SPRITE_COUNT),
+      };
+    });
+  }
   return cart;
 }
 

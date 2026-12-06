@@ -13,7 +13,7 @@
 // =====================================================================
 
 import { explainError } from '../help/errors.js';
-import { SCREEN_W, SCREEN_H, FPS } from './specs.js';
+import { SCREEN_W, SCREEN_H, FPS, SPRITE_COUNT, BANK_COUNT } from './specs.js';
 import { Juice } from './juice.js';
 import { collisionApi } from './collide.js';
 import { Dialog } from './dialog.js';
@@ -46,6 +46,17 @@ export function cartToRam(cart) {
     sfx: cart.sfx ? cart.sfx.map((f) => ({ ...f, pitch: f.pitch.slice(), vol: f.vol.slice() })) : [],
     name: cart.name || 'untitled',
   };
+}
+
+// The cart's extra sheets (1-7) as they were at power-on. They stay on the
+// "cartridge": bank(n) copies one into the live sheet, the way old consoles
+// copied tiles from ROM into video memory. (This file can't import cart.js:
+// published games bundle only the console files.)
+function copyBanks(cart) {
+  return Array.from({ length: BANK_COUNT - 1 }, (_, i) => {
+    const b = cart.banks?.[i];
+    return b ? { sprites: b.sprites.slice(), flags: b.flags.slice(), spritePal: b.spritePal.slice() } : null;
+  });
 }
 
 // save() / load() keep data between play sessions. In a browser that's
@@ -82,6 +93,10 @@ export class Runtime {
     this.stop();
     this.ram = cartToRam(cart);
     this.rom = cartToRam(cart);   // the cart as it was at power-on: live edits are compared with this
+    this.rom.banks = copyBanks(cart);
+    this.bankNow = 0;
+    // which sheet each live sprite was copied from, so live edits reach the right ones
+    this.liveSheet = new Uint8Array(SPRITE_COUNT);
     this.musicNow = -1;
     this.code = cart.code;
     this.gfx.ram = this.ram;
@@ -172,11 +187,28 @@ export class Runtime {
   syncAssets(cart) {
     if (!this.running || !this.rom) return;
     const fresh = cartToRam(cart);
-    for (const k of ['sprites', 'flags', 'spritePal', 'palettes', 'map', 'mapTop']) {
+    for (const k of ['palettes', 'map', 'mapTop']) {
       const src = fresh[k], rom = this.rom[k], ram = this.ram[k];
       if (!src || !rom || !ram || src.length !== rom.length) continue;
       for (let i = 0; i < src.length; i++) {
         if (src[i] !== rom[i]) { ram[i] = src[i]; rom[i] = src[i]; }
+      }
+    }
+    // Sprites: every sheet's stored copy is kept up to date (so a later bank(n) gets
+    // your newest art), but only sprites copied from that sheet change on screen now.
+    const freshBanks = copyBanks(cart);
+    for (let s = 0; s < BANK_COUNT; s++) {
+      const src = s === 0 ? fresh : freshBanks[s - 1];
+      if (!src) continue;
+      if (s > 0 && !this.rom.banks[s - 1]) { this.rom.banks[s - 1] = src; continue; } // a sheet started while playing
+      const rom = s === 0 ? this.rom : this.rom.banks[s - 1];
+      for (const k of ['sprites', 'flags', 'spritePal']) {
+        const shift = k === 'sprites' ? 6 : 0;   // 64 pixels per sprite, one flag/palette byte per sprite
+        for (let i = 0; i < src[k].length; i++) {
+          if (src[k][i] === rom[k][i]) continue;
+          rom[k][i] = src[k][i];
+          if (this.liveSheet[i >> shift] === s) this.ram[k][i] = src[k][i];
+        }
       }
     }
     this.ram.sfx = fresh.sfx;
@@ -339,6 +371,33 @@ export class Runtime {
     g.camera(cx, cy);
   }
 
+  // ---- sprite banks ----
+
+  /**
+   * bank(n): copy sheet n from the cart into the live sheet. bank(n, first, last)
+   * copies only sprites first..last, so the hero can stay put while the scenery
+   * changes. bank() says which sheet was loaded last.
+   * Flags the game changed with fset() go back to the cart's values, just like
+   * reloading tiles from a real cartridge.
+   */
+  _bank(n, first = 0, last = SPRITE_COUNT - 1) {
+    if (n === undefined) return this.bankNow;
+    if (!Number.isInteger(n) || n < 0 || n >= BANK_COUNT) {
+      throw new Error(`bank(${n}): there are only ${BANK_COUNT} sheets, numbered 0-${BANK_COUNT - 1}`);
+    }
+    const src = n === 0 ? this.rom : this.rom.banks[n - 1];
+    if (!src) throw new Error(`bank(${n}): sheet ${n} is empty. Draw on it in the SPRITES tab first.`);
+    first = Math.max(0, Math.floor(first));
+    last = Math.min(SPRITE_COUNT - 1, Math.floor(last));
+    if (first > last) throw new Error(`bank(${n}, ${first}, ${last}): the first sprite must come before the last one`);
+    // Three quick block copies (about 17 KB in all): cheap enough for any scene change.
+    this.ram.sprites.set(src.sprites.subarray(first * 64, (last + 1) * 64), first * 64);
+    this.ram.flags.set(src.flags.subarray(first, last + 1), first);
+    this.ram.spritePal.set(src.spritePal.subarray(first, last + 1), first);
+    this.liveSheet.fill(n, first, last + 1);
+    this.bankNow = n;
+  }
+
   // Particles, tweens and shake move on by one frame; then() callbacks of finished tweens run.
   _juiceStep() {
     for (const then of this.juice.step()) if (!this._run(then)) return false;
@@ -377,6 +436,7 @@ export class Runtime {
     for (const f of SOUND_FUNCS) api[f] = snd[f].bind(snd);
     for (const f of JUICE_FUNCS) api[f] = this.juice[f].bind(this.juice);
     api.scene = (obj, how) => this._scene(obj, how);
+    api.bank = (n, first, last) => this._bank(n, first, last);
     Object.assign(api, {
       // music(n) plays song n from the MUSIC tab; music() or music(-1) stops it
       music: (n = -1) => {

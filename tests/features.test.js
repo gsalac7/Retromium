@@ -2,13 +2,13 @@
 // save()/load(), the debugger hooks, screen filters and cartridge PNGs.
 // Run with: npm test
 import assert from 'node:assert/strict';
-import { emptyCart, toJSON, fromJSON } from '../src/cart.js';
+import { emptyCart, toJSON, fromJSON, sheetOf, useSheet, CART_VERSION } from '../src/cart.js';
 import { addChunk, findChunk, crc32, embedCart, extractCart } from '../src/cart-png.js';
 import { presetSfx, SFX_PRESETS } from '../src/editors/sfx-editor.js';
 import { Gfx } from '../src/console/gfx.js';
 import { Input } from '../src/console/input.js';
 import { Runtime } from '../src/console/runtime.js';
-import { SFX_COUNT } from '../src/console/specs.js';
+import { SFX_COUNT, BANK_COUNT } from '../src/console/specs.js';
 import { encodeCart, decodeCart, shareLink, linkedCartText, isPublicPage, PUBLIC_URL } from '../src/share.js';
 import { LESSONS as SHARE_LESSONS } from '../src/tutorials/index.js';
 import { Harness } from '../src/help/checker.js';
@@ -828,7 +828,7 @@ globalThis.cancelAnimationFrame = () => {};
   assert.equal(cart.sprites[3 * 64 + 5], 0);
   assert.equal(cart.map[130], 7, 'the map is untouched');
   assert.ok(cart.code.endsWith('// hello'), 'so is the code');
-  assert.deepEqual(restored.pop(), { kind: 'sprites', focus: { sprite: 3 } }, 'the sprite editor is told which sprite to show');
+  assert.deepEqual(restored.pop(), { kind: 'sprites', focus: { sprite: 3, bank: 0 } }, 'the sprite editor is told which sprite (and sheet) to show');
   h.redo('sprites');
   assert.equal(cart.sprites[3 * 64 + 5], 2);
 
@@ -882,6 +882,109 @@ globalThis.cancelAnimationFrame = () => {};
   assert.equal(h.steps.length, 0);
   assert.equal(h.undo(), null);
   console.log('✓ history: per-tab undo/redo, going back and forward, step names');
+
+  // ---- sprite sheets in the editors: the open sheet, and undo on it ----
+  const sc = store.cart;
+  const sheetSteps = h.steps.length;
+  store.setBank(2);
+  store.changed('sprites'); h.checkpoint();
+  assert.equal(h.steps.length, sheetSteps, 'just opening an empty sheet is not an undo step');
+  assert.equal(toJSON(sc).banks, undefined, '...and a blank sheet is not saved');
+  const view = store.sheet;
+  view.sprites[7 * 64] = 3;                  // draw on sheet 2 through the open-sheet view
+  view.flags[7] = 1;
+  assert.equal(sc.banks[1].sprites[7 * 64], 3, 'the view writes to sheet 2');
+  assert.equal(sc.sprites[7 * 64], 0, 'sheet 0 is untouched');
+  assert.equal(view.palettes, sc.palettes, 'every sheet shares the palettes');
+  store.changed('sprites'); h.checkpoint();
+  assert.equal(h.steps.at(-1).label, 'Sheet 2: Sprite 7');
+  const sheet2 = sc.banks[1].sprites;
+  store.setBank(0);
+  h.undo('sprites');
+  assert.equal(sc.banks[1].sprites[7 * 64], 0, 'undo cleared the drawing on sheet 2');
+  assert.equal(sc.banks[1].sprites, sheet2, 'in place, so an editor showing sheet 2 keeps working');
+  assert.deepEqual(restored.pop().focus, { sprite: 7, bank: 2 }, 'undo says which sheet to show');
+  h.redo('sprites');
+  assert.equal(sc.banks[1].flags[7], 1);
+  store.replace(emptyCart());
+  assert.equal(store.bank, 0, 'opening another game goes back to sheet 0');
+  console.log('✓ sprite sheets in the editors: the open sheet, undo labels and focus');
+}
+
+// ---------- sprite banks: extra sheets in the cart, swapped in with bank() ----------
+{
+  // the cart format: only sheets in use are saved; old carts open with none
+  const cart = emptyCart('banks');
+  assert.equal(toJSON(cart).banks, undefined, 'a cart with only sheet 0 saves no banks');
+  cart.sprites[0] = 1;                       // sheet 0, sprite 0: the hero
+  cart.flags[40] = 1;                        // sheet 0, tile 40: a solid wall
+  const cave = useSheet(cart, 3);
+  cave.sprites[0] = 2;                       // sheet 3, sprite 0
+  cave.sprites[40 * 64] = 3;                 // sheet 3, tile 40: rock
+  cave.flags[40] = 2;
+  cave.spritePal[40] = 5;
+  useSheet(cart, 7).sprites[255 * 64 + 63] = 1;   // the very last pixel of the last sheet
+  useSheet(cart, 5);                         // created but left blank: not saved
+  const saved = toJSON(cart);
+  assert.equal(saved.version, CART_VERSION);
+  assert.deepEqual(saved.banks.map((b) => !!b), [false, false, true, false, false, false, true]);
+  const back = fromJSON(JSON.parse(JSON.stringify(saved)));
+  assert.deepEqual([...back.banks[2].sprites], [...cave.sprites]);
+  assert.equal(back.banks[2].flags[40], 2);
+  assert.equal(back.banks[2].spritePal[40], 5);
+  assert.equal(back.banks[6].sprites[255 * 64 + 63], 1);
+  assert.equal(back.banks[4], null);
+  assert.equal(sheetOf(back, 0), back);
+  assert.equal(sheetOf(back, 2), null);
+  assert.throws(() => useSheet(back, 8), /only 8 sheets/);
+  const old = { ...saved, version: 1 };
+  delete old.banks;
+  assert.deepEqual(fromJSON(old).banks, new Array(BANK_COUNT - 1).fill(null), 'version 1 carts open with no extra sheets');
+  assert.throws(() => fromJSON({ ...saved, version: CART_VERSION + 1 }), /newer version/);
+  // share links carry the banks too
+  assert.equal((await decodeCart(await encodeCart(cart))).banks[2].sprites[40 * 64], 3);
+
+  // the runtime: bank() copies a sheet into the live one
+  const quiet = { sound() {}, play() {}, quiet() {}, wave() {}, playSfx() {}, playMusic() {}, stopMusic() {} };
+  const errors = [];
+  cart.code = 'function draw() { cls(0); }';
+  const rt = new Runtime({ gfx: new Gfx(), input: new Input(), sound: quiet, onError: (e) => errors.push(e) });
+  assert.ok(rt.boot(cart));
+  const api = rt._api();
+  assert.equal(api.bank(), 0, 'every game starts on sheet 0');
+  api.fset(40, 0, false);                    // the game changes a flag on sheet 0...
+  api.bank(3);
+  assert.equal(api.bank(), 3);
+  assert.equal(api.sget(0, 0), 2, 'sget reads the sheet that is loaded');
+  assert.equal(api.fget(40, 1), true, 'flags come with the sheet');
+  assert.equal(rt.ram.spritePal[40], 5, 'so do sprite palettes');
+  api.bank(0);
+  assert.equal(api.fget(40, 0), true, '...and loading the sheet again restores the cart\'s flags');
+  api.bank(3, 1, 255);                       // keep the hero (sprite 0), swap the rest
+  assert.equal(api.sget(0, 0), 1, 'sprite 0 is still the hero from sheet 0');
+  assert.equal(rt.ram.sprites[40 * 64], 3, 'tile 40 is cave rock');
+  assert.throws(() => api.bank(8), /only 8 sheets/);
+  assert.throws(() => api.bank(-1), /only 8 sheets/);
+  assert.throws(() => api.bank(2), /sheet 2 is empty/);
+  assert.throws(() => api.bank(3, 10, 5), /first sprite must come before/);
+
+  // live editing: sprites change on screen only if they came from the sheet you edited
+  cart.sprites[0] = 3;                       // redraw the hero on sheet 0 (live: sprite 0 is from sheet 0)
+  cart.sprites[41 * 64] = 1;                 // and tile 41 on sheet 0 (live: tile 41 is from sheet 3)
+  cave.sprites[40 * 64] = 1;                 // and the rock on sheet 3 (live)
+  useSheet(cart, 6).sprites[0] = 2;          // and start a new sheet while playing
+  rt.syncAssets(cart);
+  assert.equal(rt.ram.sprites[0], 3);
+  assert.equal(rt.ram.sprites[41 * 64], 0, 'tile 41 on screen is still from sheet 3');
+  assert.equal(rt.ram.sprites[40 * 64], 1);
+  api.bank(0);
+  assert.equal(rt.ram.sprites[41 * 64], 1, 'the edit on sheet 0 arrives when sheet 0 is loaded');
+  api.bank(6);
+  assert.equal(api.sget(0, 0), 2, 'a sheet started while playing can be loaded');
+  assert.ok(rt.boot(cart));
+  assert.equal(rt._api().bank(), 0, 'turning it off and on starts on sheet 0 again');
+  assert.deepEqual(errors, []);
+  console.log('✓ sprite banks: saved in the cart, bank() swaps sheets, live edits reach the right sheet');
 }
 
 console.log('\nall feature tests passed');

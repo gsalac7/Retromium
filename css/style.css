@@ -243,6 +243,10 @@ body.resizing * { cursor: col-resize !important; }
 .color-slot.active { outline: 3px solid var(--accent); outline-offset: 1px; }
 .tool-row { display: flex; flex-wrap: wrap; gap: 4px; max-width: 262px; }
 .flags { display: flex; gap: 4px; }
+/* MORE SHEETS: one button per sprite sheet; empty sheets look faded */
+.sheet-btns { display: flex; gap: 4px; }
+.sheet-btn { min-width: 30px; }
+.sheet-btn.empty:not(.active) { opacity: 0.5; }
 .flag {
   width: 28px; height: 28px; border: 2px solid var(--line); background: var(--panel-2);
   font-family: var(--pixel); font-size-adjust: var(--pixel-adjust); font-size: 8px; color: var(--dim); cursor: pointer; position: relative;

@@ -19,6 +19,13 @@ export const TILE = 8;
 export const SPRITE_COUNT = 256;
 export const SHEET_COLS = 16; // the sprite sheet is a 16x16 grid of sprites
 
+// Sprite banks: a cart can hold several sheets, but only ONE is "live" at a time.
+// Real handhelds worked like this. Video memory held a few hundred tiles; the
+// cartridge held many more, and the game copied in a new set for each town or
+// dungeon. bank(n) does the same: sheet n is copied into the live sheet.
+// Sheet 0 is the one every game starts with.
+export const BANK_COUNT = 8;
+
 // Palettes: 8 palettes of 4 colors each. A palette slot doesn't hold a
 // color directly. It holds an index into the MASTER_PALETTE below.
 // Slot 0 is transparent when drawing sprites and map tiles.

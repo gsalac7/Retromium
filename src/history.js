@@ -19,11 +19,12 @@
 // =====================================================================
 
 import { SPRITE_COUNT, PATTERN_COUNT, MAP_W } from './console/specs.js';
+import { emptySheet, sheetInUse } from './cart.js';
 
 /** The parts of the cart that each kind of change touches. */
 export const PARTS = {
   code: ['code'],
-  sprites: ['sprites', 'flags', 'spritePal', 'palettes'],
+  sprites: ['sprites', 'flags', 'spritePal', 'palettes', 'banks'],   // banks: sheets 1-7
   map: ['map', 'mapTop'],
   sfx: ['sfx'],
   music: ['patterns', 'songs', 'waveform'],
@@ -51,15 +52,42 @@ function same(a, b) {
     for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
     return true;
   }
+  if (isSheet(a) && isSheet(b)) return same(a.sprites, b.sprites) && same(a.flags, b.flags) && same(a.spritePal, b.spritePal);
+  // lists of sheets (banks): compare sheet by sheet instead of turning ~120 KB into text
+  if (Array.isArray(a) && Array.isArray(b) && [...a, ...b].some(isSheet)) return a.length === b.length && a.every((v, i) => same(v, b[i]));
   return JSON.stringify(a) === JSON.stringify(b);
+}
+const isSheet = (v) => !!v && isTyped(v.sprites);
+
+// Put sheets 1-7 back in place: arrays that exist are refilled rather than replaced,
+// so an editor showing that sheet keeps working. (null in a snapshot = blank sheet.)
+function restoreBanks(cart, banks = []) {
+  if (!cart.banks) cart.banks = [];
+  banks.forEach((saved, i) => {
+    const live = cart.banks[i];
+    if (!live) { cart.banks[i] = saved ? copy(saved) : null; return; }
+    for (const k of ['sprites', 'flags', 'spritePal']) {
+      if (saved) live[k].set(saved[k]);
+      else live[k].fill(0);
+    }
+  });
 }
 
 /** A copy of one kind's parts of the cart: { sprites: Uint8Array, flags: ..., ... } */
 export function take(cart, kind) {
   const out = {};
-  for (const k of PARTS[kind]) out[k] = copy(cart[k]);
+  for (const k of PARTS[kind]) {
+    // A blank sheet counts as no sheet: just opening sheet 3 in the editor (which
+    // makes an empty one) isn't a change worth an undo step.
+    if (k === 'banks') out[k] = (cart.banks || []).map((b) => (sheetInUse(b) ? copy(b) : null));
+    else out[k] = copy(cart[k]);
+  }
   return out;
 }
+
+// Sheet n of a snapshot (0 = the cart's own sprites), blank if it doesn't exist.
+const snapSheet = (snap, n) => (n === 0 ? snap : snap.banks?.[n - 1]) ?? BLANK;
+const BLANK = emptySheet();
 const sameState = (a, b, kind) => PARTS[kind].every((k) => same(a[k], b[k]));
 
 // "1, 4, 9" or "3-18" or "18 sprites"
@@ -83,16 +111,23 @@ export function describe(kind, before, after) {
     return { label: (first === last ? `Code: line ${first}` : `Code: lines ${first}-${last}`) + what, focus: { line: first } };
   }
   if (kind === 'sprites') {
-    const changed = [];
-    let flagsOnly = true;
-    for (let n = 0; n < SPRITE_COUNT; n++) {
-      let px = false;
-      for (let i = n * 64; i < n * 64 + 64 && !px; i++) if (before.sprites[i] !== after.sprites[i]) px = true;
-      const other = before.flags[n] !== after.flags[n] || before.spritePal[n] !== after.spritePal[n];
-      if (px || other) { changed.push(n); if (px || before.spritePal[n] !== after.spritePal[n]) flagsOnly = false; }
+    // one edit only ever touches one sheet: name the first sheet that changed
+    const sheets = Math.max(before.banks?.length ?? 0, after.banks?.length ?? 0) + 1;
+    for (let s = 0; s < sheets; s++) {
+      const a = snapSheet(before, s), b = snapSheet(after, s);
+      const changed = [];
+      let flagsOnly = true;
+      for (let n = 0; n < SPRITE_COUNT; n++) {
+        let px = false;
+        for (let i = n * 64; i < n * 64 + 64 && !px; i++) if (a.sprites[i] !== b.sprites[i]) px = true;
+        const other = a.flags[n] !== b.flags[n] || a.spritePal[n] !== b.spritePal[n];
+        if (px || other) { changed.push(n); if (px || a.spritePal[n] !== b.spritePal[n]) flagsOnly = false; }
+      }
+      if (!changed.length) continue;
+      const label = listNumbers(changed, 'Sprite') + (flagsOnly ? ': flags' : '');
+      return { label: s ? `Sheet ${s}: ${label}` : label, focus: { sprite: changed[0], bank: s } };
     }
-    if (!changed.length) return { label: 'Palette colors', focus: {} };
-    return { label: listNumbers(changed, 'Sprite') + (flagsOnly ? ': flags' : ''), focus: { sprite: changed[0] } };
+    return { label: 'Palette colors', focus: {} };
   }
   if (kind === 'map') {
     let count = 0, at = null, top = false;
@@ -195,6 +230,7 @@ export class History {
     const cart = this.store.cart;
     for (const k of PARTS[kind]) {
       const v = state[k];
+      if (k === 'banks') { restoreBanks(cart, v); continue; }
       if (isTyped(v) && isTyped(cart[k]) && cart[k].length === v.length) cart[k].set(v);   // same array: editors keep working
       else if (v == null && isTyped(cart[k])) cart[k].fill(0);
       else cart[k] = copy(v);

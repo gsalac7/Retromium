@@ -11,6 +11,7 @@
 // =====================================================================
 
 import { SCREEN_W, SCREEN_H } from './console/specs.js';
+import { sheetInUse } from './cart.js';
 
 // Order matters: each file only uses names from the files before it.
 // (Paths are relative to src/. errors.js gives crashed games their friendly hints.)
@@ -61,6 +62,9 @@ export function playerHtml(cart, engineSource) {
     songs: cart.songs || [],
     waveform: cart.waveform || null,
     sfx: cart.sfx || [],
+    // extra sprite sheets for bank(n); unused ones stay null so the file stays small
+    banks: (cart.banks || []).map((b) => (sheetInUse(b)
+      ? { sprites: Array.from(b.sprites), flags: Array.from(b.flags), spritePal: Array.from(b.spritePal) } : null)),
   };
   const title = htmlSafe(cart.name.toUpperCase());
   return `<!DOCTYPE html>
@@ -103,6 +107,9 @@ const cart = {
   map: Uint8Array.from(DATA.map), mapTop: DATA.mapTop ? Uint8Array.from(DATA.mapTop) : null,
   patterns: Uint8Array.from(DATA.patterns), songs: DATA.songs, waveform: DATA.waveform,
   sfx: DATA.sfx,
+  banks: DATA.banks.map((b) => b && {
+    sprites: Uint8Array.from(b.sprites), flags: Uint8Array.from(b.flags), spritePal: Uint8Array.from(b.spritePal),
+  }),
 };
 const canvas = document.getElementById('screen');
 const gfx = new Gfx(canvas);

@@ -125,11 +125,12 @@ const codeEditor = new CodeEditor(store, {
 const spriteEditor = new SpriteEditor(store, {
   edit: $('#spr-canvas'), sheet: $('#sheet-canvas'), num: $('#spr-num'), colors: $('#spr-colors'),
   palettes: $('#palettes'), master: $('#master'), flags: $('#spr-flags'), tools: $('#spr-tools'), anim: $('#spr-anim'),
+  sheets: $('#spr-sheets'), sheetNum: $('#spr-sheet-num'),
 });
 const mapEditor = new MapEditor(store, {
   map: $('#map-canvas'), sheet: $('#map-sheet'), status: $('#map-status'), tileNum: $('#map-tile'), tools: $('#map-tools'),
   preview: $('#map-preview'), previewInfo: $('#map-preview-info'),
-  layers: $('#map-layers'), layerHint: $('#map-layer-hint'),
+  layers: $('#map-layers'), layerHint: $('#map-layer-hint'), sheetNote: $('#map-sheet-note'),
 });
 const learnPanel = new LearnPanel({
   list: $('#lesson-list'),
