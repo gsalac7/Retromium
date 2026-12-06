@@ -31,10 +31,10 @@ npm run dist         # builds installers into dist/ (for the computer you're on)
 **In the browser**: you need a local web server because the code uses ES modules, which browsers won't load from `file://`. Nothing to install:
 
 ```sh
-npm run dev          # or: python3 -m http.server 8080
+npm run dev          # a tiny server in tools/dev-server.mjs, no packages needed
 ```
 
-Then open <http://localhost:8080> in Chrome (or any modern browser).
+Then open <http://localhost:8080> in Chrome (or any modern browser). The server tells the browser to check for changed files on every reload, so edits to the code show up straight away. (Any static server works too, for example `python3 -m http.server 8080`, but the browser may then keep using old copies of files you've edited until you do a hard reload.)
 
 Releases are built by GitHub Actions: pushing a tag like `v1.0.1` builds the Mac, Windows and Linux apps and attaches them to a release ([release.yml](.github/workflows/release.yml)). Every push to `main` updates the website ([pages.yml](.github/workflows/pages.yml)).
 
