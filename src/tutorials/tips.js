@@ -41,7 +41,7 @@ function draw() {
   cls(1);
   rectfill(0, FLOOR + 8, 160, 30, 14);
   rectfill(76, y, 8, 8, 12);
-  print("PRESS A (Z) TO JUMP", 4, 4, 5);
+  print("PRESS {A} TO JUMP", 4, 4, 5);
 }`],
 
     ['h2', 'One object per thing, one list per kind'],
@@ -86,7 +86,7 @@ function draw() {
   cls(1);
   // blink: only draw on some frames while flashing
   if (flash === 0 || frame() % 2 === 0) circfill(80, 72, 10, flash > 0 ? 5 : 19);
-  print("HOLD A (Z). COOLDOWN: " + cooldown, 4, 4, 5);
+  print("HOLD {A}. COOLDOWN: " + cooldown, 4, 4, 5);
 }`],
 
     ['h2', 'More quick tips'],

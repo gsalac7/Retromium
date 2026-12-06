@@ -325,7 +325,7 @@ function draw() {
   cls(1);
   rectfill(a.x, a.y, 6, 6, 8);
   rectfill(b.x, b.y, 6, 6, 16);
-  print("HOLD RIGHT + DOWN.  Z: RESET", 2, 136, 5);
+  print("HOLD RIGHT + DOWN.  {A}: RESET", 2, 136, 5);
 }`],
     ['p', 'The fix is to <b>normalize</b>: divide the arrow by its own length, so it always has length 1 and only says which way. Then multiply by the speed you want. This turns up everywhere:'],
     ['code', `// an enemy that walks straight at the player, at exactly SPEED
@@ -377,7 +377,7 @@ function draw() {
   rectfill(0, 136, 160, 8, 15);
   for (const p of trail) pset(p.x, p.y, 20);
   circfill(x, y, 4, 12);
-  print("Z: THROW AGAIN", 2, 2, 5);
+  print("{A}: THROW AGAIN", 2, 2, 5);
 }`],
     ['p', 'Try <code>BOUNCE = 1</code> (bounces forever), <code>0.3</code> (a heavy ball) or <code>GRAVITY = 0.05</code> (the moon).'],
 

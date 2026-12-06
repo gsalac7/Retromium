@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Retromium is a retro fantasy console for **learning to make games**: a browser app (also packaged with Electron) with code, sprite, map, SFX and music editors, LEARN lessons, and 18 demo games. The people using it have usually never made a game before.
+Retromium is a retro fantasy console for **learning to make games**: a browser app (also packaged with Electron) with code, sprite, map, SFX and music editors, LEARN lessons, and 19 demo games. The people using it have usually never made a game before.
 
 ## Commands
 

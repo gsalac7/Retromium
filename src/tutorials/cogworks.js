@@ -52,7 +52,7 @@ const TOOLS = [
 // ---------- goals ----------
 const GOALS = [
   { item: IRON_ORE, n: 10, title: "DELIVER 10 IRON ORE", reward: [10, 0],
-    tip: ["PUT A DRILL ON THE GRAY ROCKS.", "X TURNS IT. ITS ARROW SHOWS", "WHERE THE ORE COMES OUT.", "LAY BELTS FROM THERE TO THE HUB."] },
+    tip: ["PUT A DRILL ON THE GRAY ROCKS.", "{B} TURNS IT. ITS ARROW SHOWS", "WHERE THE ORE COMES OUT.", "LAY BELTS FROM THERE TO THE HUB."] },
   { item: IRON, n: 10, title: "SMELT 10 IRON PLATES", reward: [15, 5],
     tip: ["A FURNACE TURNS ORE INTO PLATES.", "PUT ONE ON THE BELT, BETWEEN", "THE DRILL AND THE HUB.", "PLATES PAY FOR NEW BUILDINGS!"] },
   { item: COPPER, n: 10, title: "SMELT 10 COPPER PLATES", reward: [10, 10],
@@ -455,7 +455,7 @@ function describeHere() {
   const b = at(cur.x, cur.y);
   if (!b) {
     const o = ore[cur.y * W + cur.x];
-    return o ? ITEM_NAME[o] + ": DRILL HERE" : "Z BUILD  X TURN";
+    return o ? ITEM_NAME[o] + ": DRILL HERE" : "{A} BUILD  {B} TURN";
   }
   if (b.kind === "hub") return "HUB: BRING ITEMS HERE";
   if (b.kind === "belt") return "BELT: " + (b.item ? ITEM_NAME[b.item] : "EMPTY");
@@ -496,14 +496,14 @@ function drawGoalPanel() {
     center("YOU LIKE. HOW MANY COGS A", 66, 4);
     center("MINUTE CAN YOU MAKE?", 74, 4);
   }
-  if (timer > 20) center("Z: OK", 108, 3);
+  if (timer > 20) center("{A}: OK", 108, 3);
 }
 
 function drawMenu() {
   panel(30, 34, 100, 70, 5);
   center("FACTORY", 39, 12);
   MENU.forEach((m, i) => {
-    const text = i === 2 && confirm ? "SURE? Z AGAIN" : m;
+    const text = i === 2 && confirm ? "SURE? {A} AGAIN" : m;
     center(text, 53 + i * 10, i === menuSel ? 12 : 4);
     if (i === menuSel) print(">", 38, 53 + i * 10, 12);
   });
@@ -511,15 +511,19 @@ function drawMenu() {
 }
 
 const HELP = [
-  ["CONTROLS", "ARROWS  MOVE THE CURSOR", "Z       BUILD", "        (HOLD Z + MOVE TO DRAG)", "X       TURN", "SELECT  NEXT TOOL (SHIFT KEY)", "START   MENU + SAVE"],
+  ["CONTROLS", "{DPAD}|MOVE THE CURSOR", "{A}|BUILD", "|(HOLD {A} + MOVE TO DRAG)", "{B}|TURN", "{SELECT}|NEXT TOOL", "{START}|MENU + SAVE"],
   ["HOW THINGS FLOW", "DRILLS PUSH ORE OUT OF THEIR ARROW.", "BELTS CARRY ONE ITEM PER TILE.", "FURNACES: ORE -> PLATE", "ASSEMBLERS:", "  2 IRON + 1 COPPER -> COG", "THE HUB TAKES ANYTHING."],
 ];
 function drawHelp() {
   const page = HELP[helpPage];
   panel(4, 20, 152, 104, 5);
   center(page[0], 25, 12);
-  page.slice(1).forEach((line, i) => print(line, 10, 38 + i * 10, 4));
-  center(helpPage === 0 ? "Z: NEXT" : "Z: DONE", 116, 3);
+  page.slice(1).forEach((line, i) => {
+    const [left, right] = line.split("|");   // "button|what it does": two columns
+    print(left, 10, 38 + i * 10, 4);
+    if (right !== undefined) print(right, 42, 38 + i * 10, 4);
+  });
+  center(helpPage === 0 ? "{A}: NEXT" : "{A}: DONE", 116, 3);
 }
 
 function drawTitle() {
@@ -534,7 +538,7 @@ function drawTitle() {
   center("COGWORKS", 22, 10, 3);
   center("COGWORKS", 20, 12, 3);
   center("BUILD A FACTORY THAT RUNS ITSELF", 48, 13);
-  if (timer % 40 < 28) center("PRESS Z TO START", 120, 5);
+  if (timer % 40 < 28) center("PRESS {A} TO START", 120, 5);
   if (hasSave) center("YOUR FACTORY IS WAITING", 62, 16);
 }
 `;

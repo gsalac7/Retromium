@@ -63,7 +63,7 @@ Then come playable carts, each with a step-by-step walkthrough:
 | Thicket | Top-down explorer | map layers to hide under (`maptop()`), scenes with fades, `burst` sparks, `shake` and `tween` pop-ups |
 | Mossy Peaks | Platformer | tile collision, acceleration, coyote time, jump buffering, enemies |
 | Hollow Grove | Top-down adventure | rooms and transitions, sword hitboxes, knockback, keys and doors |
-| Emberfall | Overworld RPG | scenes, transitions, towns and a cave, dialog, random encounters, turn-based battles, levelling, scene music |
+| Emberfall | Overworld RPG | scenes, transitions, towns and a cave, dialog, random encounters, turn-based battles with animated 16×16 fighters and a 32×32 boss, action timelines, frames made by code, levelling, scene music |
 | Gloomhold | First-person 3D | raycasting: DDA, textured walls, fog, billboard sprites, a depth buffer, hitscan |
 | Bricklight | Paddle and ball | velocity, bouncing, sub-steps against tunnelling, levels from text, power-ups |
 | Tetrabyte | Falling-block puzzle | 2D grids, rotation, "does it fit?", timers, key repeat, a fair random bag |
@@ -76,7 +76,8 @@ Then come playable carts, each with a step-by-step walkthrough:
 | Cogworks | Factory automation | a simulation tick, buildings in a grid, give/accept between machines, buffers, ratios and bottlenecks |
 | Lantern Vale | Art showcase | detailed art within the limits: characters built from several palettes, 3-color shading, dithering, lighting with `pget`/`pset`, a painted parallax sky, palette cycling |
 | Kart Kid | Pseudo-3D racer | perspective projection, road segments, faked curves and hills, scaled sprites |
-| Bloomdeep | Action roguelike | random floors of rooms, a sweeping sword, items and synergies stored as data that change how the hero looks, guardians with attack phases, and unlocks saved between runs |
+| Bloomdeep | Action roguelike | random floors of rooms, four heroes whose weapons and stats are data, a sweeping sword combo, a pause screen, items and synergies stored as data that change how the hero looks, guardians with attack phases, and unlocks saved between runs |
+| Starwell | Story RPG | a long story told chapter by chapter (Chapter 1 so far): areas stored as text and written into the map with `mset()`, people and monsters drawn by code from text pictures, cutscenes written as generator scripts, story flags that change the town, a party that follows you, shops, an inn, gear, side quests, a stone-pushing puzzle, a dark cave lit by a lantern, battles where speed decides a visible turn order, weak spots that knock foes back, status effects, and a boss with phases |
 
 Every demo game uses sound effects from the SFX tab, saves its high score with `save()`/`load()`, and reports values and hitboxes to the debugger.
 
@@ -102,10 +103,11 @@ Every demo game uses sound effects from the SFX tab, saves its high score with `
 - **Effects and scenes**: one-line "juice": `burst()` for particles, `tween()` to slide values with easing (out, back, bounce, elastic…), `shake()` for screen shake. `scene(obj, "fade")` switches between a title screen, levels and game over, each with its own init/update/draw.
 - **Save data**: `save(key, value)` and `load(key, fallback)` keep high scores and progress between plays, in one slot per cart.
 - **Settings** (⚙): six app themes, separate code-editor color schemes, a choice of fonts (used for the whole app by default, for easier reading, or just for the code editor), font size, and **screen filters**: CRT scanlines, LCD with ghosting, or a pea-green 4-shade mode.
-- **The handheld**: pick a shell color, go fullscreen with ⛶ FULL, and plug in a gamepad (standard mapping, analog sticks work too).
+- **The handheld**: pick a shell color, go fullscreen with ⛶ FULL, and plug in a gamepad (standard mapping, analog sticks work too). When no game is running, the gamepad's **START** runs it, like the RUN button.
 - **Undo history across every tab**: Ctrl+Z / Ctrl+Shift+Z undo and redo in each tab (sprites, map, SFX, music; the code editor has its own too). The **HISTORY** button lists every change in every tab, newest first ("Sprite 12", "Map: 40 tiles", "Code: lines 8-10"); click one to go back to it, and click forward again if you change your mind.
 - **Colored code in lessons**: every code example in LEARN uses the CODE tab's editor, with the same syntax colors, function hints and VIM keys (when VIM is on).
 - **Shortcuts for less code**: `move(obj, dx, dy)` moves something and stops it at walls (tiles with flag 0), telling you if it landed; `overlap(a, b)` says whether two things touch; `solid(x, y)` checks for a wall; `anim([1, 2, 3], 8)` picks the animation frame; `say("Hi!", "Owl")` opens an RPG text box that types out and pauses the game until it's read. Each has runnable examples in LEARN → BASICS → *Shortcuts: less code*.
+- **Prompts that match the controller**: write `"PRESS {A}"` and the game shows **Z** to keyboard players and an **A button** icon to gamepad (and touch) players, switching whenever they do. `{B}`, `{DPAD}`, `{START}` and `{SELECT}` work too, in `print()`, `say()` and `textw()`. Every game in LEARN uses them.
 - **Two players**: `btn("left", 2)` reads player 2 (W A S D, Q, E on the keyboard, or a second gamepad). The game only takes keys after you click it ("CLICK TO PLAY"), so typing in the editor never moves anyone.
 - **LIVE editing** (⚡ LIVE, on by default): change code, sprites, the map, sound effects or music while the game runs and see it right away, without restarting. The game keeps its variables (only the ones whose `= ...` you changed, and `const`s, take new values), map tiles the game changed with `mset` stay changed, and half-typed code waits until it compiles. RUN starts fresh.
 - **Resizable layout**: drag the bars between areas to make the game screen bigger or smaller, the cheat sheet wider, or the LEARN list wider. Sizes are remembered; double-click a bar to reset it.
@@ -199,7 +201,7 @@ Key ideas, in the order worth reading them:
 - [x] SFX editor: draw pitch/volume envelopes
 - [x] Syntax highlighting and Vim mode in the code editor
 - [x] Publish a game as a single standalone HTML file
-- [x] Tutorial carts with built-in lessons (18 games, plus Basics, Tips, Art & Sound and Under the Hood tracks)
+- [x] Tutorial carts with built-in lessons (19 games, plus Basics, Tips, Art & Sound and Under the Hood tracks)
 - [x] Themes, readable app-wide fonts, gamepads, fullscreen
 - [x] Carts as PNG "cartridge labels" with the data hidden inside
 - [x] Bigger sprite selections (2×2, 4×4) in the sprite editor
@@ -211,4 +213,5 @@ Key ideas, in the order worth reading them:
 - [x] Desktop app (Electron) for Mac, Windows and Linux
 - [x] Map layers, particles, tweens, screen shake and scenes
 - [x] Starter templates and a MY GAMES shelf
+- [ ] Starwell chapters 2-8 (the plan is in [docs/starwell-design.md](docs/starwell-design.md))
 - [ ] Per-tile palette override

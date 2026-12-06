@@ -357,7 +357,7 @@ function draw() {
   print("LIVES " + lives, 120, 4, 8);
   if (over) {
     print("GAME OVER", 44, 56, 8, 2);
-    print("PRESS Z TO PLAY AGAIN", 38, 76, 5);
+    print("PRESS {A} TO PLAY AGAIN", 38, 76, 5);
   }
 }
 `;

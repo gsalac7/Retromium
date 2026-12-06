@@ -223,7 +223,7 @@ function draw() {
   cls(18);
   rectfill(0, 108, 160, 36, 15);
   rectfill(76, y, 8, 8, 8);
-  print("Z TO JUMP", 62, 4, 5);
+  print("{A} TO JUMP", 62, 4, 5);
 }`],
 
     ['h2', 'Speeding up and slowing down'],
@@ -358,7 +358,7 @@ if (state === "ready") {
 
 const title = {
   update() { if (btnp("a")) scene(playing, "fade"); },
-  draw() { cls(1); print("MY GAME", 66, 50, 12); print("PRESS Z", 66, 80, 5); },
+  draw() { cls(1); print("MY GAME", 66, 50, 12); print("PRESS {A}", 66, 80, 5); },
 };
 
 const playing = {
@@ -374,7 +374,7 @@ const playing = {
 
 const gameOver = {
   update() { if (btnp("a")) scene(title, "fade"); },
-  draw() { cls(22); print("THE END. Z = AGAIN", 44, 70, 5); },
+  draw() { cls(22); print("THE END. {A} = AGAIN", 44, 70, 5); },
 };
 
 function init() { scene(title); }   // start on the title screen`],
@@ -434,7 +434,7 @@ function update() {
 function draw() {
   cls(0);
   rectfill(box.x, box.y, 16, 16, 8);
-  print("ARROWS: SLIDE  Z: BOOM", 4, 4, 5);
+  print("{DPAD}: SLIDE  {A}: BOOM", 4, 4, 5);
 }`],
     ['p', '<code>tween(thing, { x: 124 }, 30, "back")</code> means: over 30 frames, change <code>thing.x</code> to 124. The last word is the <b>ease</b>, the way it moves:'],
     ['table', [
@@ -586,7 +586,7 @@ function draw() {
   cls(1);
   rectfill(owl.x, owl.y, 8, 8, 10);
   rectfill(p.x, p.y, 8, 8, 8);
-  if (!talking()) print("WALK TO THE OWL, PRESS Z", 30, 20, 5);
+  if (!talking()) print("WALK TO THE OWL, PRESS {A}", 30, 20, 5);
 }`],
     ['table', [
       ['Option', 'What it does'],
@@ -597,6 +597,26 @@ function draw() {
     ]],
     ['p', '<code>talking()</code> is true while a box is open. Use it in <code>draw()</code> to hide things that would get in the way, like the score or a hint.'],
     ['tip', 'Put a <code>\\n</code> in the text to start a new line.'],
+
+    ['h2', '{A} in text: prompts that match the controller'],
+    ['p', 'Write a button in curly brackets inside any text, and the console shows it the way the player is playing. On the keyboard <code>"PRESS {A}"</code> says <b>PRESS Z</b>; pick up a gamepad (or tap the on-screen buttons) and it shows a little <b>A button</b> instead. It switches by itself, whenever the player changes.'],
+    ['table', [
+      ['Write', 'Keyboard shows', 'Gamepad shows'],
+      ['<code>{A}</code>', 'Z', 'an A button'],
+      ['<code>{B}</code>', 'X', 'a B button'],
+      ['<code>{DPAD}</code>', 'ARROWS', 'a d-pad'],
+      ['<code>{START}</code>', 'ENTER', 'START'],
+      ['<code>{SELECT}</code>', 'SHIFT', 'SELECT'],
+    ]],
+    ['try', `function draw() {
+  cls(1);
+  print("PRESS {A} TO JUMP", 4, 40, 5);
+  print("{B}: RUN   {DPAD}: MOVE", 4, 56, 12);
+  print("{START}: PAUSE", 4, 72, 3);
+  // Plug in a gamepad (or tap the A and B buttons under the screen) and press a button.
+  // Then press a key. The prompts change to match.
+}`],
+    ['tip', 'It works in <code>print()</code>, <code>say()</code> and <code>textw()</code>, so centered text stays centered. Every game in LEARN uses it.'],
 
     ['h2', 'btn(b, 2): two players'],
     ['p', 'Two people can share one keyboard. Add a <b>2</b> to read player 2\'s buttons: <code>btn("left", 2)</code>, <code>btnp("a", 2)</code>. Plain <code>btn("left")</code> is still player 1.'],

@@ -84,13 +84,46 @@ const SOURCE = {
   '~': '000 001 111 100 000',
 };
 
+// Gamepad button icons. They are wider than letters, and the A and B
+// buttons are drawn "inverted": a filled pill with the letter cut out,
+// so the background shows through it like a real button's label.
+// They live on unused character codes (the Unicode "private use" area).
+const ICON_A = '\uE000', ICON_B = '\uE001', ICON_DPAD = '\uE002';
+SOURCE[ICON_A] = '0110110 1101011 1100011 1101011 0101010';
+SOURCE[ICON_B] = '0100110 1101011 1100111 1101011 0100110';
+SOURCE[ICON_DPAD] = '00100 00100 11011 00100 00100';
+
 // Convert the readable strings above into arrays of 0/1, once, at startup.
+// A glyph's width is the length of its first row (3 for letters).
 const GLYPHS = new Map();
 for (const [ch, bits] of Object.entries(SOURCE)) {
-  GLYPHS.set(ch, Uint8Array.from(bits.replace(/ /g, ''), (b) => (b === '1' ? 1 : 0)));
+  const rows = bits.split(' ');
+  const pixels = Uint8Array.from(rows.join(''), (b) => (b === '1' ? 1 : 0));
+  pixels.w = rows[0].length;
+  GLYPHS.set(ch, pixels);
 }
 
-/** Returns the 15 pixels (row by row) for a character; unknown characters become '?'. */
+/** Returns the pixels (row by row) for a character; unknown characters become '?'. Its width is .w */
 export function glyph(ch) {
   return GLYPHS.get(ch) || GLYPHS.get(ch.toUpperCase()) || GLYPHS.get('?');
+}
+
+// ---------------------------------------------------------------------
+//  Button words: print("PRESS {A}") shows "PRESS Z" to someone playing
+//  on the keyboard, and a picture of the A button to someone holding a
+//  gamepad (or tapping the on-screen buttons). The console remembers
+//  which one the player touched last.
+// ---------------------------------------------------------------------
+const BUTTON_WORDS = {
+  A: { keys: 'Z', pad: ICON_A },
+  B: { keys: 'X', pad: ICON_B },
+  DPAD: { keys: 'ARROWS', pad: ICON_DPAD },
+  START: { keys: 'ENTER', pad: 'START' },
+  SELECT: { keys: 'SHIFT', pad: 'SELECT' },
+};
+
+/** Swap {A}, {B}, {DPAD}, {START} and {SELECT} for keyboard keys or gamepad icons. */
+export function buttonWords(text, pad = false) {
+  if (!text.includes('{')) return text;
+  return text.replace(/\{(A|B|DPAD|START|SELECT)\}/gi, (_, w) => BUTTON_WORDS[w.toUpperCase()][pad ? 'pad' : 'keys']);
 }

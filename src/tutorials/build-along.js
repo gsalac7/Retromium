@@ -292,7 +292,7 @@ const S8 = S7
   if (state === "over") {
     rectfill(20, 50, 120, 36, 0);
     print("GAME OVER", 44, 56, 8, 2);
-    print("PRESS Z TO PLAY AGAIN", 38, 74, 5);
+    print("PRESS {A} TO PLAY AGAIN", 38, 74, 5);
   }
 }`);
 

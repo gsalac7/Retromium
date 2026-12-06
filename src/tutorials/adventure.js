@@ -347,7 +347,7 @@ function draw() {
   }
   drawHud();
   if (msg) drawMessage(msg);
-  if (state === "dead") drawMessage("YOU FAINTED...\\n\\nPRESS Z TO TRY AGAIN.");
+  if (state === "dead") drawMessage("YOU FAINTED...\\n\\nPRESS {A} TO TRY AGAIN.");
   if (state === "win") drawMessage("YOU FOUND THE TREASURE\\nOF HOLLOW GROVE!\\n\\nTHANKS FOR PLAYING.");
 }
 

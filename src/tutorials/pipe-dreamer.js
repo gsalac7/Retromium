@@ -286,9 +286,9 @@ function draw() {
     const w = flr(countdown / max(300, START_COUNTDOWN - level * 90) * 128);
     rectfill(BX, 132, 128, 4, 1);
     rectfill(BX, 132, w, 4, countdown < 180 ? 8 : 20);
-    print("WATER IN " + ceil(countdown / 60) + "  (X: NOW)", BX, 138, 3);
+    print("WATER IN " + ceil(countdown / 60) + "  ({B}: NOW)", BX, 138, 3);
   } else {
-    print("X: FASTER", BX, 136, 3);
+    print("{B}: FASTER", BX, 136, 3);
   }
 
   if (state === "clear") {
@@ -303,7 +303,7 @@ function draw() {
     center("SPILLED!", 52, 8, 2);
     center("SCORE " + score, 68, 5);
     center(newBest ? "NEW BEST!" : "BEST " + best, 78, newBest ? 12 : 3);
-    if (timer > 40 && frame() % 40 < 26) center("PRESS Z", 88, 5);
+    if (timer > 40 && frame() % 40 < 26) center("PRESS {A}", 88, 5);
   }
 }
 
@@ -319,8 +319,8 @@ function drawTitle() {
   });
   center("PIPE DREAMER", 86, 20, 2);
   center("BEST " + best, 104, 12);
-  if (frame() % 50 < 34) center("PRESS Z TO START", 116, 5);
-  center("ARROWS MOVE  Z PLACE  X HURRY", 132, 3);
+  if (frame() % 50 < 34) center("PRESS {A} TO START", 116, 5);
+  center("{DPAD} MOVE  {A} PLACE  {B} HURRY", 132, 3);
 }
 `;
 

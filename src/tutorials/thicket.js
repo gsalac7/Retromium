@@ -84,7 +84,7 @@ const title = {
     center("FIND THE " + acornSpots.length + " LOST ACORNS", 95, 5);
     if (best > 0) center("BEST TIME " + timeText(best), 105, 17);
     rectfill(0, 119, 160, 11, 14);
-    if (frame() % 60 < 40) center("PRESS Z", 122, 12);
+    if (frame() % 60 < 40) center("PRESS {A}", 122, 12);
   },
 };
 
@@ -185,7 +185,7 @@ const won = {
     center("ALL ACORNS FOUND!", 76, 13);
     center("TIME " + timeText(clock), 90, 5);
     center(newBest ? "A NEW BEST TIME!" : "BEST " + timeText(best), 100, newBest ? 12 : 17);
-    center("Z: BACK TO THE TITLE", 124, 16);
+    center("{A}: BACK TO THE TITLE", 124, 16);
   },
 };
 
@@ -197,7 +197,7 @@ const lost = {
     cls(22);
     center("THE BEETLES GOT YOU", 56, 24);
     center("ACORNS " + (acornSpots.length - acorns.length) + "/" + acornSpots.length, 72, 13);
-    center("Z: TRY AGAIN", 100, 5);
+    center("{A}: TRY AGAIN", 100, 5);
   },
 };
 

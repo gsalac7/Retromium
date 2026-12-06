@@ -12,7 +12,7 @@
 import {
   SCREEN_W as W, SCREEN_H as H, MASTER_PALETTE, TILE, SHEET_COLS, SPRITE_COUNT, MAP_W, MAP_H,
 } from './specs.js';
-import { glyph, GLYPH_W, GLYPH_H, CHAR_ADVANCE, LINE_HEIGHT } from './font.js';
+import { glyph, buttonWords, GLYPH_H, LINE_HEIGHT } from './font.js';
 
 export function hexToRGB(hex) {
   const n = parseInt(hex.slice(1), 16);
@@ -32,6 +32,7 @@ export class Gfx {
     this.shakeX = 0;   // screen shake: a small extra offset for everything drawn (see shake())
     this.shakeY = 0;
     this.ram = null; // cart memory (sprites, palettes, map), set by the runtime
+    this.pad = false; // true: print() shows {A} as a gamepad button, not the Z key (set by the runtime)
 
     if (canvas) {
       canvas.width = W;
@@ -210,7 +211,7 @@ export class Gfx {
 
   /** Draw text with the built-in 3x5 font. Returns the x position after the text. */
   print(text, x = 0, y = 0, c = 5, scale = 1) {
-    text = String(text);
+    text = buttonWords(String(text), this.pad);   // {A} becomes "Z" or a gamepad icon
     scale = Math.max(1, Math.floor(scale));
     c &= 31;
     const startX = this._sx(x);
@@ -219,21 +220,22 @@ export class Gfx {
       if (ch === '\n') { cx = startX; cy += LINE_HEIGHT * scale; continue; }
       const g = glyph(ch);
       for (let gy = 0; gy < GLYPH_H; gy++) {
-        for (let gx = 0; gx < GLYPH_W; gx++) {
-          if (!g[gy * GLYPH_W + gx]) continue;
+        for (let gx = 0; gx < g.w; gx++) {
+          if (!g[gy * g.w + gx]) continue;
           if (scale === 1) this._plot(cx + gx, cy + gy, c);
           else for (let sy = 0; sy < scale; sy++) this._span(cy + gy * scale + sy, cx + gx * scale, cx + gx * scale + scale - 1, c);
         }
       }
-      cx += CHAR_ADVANCE * scale;
+      cx += (g.w + 1) * scale;   // the glyph, then 1 pixel of space
     }
     return cx + this.camX;
   }
 
   /** Width in pixels of a piece of text (longest line). */
   textw(text, scale = 1) {
-    const longest = Math.max(...String(text).split('\n').map((l) => [...l].length));
-    return longest ? (longest * CHAR_ADVANCE - 1) * Math.max(1, Math.floor(scale)) : 0;
+    const lineW = (l) => [...l].reduce((w, ch) => w + glyph(ch).w + 1, 0);
+    const longest = Math.max(...buttonWords(String(text), this.pad).split('\n').map(lineW));
+    return longest ? (longest - 1) * Math.max(1, Math.floor(scale)) : 0;
   }
 
   /**

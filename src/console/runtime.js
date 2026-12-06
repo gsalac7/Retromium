@@ -203,6 +203,7 @@ export class Runtime {
   /** Advance exactly one tick (input -> update -> draw). Handy for tests and debugging. */
   step() {
     this.input.update();
+    this.gfx.pad = this.input.device === 'pad';   // show gamepad icons for {A}, {B}...
     if (!this._update()) return false;
     if (!this._draw()) return false;
     this.gfx.present();
@@ -260,6 +261,7 @@ export class Runtime {
       this.acc -= STEP_MS;
       steps++;
       this.input.update();
+      this.gfx.pad = this.input.device === 'pad';   // show gamepad icons for {A}, {B}...
       if (!this._update()) return;
     }
     if (steps > 0) {

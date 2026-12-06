@@ -674,13 +674,34 @@ function updatePadStatus() {
   const el = $('#pad-status');
   el.textContent = pads.length ? '🎮 PAD READY' : '🎮 NO PAD';
   el.classList.toggle('on', pads.length > 0);
-  el.title = pads.length ? pads.map((p) => p.id).join('\n') : 'Plug in or press a button on a gamepad to connect it';
+  el.title = pads.length ? pads.map((p) => p.id).join('\n') + '\nPress START to run the game' : 'Plug in or press a button on a gamepad to connect it';
 }
 window.addEventListener('gamepadconnected', (e) => {
   toast(`Controller connected: ${e.gamepad.id.split('(')[0].trim()}`);
   updatePadStatus();
 });
 window.addEventListener('gamepaddisconnected', () => { toast('Controller disconnected'); updatePadStatus(); });
+
+// START on the first gamepad works like the RUN button when no game is running
+// (on the boot screen, after STOP, or after a crash). While a game runs, START
+// belongs to the game. Any gamepad button also hands the keys back to the game
+// if you'd clicked into an editor.
+let padStartWasDown = false;
+const PAD_START = 9;   // START in the browser's "standard" gamepad layout
+(function watchPadStart() {
+  requestAnimationFrame(watchPadStart);
+  const pad = [...(navigator.getGamepads?.() || [])].find(Boolean);
+  if (!pad) return;
+  const startDown = !!pad.buttons[PAD_START]?.pressed;
+  const pressed = startDown && !padStartWasDown;
+  padStartWasDown = startDown;
+  const dialogOpen = !!document.querySelector('.dialog-backdrop');
+  if (runtime.running && !gameFocus && pad.buttons.some((b) => b.pressed)) setGameFocus(true);
+  if (pressed && !runtime.running && !dialogOpen) {
+    run();
+    input.ignoreUntilReleased('start');   // don't let this press also skip the game's title screen
+  }
+})();
 updatePadStatus();
 
 // ---------- shell color for the handheld ----------

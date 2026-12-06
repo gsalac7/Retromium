@@ -19,6 +19,7 @@ import { lesson as wisp } from './wisp-warden.js';
 import { lesson as cogworks } from './cogworks.js';
 import { lesson as lanternVale } from './lantern-vale.js';
 import { lesson as bloomdeep } from './bloomdeep.js';
+import { lesson as starwell } from './starwell/index.js';
 import { BASICS } from './basics.js';
 import { ART_SOUND } from './art-sound.js';
 import { TIPS } from './tips.js';
@@ -123,7 +124,7 @@ print("SCORE " + score, 2, 2, 5);`],
     ['ul', [
       '<b>⚙ SETTINGS</b> changes the app theme, the code editor\'s colors, the font and the font size.',
       'The colored dots under the handheld change the <b>shell color</b>. <b>⛶ FULL</b> makes the screen fullscreen.',
-      'Plug in a <b>gamepad</b> and press a button: the indicator under the console lights up, and it works in every game.',
+      'Plug in a <b>gamepad</b> and press a button: the indicator under the console lights up, and it works in every game. Press <b>START</b> on it to run your game, just like the RUN button.',
     ]],
 
     ['h2', 'Where to go next'],
@@ -162,7 +163,7 @@ export const SECTIONS = [
   { title: 'ART AND SOUND: SPRITES, SFX, MUSIC', lessons: ART_SOUND },
   { title: 'UNDER THE HOOD: MATH, GRAPHICS, PHYSICS', lessons: UNDER_THE_HOOD },
   { title: 'TUTORIAL GAMES', lessons: [gettingStarted, shmup, thicket, platformer, adventure, rpg, raycaster] },
-  { title: 'DEMO GAMES', lessons: [bricklight, tetrabyte, pipes, runner, burrow, starforge, rhythm, wisp, cogworks, lanternVale, kart, bloomdeep] },
+  { title: 'DEMO GAMES', lessons: [bricklight, tetrabyte, pipes, runner, burrow, starforge, rhythm, wisp, cogworks, lanternVale, kart, bloomdeep, starwell] },
 ];
 
 // Every lesson, in order. Lessons without build() are reading only.

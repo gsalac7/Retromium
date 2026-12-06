@@ -352,7 +352,7 @@ function drawHud() {
     rectfill(0, 14, 160, 50, 0);
     center("KART KID", 20, 12, 3);
     center(best ? "BEST WIN " + fmt(best) : "WIN A RACE!", 42, 5);
-    if (frame() % 50 < 34) center("PRESS Z TO RACE", 52, 5);
+    if (frame() % 50 < 34) center("PRESS {A} TO RACE", 52, 5);
     return;
   }
   rectfill(0, 0, 160, 9, 0);
@@ -374,7 +374,7 @@ function drawHud() {
     center(["", "1ST!", "2ND", "3RD", "4TH", "5TH", "6TH"][finishPlace], 42, finishPlace === 1 ? 12 : 5, 2);
     center("TIME " + fmt(raceTime), 60, 5);
     center(newBest ? "NEW RECORD!" : finishPlace === 1 ? "" : "WIN TO SET A RECORD", 68, 12);
-    if (timer > 40 && frame() % 40 < 26) center("PRESS Z", 77, 5);
+    if (timer > 40 && frame() % 40 < 26) center("PRESS {A}", 77, 5);
   }
 }
 `;

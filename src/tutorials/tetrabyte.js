@@ -292,7 +292,7 @@ function draw() {
     center("TETRA", 80, 46, 12, 2);
     center("BYTE", 80, 60, 24, 2);
     center("BEST " + best, 80, 78, 5);
-    if (frame() % 50 < 34) center("PRESS Z", 80, 92, 5);
+    if (frame() % 50 < 34) center("PRESS {A}", 80, 92, 5);
   }
   if (state === "over") {
     rectfill(BX, 48, 80, 48, 0);
@@ -300,7 +300,7 @@ function draw() {
     center("GAME OVER", 80, 54, 8);
     center("" + score, 80, 66, 5, 2);
     center(newBest ? "NEW BEST!" : "BEST " + best, 80, 80, newBest ? 12 : 3);
-    if (timer > 40 && frame() % 40 < 26) center("PRESS Z", 80, 88, 5);
+    if (timer > 40 && frame() % 40 < 26) center("PRESS {A}", 80, 88, 5);
   }
 }
 
@@ -325,7 +325,7 @@ function drawPanels() {
     const ox = rx + 17 - def.size * 4, oy = 29 - (def.size === 4 ? 12 : def.size * 4);
     for (const [cx, cy] of def.cells) block(nextKind + 1, ox + cx * CELL, oy + cy * CELL);
   }
-  print("Z/X", rx + 2, 110, 3);
+  print("{A}/{B}", rx + 2, 110, 3);
   print("TURN", rx + 2, 117, 3);
   print("UP", rx + 2, 128, 3);
   print("DROP", rx + 2, 135, 3);

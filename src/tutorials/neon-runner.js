@@ -269,8 +269,8 @@ function draw() {
     center("NEON", 26, 24, 3);
     center("RUNNER", 46, 20, 3);
     center("BEST " + best, 72, 12);
-    if (frame() % 50 < 34) center("PRESS Z TO RUN", 86, 5);
-    center("Z JUMP   DOWN SLIDE", 100, 3);
+    if (frame() % 50 < 34) center("PRESS {A} TO RUN", 86, 5);
+    center("{A} JUMP   DOWN SLIDE", 100, 3);
     return;
   }
 
@@ -284,7 +284,7 @@ function draw() {
     center("CRASHED!", 46, 24, 2);
     center("SCORE " + score(), 62, 5);
     center(newBest ? "NEW BEST!" : "BEST " + best, 72, newBest ? 12 : 3);
-    if (timer > 40 && frame() % 40 < 26) center("PRESS Z", 80, 5);
+    if (timer > 40 && frame() % 40 < 26) center("PRESS {A}", 80, 5);
   }
 }
 

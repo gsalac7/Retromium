@@ -623,7 +623,7 @@ function drawLevelUp() {
   rect(6, 18, 148, 116, 12);
   center("LEVEL UP!", 23, 12 + (timer % 20 < 10 ? 1 : 0));
   for (let i = 0; i < 3; i++) drawCard(choices[i], 33 + i * 29, i === menuSel);
-  center("UP/DOWN TO CHOOSE, Z TO TAKE", 124, 3);
+  center("UP/DOWN TO CHOOSE, {A} TO TAKE", 124, 3);
 }
 
 function drawPause() {
@@ -646,7 +646,7 @@ function drawEnd(title, c) {
   print("LEVEL", 30, 80, 4); print(level, 100, 80, 5);
   if (newBest) center("NEW RECORD!", 92, 12 + (timer % 20 < 10 ? 1 : 0));
   else print("BEST", 30, 92, 3), print(mmss(best), 100, 92, 3);
-  if (timer > 90) center("Z: BACK TO TITLE", 104, 5);
+  if (timer > 90) center("{A}: BACK TO TITLE", 104, 5);
 }
 
 function drawTitle() {
@@ -664,9 +664,9 @@ function drawTitle() {
   center("WISP WARDEN", 22, 1, 2);
   center("WISP WARDEN", 20, 12, 2);
   center("SURVIVE UNTIL DAWN", 36, 13);
-  center("MOVE WITH THE ARROWS.", 52, 5);
+  center("MOVE WITH {DPAD}.", 52, 5);
   center("YOUR WEAPONS FIRE ON THEIR OWN.", 59, 5);
-  if (timer % 40 < 28) center("PRESS Z TO START", 104, 12);
+  if (timer % 40 < 28) center("PRESS {A} TO START", 104, 12);
   if (best > 0) center("BEST " + mmss(best) + "   " + bestKills + " FOES", 134, 4);
 }
 `;

@@ -583,7 +583,7 @@ globalThis.cancelAnimationFrame = () => {};
 // ---------- the Shortcuts lesson: every example runs and does what the lesson says ----------
 {
   const tries = BASICS.find((l) => l.id === 'b-shortcuts').doc.filter(([t]) => t === 'try').map(([, c]) => c);
-  assert.equal(tries.length, 5);
+  assert.equal(tries.length, 6);
   const run = (code) => { const h = new Harness(emptyCart(), code); assert.ok(h.boot(), String(h.error)); return h; };
 
   let h = run(tries[0]);                         // move(): land, stop at the wall, jump over it
@@ -608,11 +608,186 @@ globalThis.cancelAnimationFrame = () => {};
   assert.equal(h.peek('talking()'), false, 'two presses read both pages');
   assert.ok(h.frames(10));
 
-  h = run(tries[4]);                             // two players: red and blue meet
+  run(tries[4]);                                 // {A} in text: the prompts example runs
+  h = run(tries[5]);                             // two players: red and blue meet
   h.frames(60, ['right', '2:left']);
   assert.ok(h.peek('tags') >= 1, 'player 2 moves with W A S D');
   assert.ok(!h.error);
   console.log('✓ the Shortcuts lesson examples all work');
+}
+
+// ---------- button words: "PRESS {A}" shows Z on the keyboard, an A button on a gamepad ----------
+{
+  const { buttonWords } = await import('../src/console/font.js');
+  assert.equal(buttonWords('PRESS {A}, {b} OR {DPAD}'), 'PRESS Z, X OR ARROWS');
+  assert.equal(buttonWords('{START} {SELECT}'), 'ENTER SHIFT');
+  assert.equal(buttonWords('{START} {SELECT}', true), 'START SELECT');
+  assert.equal(buttonWords('{NOPE} 50%'), '{NOPE} 50%', 'other brackets are left alone');
+
+  const g = new Gfx();
+  assert.equal(g.textw('PRESS {A}'), g.textw('PRESS Z'));
+  g.pad = true;
+  assert.equal(g.textw('{A}'), 7, 'the A button icon is 7 pixels wide');
+  assert.equal(g.textw('PRESS {A}'), g.textw('PRESS ') + 1 + 7);
+  g.print('{A}', 0, 0, 5);
+  assert.equal(g.pget(0, 0), 0, 'the icon has rounded corners');
+  assert.equal(g.pget(1, 0), 5, 'and is drawn in the text color');
+  assert.equal(g.pget(3, 0), 0, 'with the letter cut out');
+
+  // the console follows whichever the player touched last
+  const inp = new Input();
+  assert.equal(inp.device, 'keys');
+  inp.press('a');
+  assert.equal(inp.device, 'pad', 'on-screen buttons count as a gamepad');
+  const cart = emptyCart();
+  cart.code = 'function draw() { cls(0); }';
+  const rt = new Runtime({ gfx: new Gfx(), input: inp, sound: { sound() {}, play() {}, quiet() {}, wave() {}, playSfx() {} } });
+  assert.ok(rt.boot(cart));
+  inp.press('a');                                // boot() resets the buttons, not the device
+  assert.ok(rt.step());
+  assert.equal(rt.gfx.pad, true, 'the runtime tells drawing to show gamepad icons');
+  console.log('✓ button words: keyboard keys or gamepad icons, measured right');
+
+  // START on a gamepad runs the game: the game mustn't see that same press
+  const i2 = new Input();
+  i2.press('start');
+  i2.ignoreUntilReleased('start');
+  i2.update();
+  assert.equal(i2.btnp('start'), false, 'the press that ran the game is ignored');
+  i2.release('start'); i2.update();
+  i2.press('start'); i2.update();
+  assert.equal(i2.btnp('start'), true, 'the next press counts');
+  console.log('✓ the START press that runs a game is not seen by the game');
+}
+
+// ---------- Bloomdeep: pick each hero, play, pause, give up ----------
+{
+  const { lesson: bloomdeep } = await import('../src/tutorials/bloomdeep.js');
+  const cart = bloomdeep.build();
+  const tap = (h, b) => { h.frames(1, [b]); h.frames(40); };
+  const stats = {};
+  for (const [i, id] of ['wren', 'bram', 'sable', 'moth'].entries()) {
+    const h = new Harness(cart, cart.code);
+    assert.ok(h.boot(), String(h.error));
+    if (id === 'moth') h.peek('meta.unlocked.boss1 = true');     // Moth is met by beating the first guardian
+    tap(h, 'a'); tap(h, 'a');                                     // title, then DESCEND at the camp
+    for (let k = 0; k < i; k++) tap(h, 'right');
+    tap(h, 'a');
+    h.frames(200);
+    assert.equal(h.peek('hero.id'), id, `picked ${id}`);
+    stats[id] = { hp: h.peek('run.maxHp'), len: h.peek('COMBO[0].len') };
+    h.peek('run.maxHp = run.hp = 999');                          // the floor is random: don't let a stray foe end the run mid-test
+    for (let k = 0; k < 300; k++) h.frames(1, [['a', 'left', 'up', 'right', 'down', 'b'][k % 6]]);
+    assert.ok(!h.error, `${id}: ${h.error}`);
+    tap(h, 'start');
+    assert.equal(h.peek('paused'), true, 'START pauses');
+    const time = h.peek('run.time');
+    h.frames(30);
+    assert.equal(h.peek('run.time'), time, 'nothing moves while paused');
+    tap(h, 'down'); tap(h, 'a');
+    assert.equal(h.peek('paused'), true, 'GIVE UP asks again first');
+    tap(h, 'a');
+    assert.equal(h.peek('run.gaveUp'), true);
+    assert.ok(!h.error, `${id}: ${h.error}`);
+  }
+  assert.ok(stats.bram.hp > stats.wren.hp && stats.sable.hp < stats.wren.hp, 'heroes have different hearts');
+  assert.ok(stats.bram.len > stats.wren.len && stats.sable.len < stats.wren.len, 'and different weapons');
+  // a locked hero can't be picked
+  const h = new Harness(cart, cart.code);
+  h.boot();
+  tap(h, 'a'); tap(h, 'a'); tap(h, 'left'); tap(h, 'a');
+  assert.notEqual(h.peek('hero.id'), 'moth', 'Moth stays locked');
+  console.log('✓ Bloomdeep: four heroes with their own weapons, pause and give up');
+}
+
+// ---------- Starwell: every area loads, every door leads somewhere, Chapter 1 plays through ----------
+{
+  const { lesson: starwell } = await import('../src/tutorials/starwell/index.js');
+  const cart = starwell.build();
+  const h = new Harness(cart, cart.code);
+  assert.ok(h.boot(), String(h.error));
+  const p = (e) => h.peek(e);
+  const tap = (b, n = 6) => { h.frames(1, [b]); h.frames(n); };
+  // click through text and cutscenes until the game wants you to move again
+  const clear = () => { for (let i = 0; i < 600 && (p('box.open') || p('!!script')) && p('mode') === 'field'; i++) tap('a'); };
+  // fight: everyone uses their first damaging skill if they can, or FIGHT
+  const fight = () => {
+    for (let i = 0; i < 800 && p('mode') === 'battle'; i++) {
+      const ph = p('B.phase');
+      if (ph === 'lose') assert.fail('lost a Chapter 1 battle at these levels');
+      if (ph === 'menu') {
+        const who = p('B.menu.who.id');
+        if (who === 'rook' && p('canName(B.menu.who)')) { p('B.menu.sel = 1'); tap('a', 2); p('B.menu.i = B.menu.list.indexOf("name")'); tap('a', 2); }
+        else {
+          const sk = who === 'rook' ? 'flare' : 'pin';
+          if (p(`B.menu.who.mp >= SKILLS.${sk}.mp && !B.menu.who.st.fog`)) { p('B.menu.sel = 1'); tap('a', 2); p(`B.menu.i = B.menu.list.indexOf("${sk}")`); tap('a', 2); }
+          else { p('B.menu.sel = 0'); tap('a', 2); }
+        }
+        tap('a', 4);
+      } else tap('a', 8);
+    }
+    assert.equal(p('mode'), 'field', 'the battle ended');
+  };
+
+  // every area loads, and every door lands on a tile you can stand on
+  p('newGame()');
+  for (const id of JSON.parse(p('JSON.stringify(Object.keys(AREAS))'))) {
+    p(`loadArea("${id}", 1, 1, 0)`);
+    assert.ok(!h.error, `${id}: ${h.error}`);
+    const warps = JSON.parse(p(`JSON.stringify(AREAS.${id}.warps || [])`));
+    for (const w of warps) {
+      p(`loadArea("${w.to}", ${w.tx}, ${w.ty}, 0)`);
+      assert.equal(p(`blocked(${w.tx}, ${w.ty}, me)`), false, `${id} -> ${w.to} lands on a walkable tile (${w.tx}, ${w.ty})`);
+    }
+  }
+
+  // a new game: the prologue, then Rook wakes up in the loft
+  tap('a', 30);
+  p('script = null; box.open = false; curtain = null; fadeLevel = 16; stack.length = 0; mode = "title"; titleSel = 0');
+  tap('a', 10); clear();
+  assert.equal(p('area.id'), 'loft');
+  assert.equal(p('mode'), 'field');
+  // talk to Hesper, then light the three lamps
+  p('loadArea("lamphouse", 4, 4, 3)'); tap('a'); clear();
+  assert.ok(p('flag("metHesper")'), 'Hesper gives the job');
+  for (const [x, y] of [[9, 9], [10, 18], [16, 18]]) {
+    p(`loadArea("bay", ${x}, ${y}, ${y === 9 ? 1 : 0})`); tap('a'); clear();
+  }
+  assert.ok(p('flag("lampsDone")'), 'three lamps lit');
+  // walk up to the starwell: the Dimming, the first battle, and Maren joins
+  p('loadArea("bay", 22, 13, 1)'); h.frames(12, ['up']); h.frames(20);
+  for (let i = 0; i < 300 && p('mode') !== 'battle'; i++) tap('a');
+  fight();
+  clear();
+  assert.ok(p('flag("dimmed")'), 'the well went dark');
+  assert.equal(p('G.party.join()'), 'rook,maren', 'Maren joins');
+  // the stone puzzle, solved by actually pushing the stones
+  // (place() moves the party without reloading the room, which would roll the stones back)
+  const place = (x, y) => p(`placeParty(${x}, ${y}, 0); me.arrived = false`);
+  const push = (dir, n) => { for (let i = 0; i < n; i++) { h.frames(14, [dir]); h.frames(16); } };
+  p('loadArea("cave2", 4, 8, 1)');
+  push('up', 3);                      // stone 1: up onto the left plate
+  place(8, 10); push('right', 2);     // stone 2: right, under the right plate...
+  place(11, 11); push('up', 6);       // ...then all the way up
+  assert.equal(p('things.filter(t => t.kind === "rock").map(t => t.x + "," + t.y).join(" ")'), '4,4 11,4');
+  clear();
+  assert.ok(p('flag("gateOpen")'), 'two stones on the plates open the tide gate');
+  // read the carving, then the boss
+  p('loadArea("cave3", 8, 4, 1)'); tap('a'); clear();
+  assert.ok(p('flag("knowName")'));
+  p('G.heroes.rook.lv = 6; G.heroes.maren.lv = 6; healAll()');
+  p('loadArea("hollow", 5, 10, 1)'); h.frames(12, ['up']); h.frames(20);
+  for (let i = 0; i < 300 && p('mode') !== 'battle'; i++) tap('a');
+  assert.equal(p('B.foes[0].key'), 'wraith');
+  fight();
+  clear();
+  assert.ok(p('flag("namedCorwin")'), 'Rook said his name');
+  assert.ok(p('flag("chapter1")'), 'the end of Chapter 1');
+  assert.ok(!h.error, String(h.error));
+  // and the save brings it all back
+  p('saveGame(); G = null; G = load("game")');
+  assert.ok(p('G.flags.chapter1 && G.party.length === 2'));
+  console.log('✓ Starwell: every area and door works, and Chapter 1 plays from new game to the end card');
 }
 
 // ---------- UNDER THE HOOD: every runnable math example plays without crashing ----------
