@@ -170,12 +170,12 @@ function readPicture(src) {
 }
 
 async function loadCart() {
-  const { cart } = cartFromGame(GAME);
+  const { cart, pictures } = cartFromGame(GAME);
   let blocked = false;
   for (let n = 0; n < GAME.sheets.length; n++) {
     if (!GAME.sheets[n]) continue;
     const pic = await readPicture('sprites/sheet-' + n + '.png');
-    if (pic.ok) useSheetPicture(cart, n, pic.data.data, pic.data.width, pic.data.height);
+    if (pic.ok) useSheetPicture(cart, n, pic.data.data, pic.data.width, pic.data.height, pictures[n]);
     else if (pic.blocked) blocked = true;
     else console.warn('sprites/sheet-' + n + '.png is missing: using the pixels in data/sprites.js');
   }

@@ -140,6 +140,8 @@ GAME.palettes = ${list(rows(cart.palettes, PALETTE_SIZE, String, ', ').map((r) =
     flags: ${list(rows(s.flags, SHEET_COLS, hex2, ' ').map(str), '      ')},
     // the pixels (0-3 = palette slot), only used when the PNG can't be read
     pixels: ${list(pixelRows(s.sprites).map(str), '      ')},
+    // which palette each sprite had when the PNG was made (see GAME.pictureColours)
+    picturePalette: ${list(rows(s.spritePal, SHEET_COLS, String).map(str), '      ')},
   },`);
   }
   files['data/sprites.js'] = `// The sprite sheets. Sheet 0 is the one every game starts with;
@@ -153,6 +155,13 @@ GAME.palettes = ${list(rows(cart.palettes, PALETTE_SIZE, String, ', ').map((r) =
 GAME.sheets = [
 ${sheets.map((s) => `  ${s}`).join('\n')}
 ];
+
+// The palettes as they were when the PNGs were made. Leave these and
+// "picturePalette" alone: they tell the page which palette slot each
+// colour in a PNG stands for. That way you can change colours in
+// data/palettes.js, or a sprite's "palette" above, and the sprites get
+// the new colours instead of getting mixed up.
+GAME.pictureColours = ${list(rows(cart.palettes, PALETTE_SIZE, String, ', ').map((r) => `[${r}]`))};
 `;
 
   const top = cart.mapTop?.some((t) => t);
@@ -235,7 +244,9 @@ export function sheetToRgba(sheet, palettes) {
  * Turn a sheet picture back into sprite pixels. Each pixel becomes the
  * palette slot whose colour is closest, using that sprite's palette, so
  * colours that are a little off (from a paint program's smoothing) still
- * work. See-through pixels are slot 0.
+ * work. See-through pixels are slot 0, and only they: an opaque pixel
+ * never matches slot 0, even when slot 0 has the same colour (palettes
+ * like [0, 29, 19, 0] use black for both see-through and outlines).
  */
 export function rgbaToSprites(rgba, width, height, spritePal, palettes) {
   const sprites = new Uint8Array(SPRITE_COUNT * 64);
@@ -245,8 +256,8 @@ export function rgbaToSprites(rgba, width, height, spritePal, palettes) {
       const o = (y * width + x) * 4;
       if (rgba[o + 3] < 128) continue;
       const n = Math.floor(y / TILE) * SHEET_COLS + Math.floor(x / TILE);
-      let best = 0, bestD = Infinity;
-      for (let slot = 0; slot < PALETTE_SIZE; slot++) {
+      let best = 1, bestD = Infinity;
+      for (let slot = 1; slot < PALETTE_SIZE; slot++) {
         const [r, g, b] = rgb[palettes[spritePal[n] * PALETTE_SIZE + slot]];
         const d = (r - rgba[o]) ** 2 + (g - rgba[o + 1]) ** 2 + (b - rgba[o + 2]) ** 2;
         if (d < bestD) { best = slot; bestD = d; }
@@ -297,10 +308,11 @@ function readCell(patterns, p, ch, row, text) {
 const SOURCES = { code: 'game.js', palettes: 'data/palettes.js', sheets: 'data/sprites.js', map: 'data/map.js', songs: 'data/music.js', sfx: 'data/sfx.js' };
 
 /**
- * Build a cart from GAME. Returns { cart, codeText }. cart.code is the code
+ * Build a cart from GAME. Returns { cart, codeText, pictures }. cart.code is the code
  * exactly as it sits between "function () {" and "}" in game.js, first-line
  * comment included, so a crash on line N points at line N of game.js.
  * codeText is the code without that first line (what the editor had).
+ * pictures[n] says how sheet n's PNG was painted: pass it to useSheetPicture.
  */
 export function cartFromGame(GAME) {
   for (const [key, file] of Object.entries(SOURCES)) {
@@ -315,6 +327,20 @@ export function cartFromGame(GAME) {
 
   const sheets = Array.from({ length: BANK_COUNT }, (_, n) => (GAME.sheets[n] ? readSheet(GAME.sheets[n]) : null));
   const sheet0 = sheets[0] || readSheet({});
+
+  // The colours each PNG was painted with, so its colours read back as the
+  // right slots after palettes change. Folders made before this was added
+  // don't have them: then the current palettes are the best guess.
+  const paintedPalettes = new Uint8Array(PALETTE_COUNT * PALETTE_SIZE);
+  if (Array.isArray(GAME.pictureColours)) {
+    GAME.pictureColours.flat().slice(0, paintedPalettes.length).forEach((c, i) => { paintedPalettes[i] = (c | 0) & 31; });
+  } else paintedPalettes.set(palettes);
+  const pictures = sheets.map((s, n) => s && {
+    palettes: paintedPalettes,
+    spritePal: GAME.sheets[n].picturePalette
+      ? unrows(GAME.sheets[n].picturePalette, SHEET_COLS, SHEET_COLS, 1, 10).map((v) => Math.min(PALETTE_COUNT - 1, v))
+      : s.spritePal,
+  });
 
   const patterns = new Uint8Array(PATTERN_COUNT * CHANNELS * PATTERN_ROWS * CELL_BYTES);
   for (const [p, lines] of Object.entries(GAME.patterns || {})) {
@@ -355,11 +381,17 @@ export function cartFromGame(GAME) {
     sfx,
     banks: sheets.slice(1),
   };
-  return { cart, codeText: code.slice(code.indexOf('\n') + 1).replace(/\n$/, '') };
+  return { cart, codeText: code.slice(code.indexOf('\n') + 1).replace(/\n$/, ''), pictures };
 }
 
-/** Use a sheet picture's pixels for sheet n of the cart: the PNG wins over the text copy. */
-export function useSheetPicture(cart, n, rgba, width, height) {
+/**
+ * Use a sheet picture's pixels for sheet n of the cart: the PNG wins over
+ * the text copy. `picture` (from cartFromGame) holds the palettes the PNG
+ * was painted with; each colour is matched against those, so a palette
+ * edit recolours the sprite instead of shuffling its pixels.
+ */
+export function useSheetPicture(cart, n, rgba, width, height, picture) {
   const sheet = n === 0 ? cart : cart.banks[n - 1];
-  if (sheet) sheet.sprites = rgbaToSprites(rgba, width, height, sheet.spritePal, cart.palettes);
+  if (!sheet) return;
+  sheet.sprites = rgbaToSprites(rgba, width, height, picture?.spritePal ?? sheet.spritePal, picture?.palettes ?? cart.palettes);
 }

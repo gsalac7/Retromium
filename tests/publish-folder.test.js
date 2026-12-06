@@ -22,6 +22,10 @@ const sheet3 = useSheet(cart, 3);
 sheet3.sprites.set([1, 2, 3, 0, 3, 2, 1], 64 * 5);
 sheet3.spritePal[5] = 6;
 sheet3.flags[5] = 0x81;
+// sprite 7 uses a palette whose see-through colour is also its outline colour
+cart.palettes.set([0, 29, 19, 0], 2 * 4);
+cart.spritePal[7] = 2;
+cart.sprites.set([3, 3, 1, 2, 0, 3], 7 * 64);
 assert.ok(cart.patterns.some((v) => v) && cart.mapTop.some((v) => v) && cart.sfx.some((f) => f.vol.some((v) => v)));
 
 const files = await folderFiles(cart, engineSources, formatSource);
@@ -64,9 +68,9 @@ function loadFolder(edit = {}, readPngs = true) {
     vm.runInContext(edit[s] ?? text(s), ctx, { filename: s });
   }
   const R = vm.runInContext('Retromium', ctx);
-  const { cart: loaded, codeText } = R.cartFromGame(vm.runInContext('GAME', ctx));
+  const { cart: loaded, codeText, pictures } = R.cartFromGame(vm.runInContext('GAME', ctx));
   if (readPngs) {
-    for (const n of [0, 3]) R.useSheetPicture(loaded, n, decodePng(edit[`sprites/sheet-${n}.png`] ?? file(`sprites/sheet-${n}.png`)), SHEET_PX, SHEET_PX);
+    for (const n of [0, 3]) R.useSheetPicture(loaded, n, decodePng(edit[`sprites/sheet-${n}.png`] ?? file(`sprites/sheet-${n}.png`)), SHEET_PX, SHEET_PX, pictures[n]);
   }
   return { R, loaded, codeText };
 }
@@ -116,6 +120,16 @@ rgba.set([Math.min(255, (slot3 >> 16) + 6), (slot3 >> 8) & 255, slot3 & 255, 255
 rgba.set([0, 0, 0, 0], 10 * 4);
 const painted = loadFolder({ 'sprites/sheet-0.png': await encodePng(rgba, SHEET_PX, SHEET_PX) }).loaded;
 assert.deepEqual(Array.from(painted.sprites.subarray(64, 67)), [3, 3, 0], 'PNG edits reach the sprite');
+
+// change a palette's colours and a sprite's palette number: the PNG's
+// pixels keep their slots (the sprites get the new colours, not new pixels)
+const palJs = text('data/palettes.js').replace(/\[0, 29, 19, 0\]/, '[0, 5, 9, 12]');
+const sprJs = text('data/sprites.js').replace(/palette: \[\n {6}"(\d{7})2/, (m, a) => m.slice(0, -1) + '3');
+assert.notEqual(sprJs, text('data/sprites.js'), 'sprite 7 palette edited');
+const recoloured = loadFolder({ 'data/palettes.js': palJs, 'data/sprites.js': sprJs }).loaded;
+assert.equal(recoloured.spritePal[7], 3);
+same(recoloured.palettes.subarray(8, 12), [0, 5, 9, 12], 'palette edit');
+same(recoloured.sprites, cart.sprites, 'palette edits leave the PNG pixels alone');
 
 // the map and music text files are read too
 const mapJs = text('data/map.js').replace(/GAME\.map = \[\n {2}"../, 'GAME.map = [\n  "2a');
