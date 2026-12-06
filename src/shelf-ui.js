@@ -70,7 +70,9 @@ export function pickTemplate() {
  * The MY GAMES window.
  * onOpen(entry): open a game from the shelf. onNew(): start a new one.
  */
-export async function showShelf({ shelf, currentId, onOpen, onNew }) {
+//   builtIn: [{ title, lessons }]: the games that come with Retromium, by LEARN section.
+//   Clicking one calls onBuiltIn(lesson), which inserts its cart like LEARN's LOAD button.
+export async function showShelf({ shelf, currentId, onOpen, onNew, builtIn = [], onBuiltIn = () => {} }) {
   const games = await shelf.list();
   const card = (g) => {
     const now = g.id === currentId;
@@ -92,11 +94,22 @@ export async function showShelf({ shelf, currentId, onOpen, onNew }) {
         <button class="shelf-card new" data-new><span class="shelf-thumb"><span class="shelf-plus">+</span></span><b>NEW GAME</b><span class="shelf-about">start from a template</span></button>
         ${games.map(card).join('')}
       </div>
+      <details class="fold shelf-builtin">
+        <summary>BUILT-IN GAMES <span class="fold-note">(${builtIn.reduce((n, s) => n + s.lessons.length, 0)} to play and pull apart)</span></summary>
+        ${builtIn.map((s) => `<h3>${esc(s.title)}</h3>
+          <div class="shelf-list">${s.lessons.map((l) => `<button class="pixel-btn small" data-lesson="${esc(l.id)}" title="${esc(l.summary || '')}">${esc(l.title.toUpperCase())}${l.genre ? `<span>${esc(l.genre)}</span>` : ''}</button>`).join('')}</div>`).join('')}
+      </details>
       <p class="dim shelf-note">Games here live in this browser${globalThis.navigator?.userAgent?.includes('Electron') ? ' (this app)' : ''}. To keep a copy somewhere else, use FILE → Save cart.</p>
       <div class="dialog-actions"><button class="pixel-btn" data-close>CLOSE</button></div>`,
   });
   el.addEventListener('click', async (e) => {
     if (e.target.closest('[data-new]')) { close(); onNew(); return; }
+    const lessonBtn = e.target.closest('[data-lesson]');
+    if (lessonBtn) {
+      close();
+      onBuiltIn(builtIn.flatMap((s) => s.lessons).find((l) => l.id === lessonBtn.dataset.lesson));
+      return;
+    }
     const box = e.target.closest('[data-id]');
     if (!box) return;
     const game = games.find((g) => g.id === box.dataset.id);

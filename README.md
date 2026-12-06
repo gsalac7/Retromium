@@ -31,10 +31,10 @@ npm run dist         # builds installers into dist/ (for the computer you're on)
 **In the browser**: you need a local web server because the code uses ES modules, which browsers won't load from `file://`. Nothing to install:
 
 ```sh
-npm run dev          # or: python3 -m http.server 8080
+npm run dev          # a tiny server in tools/dev-server.mjs, no packages needed
 ```
 
-Then open <http://localhost:8080> in Chrome (or any modern browser).
+Then open <http://localhost:8080> in Chrome (or any modern browser). The server tells the browser to check for changed files on every reload, so edits to the code show up straight away. (Any static server works too, for example `python3 -m http.server 8080`, but the browser may then keep using old copies of files you've edited until you do a hard reload.)
 
 Releases are built by GitHub Actions: pushing a tag like `v1.0.1` builds the Mac, Windows and Linux apps and attaches them to a release ([release.yml](.github/workflows/release.yml)). Every push to `main` updates the website ([pages.yml](.github/workflows/pages.yml)).
 
@@ -58,7 +58,7 @@ Then come playable carts, each with a step-by-step walkthrough:
 
 | Lesson | Genre | You'll learn |
 |--------|-------|--------------|
-| Coin Hop | Getting started | init/update/draw, sprites, map, flags, sound |
+| Coin Hop | Getting started | init/update/draw, sprites, map, flags, sound, a 16×16 animated hero with a double jump, ground pound and bounce, parallax scenery, six levels in six worlds (forest, desert, ice, underground, city, sky) on their own sprite sheets, levels that teach the moves, checkpoints |
 | Star Lance | Shoot-'em-up | lists of objects, spawning, collisions, particles, screen shake |
 | Thicket | Top-down explorer | map layers to hide under (`maptop()`), scenes with fades, `burst` sparks, `shake` and `tween` pop-ups |
 | Mossy Peaks | Platformer | tile collision, acceleration, coyote time, jump buffering, enemies |
@@ -78,6 +78,7 @@ Then come playable carts, each with a step-by-step walkthrough:
 | Kart Kid | Pseudo-3D racer | perspective projection, road segments, faked curves and hills, scaled sprites |
 | Bloomdeep | Action roguelike | random floors of rooms, four heroes whose weapons and stats are data, a sweeping sword combo, a pause screen, items and synergies stored as data that change how the hero looks, guardians with attack phases, and unlocks saved between runs |
 | Starwell | Story RPG | a long story told chapter by chapter (Chapter 1 so far): areas stored as text and written into the map with `mset()`, people and monsters drawn by code from text pictures, cutscenes written as generator scripts, story flags that change the town, a party that follows you, shops, an inn, gear, side quests, a stone-pushing puzzle, a dark cave lit by a lantern, battles where speed decides a visible turn order, weak spots that knock foes back, status effects, and a boss with phases |
+| Mr. Hat's Great Adventure | Platformer | Coin Hop grown into a full game: a title screen and how-to-play guide, a world map you walk across (a breadth-first search finds the roads), 30 levels in six worlds stored as text and copied into the map with `mset()`, running, dash jumps, lives and game over, a pause menu, saved progress, a theme for every world plus jingles, and fourteen cute creatures that each move their own way (chasing dogs, pouncing cats, birds, rain clouds, shooting stars, workers in hard hats) |
 
 Every demo game uses sound effects from the SFX tab, saves its high score with `save()`/`load()`, and reports values and hitboxes to the debugger.
 
@@ -145,7 +146,7 @@ function draw()   { /* after each update: put pixels on screen */ }
 
 The full API is in the cheat sheet next to the code editor. The first LEARN lesson, *Coin Hop*, is a small platformer that uses sprites, flags, the map, the camera, sound and music. It also walks you through writing your first game from scratch.
 
-**FILE → New game** starts from a template: a blank cart, or a small working platformer, adventure, space shooter or catching game with the numbers worth changing at the top. Every game you make is kept in **MY GAMES** automatically, with a picture of it, so switching games never loses anything (Copy and Delete are there too). **FILE → Save cart** downloads it as a `.rcart.json` file, and **FILE → Open cart** loads one back.
+**FILE → New game** starts from a template: a blank cart, or a small working platformer, adventure, space shooter or catching game with the numbers worth changing at the top. Every game you make is kept in **MY GAMES** automatically, with a picture of it, so switching games never loses anything (Copy and Delete are there too). Its folded **BUILT-IN GAMES** list loads any tutorial or demo game in one click, the same as the LOAD button in its LEARN lesson. **FILE → Save cart** downloads it as a `.rcart.json` file, and **FILE → Open cart** loads one back.
 
 ## How it works (the learning part)
 

@@ -892,6 +892,11 @@ body.dropping::after { content: 'DROP A CART (.json or .png) TO LOAD IT'; positi
 .shelf-about em { font-style: normal; color: var(--good); font-family: var(--pixel); font-size: 8px; }
 .shelf-actions { display: flex; gap: 6px; margin-top: 2px; }
 .shelf-card.new { justify-content: flex-start; }
+/* MY GAMES → BUILT-IN GAMES: plain buttons, no pictures (building 20+ previews would be slow) */
+.shelf-builtin { max-width: none; margin: 0 0 12px; text-align: left; }
+.shelf-builtin h3 { font-family: var(--pixel); font-size-adjust: var(--pixel-adjust); font-size: 8px; color: var(--dim); margin: 10px 0 6px; }
+.shelf-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.shelf-list .pixel-btn span { display: block; font-family: var(--mono); font-size-adjust: var(--mono-adjust); font-size: 11px; color: var(--dim); margin-top: 2px; }
 .dialog .shelf-note { font-size: 13px; margin: 0 0 10px; }
 
 /* ---------- HISTORY window ---------- */

@@ -23,6 +23,7 @@ import { dialog, toast, insertCartAnimation, copyText } from './ui.js';
 import { cartToPng, extractCart } from './cart-png.js';
 import { Achievements, ACHIEVEMENTS } from './achievements.js';
 import { ALL_CHALLENGES } from './tutorials/challenges.js';
+import { SECTIONS } from './tutorials/index.js';
 import { loadProgress } from './editors/learn.js';
 import { shareLink, linkedCartText, decodeCart, isPublicPage } from './share.js';
 import { PixelSurface, paintSprite } from './editors/shared.js';
@@ -99,12 +100,29 @@ function pictureUrl(source) {
   return c.toDataURL('image/png');
 }
 
+// Insert a built-in game's cart (from its LEARN lesson, or from MY GAMES → BUILT-IN GAMES).
+async function insertLesson(lesson) {
+  const ok = await dialog({
+    title: 'INSERT CARTRIDGE?',
+    body: `This swaps out the cart you're editing. Don't worry: your own games stay safe in MY GAMES.`,
+    confirm: 'INSERT', cartName: lesson.title,
+  });
+  if (!ok) return;
+  await loadCart(lesson.build());
+  log(`inserted "${lesson.title}". Press RUN to play, then read along in LEARN.`, 'dim');
+  awards.unlock('tutorial-cart');
+  if (awards.remember('carts', lesson.id) >= 5) awards.unlock('five-carts');
+}
+
 async function openShelf() {
   await saveToShelf();
   showShelf({
     shelf,
     currentId: onShelf ? shelfId : null,
     onNew: () => fileActions.new(),
+    // every game in LEARN that has a cart, grouped like LEARN's sections
+    builtIn: SECTIONS.map((s) => ({ title: s.title, lessons: s.lessons.filter((l) => l.build) })).filter((s) => s.lessons.length),
+    onBuiltIn: (lesson) => insertLesson(lesson),
     onOpen: async (game) => {
       const cart = fromJSON(game.cart);
       cart.name = game.name;
@@ -136,18 +154,7 @@ const mapEditor = new MapEditor(store, {
 const learnPanel = new LearnPanel({
   list: $('#lesson-list'),
   article: $('#lesson'),
-  onLoad: async (lesson) => {
-    const ok = await dialog({
-      title: 'INSERT CARTRIDGE?',
-      body: `This swaps out the cart you're editing. Don't worry: your own games stay safe in MY GAMES.`,
-      confirm: 'INSERT', cartName: lesson.title,
-    });
-    if (!ok) return;
-    await loadCart(lesson.build());
-    log(`inserted "${lesson.title}". Press RUN to play, then read along in LEARN.`, 'dim');
-    awards.unlock('tutorial-cart');
-    if (awards.remember('carts', lesson.id) >= 5) awards.unlock('five-carts');
-  },
+  onLoad: (lesson) => insertLesson(lesson),
   onTry: (code, label) => run({ ...store.cart, code }, label),
   getCart: () => store.cart,
   onSolved: () => {
