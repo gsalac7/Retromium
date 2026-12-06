@@ -6,8 +6,9 @@
 // =====================================================================
 
 import { emptyCart } from './cart.js';
-import { MAP_W } from './console/specs.js';
-import { pattern, song } from './tutorials/util.js';
+import { MAP_W, PATTERN_ROWS, cellIndex } from './console/specs.js';
+import { noteToMidi } from './console/sound.js';
+import { pattern, song, seq } from './tutorials/util.js';
 
 // Sprite art: each string is one row, each digit a palette slot (0 = transparent).
 const ART = {
@@ -542,6 +543,94 @@ function draw() {
 }
 `;
 
+// ---------------------------------------------------------------------
+//  Music: one 24-bar song in three parts. Each pattern is 2 bars.
+//    A  (patterns 0-3)   the main tune: a bouncy motif that climbs a chord,
+//                        a calm bass on long notes, a simple beat
+//    B  (patterns 4-7)   the bridge: it turns to A minor, the melody slows to
+//                        long notes and reaches its highest note (E6), the bass
+//                        walks in quarter notes and the beat drops to half-time
+//    A' (patterns 8-11)  the tune comes home: same melody, but a bass that
+//                        bounces between octaves, wider arpeggios, a busier beat
+//  Channels: 0 melody (pulse 50%), 1 harmony (pulse 25%), 2 bass (wave), 3 drums (noise).
+//  Notes are written with seq(): "E5/4" plays E5 for 4 steps (a quarter note),
+//  "-/4" is 4 steps of silence. 16 steps make one bar.
+// ---------------------------------------------------------------------
+
+// Harmony: a broken chord, one note per step, for half a bar (8 steps).
+const ARP = {
+  C: 'C4 E4 G4 E4 C4 E4 G4 E4', F: 'F4 A4 C5 A4 F4 A4 C5 A4',
+  G: 'G4 B4 D5 B4 G4 B4 D5 B4', Am: 'A4 C5 E5 C5 A4 C5 E5 C5',
+};
+// The wider version for the return: root, fifth, octave, tenth, and back down.
+const ROLL = {
+  C: 'C4 G4 C5 E5 C5 G4 C4 G4', F: 'F4 C5 F5 A5 F5 C5 F4 C5',
+  G: 'G3 D4 G4 B4 G4 D4 G3 D4', Am: 'A3 E4 A4 C5 A4 E4 A3 E4',
+};
+const arps = (kind, ...chords) => ({ arp: chords.map((c) => kind[c]).join(' ') });
+
+// Bass that bounces between a low note and the one an octave up, in 8th notes.
+const bounce = (note, halfBars) => {
+  const up = note.replace(/\d/, (o) => +o + 1);
+  return Array(halfBars * 2).fill(`${note}/2 ${up}/2`).join(' ');
+};
+
+// Drums: k kick, s snare, h hi-hat, . nothing. One letter per step.
+const BEAT = {
+  plain:  'k...s...k.k.s...',
+  fillA:  'k...s...k.ssssss',
+  half:   'k.....h.s.....h.',   // half-time: the snare waits until beat 3
+  fillB:  'k...s.s.ssssssss',
+  busy:   'k.h.s.hkk.h.s.hh',
+};
+
+const SONG = [
+  // ---- A: the main tune ----
+  { lead: 'E5/4 G5/4 C6/4 G5/4  A5/4 G5/4 E5/4 D5/4',                   // the motif climbs, then steps down
+    harm: arps(ARP, 'C', 'C', 'F', 'G'), bass: 'C3/8 G2/8 F2/8 G2/8', drums: BEAT.plain + BEAT.plain },
+  { lead: 'F5/4 A5/4 C6/4 A5/4  G5/4 F5/4 E5/4 D5/4',                   // same shape, one chord up
+    harm: arps(ARP, 'F', 'F', 'G', 'G'), bass: 'F2/8 C3/8 G2/8 D3/8', drums: BEAT.plain + BEAT.plain },
+  { lead: 'E5/3 G5/3 C6/4 D6/2 C6/2 G5/2  A5/3 C6/3 B5/2 A5/4 E5/4',    // the motif again, pushed off the beat
+    harm: arps(ARP, 'C', 'C', 'Am', 'Am'), bass: 'C3/8 G2/8 A2/8 E2/8', drums: BEAT.plain + BEAT.plain },
+  { lead: 'F5/2 G5/2 A5/4 B5/2 A5/2 G5/2 D5/2  C6/8 -/4 G5/1 A5/1 B5/2', // lands on C, then a pickup into the bridge
+    harm: arps(ARP, 'F', 'G', 'C', 'C'), bass: 'F2/8 G2/8 C3/8 G2/4 B2/4', drums: BEAT.plain + BEAT.fillA },
+
+  // ---- B: the bridge ----
+  { lead: 'C6/6 B5/2 A5/8  A5/6 G5/2 F5/4 C5/4',
+    harm: { hold: 'C5/16 A4/16' }, bass: 'A2/4 C3/4 E3/4 G2/4  F2/4 A2/4 C3/4 B2/4', drums: BEAT.half + BEAT.half },
+  { lead: 'E5/6 F5/2 G5/8  D5/4 G5/4 B5/8',                             // rises and asks a question
+    harm: { hold: 'G4/16 B4/16' }, bass: 'C3/4 G2/4 E2/4 F#2/4  G2/4 B2/4 D3/4 G#2/4', drums: BEAT.half + BEAT.half },
+  { lead: 'C6/6 D6/2 E6/8  C6/6 B5/2 A5/8',                             // the highest note of the song
+    harm: { hold: 'C5/16 A4/16' }, bass: 'A2/4 C3/4 E3/4 G2/4  F2/4 A2/4 C3/4 E2/4', drums: BEAT.half + BEAT.half },
+  { lead: 'A5/4 F5/4 D5/4 F5/4  G5/8 -/4 C5/2 D5/2',                    // a drum fill, and a pickup back home
+    harm: { hold: 'F4/16 B4/8 D5/8' }, bass: 'D2/4 F2/4 A2/4 F#2/4  G2/8 D2/4 F2/4', drums: BEAT.half + BEAT.fillB },
+
+  // ---- A': the tune comes home ----
+  { lead: 'E5/4 G5/4 C6/4 G5/4  A5/4 G5/4 E5/4 D5/4',
+    harm: arps(ROLL, 'C', 'C', 'F', 'G'), bass: `${bounce('C2', 2)} ${bounce('F2', 1)} ${bounce('G2', 1)}`, drums: BEAT.busy + BEAT.busy },
+  { lead: 'F5/4 A5/4 C6/4 A5/4  G5/4 F5/4 E5/4 D5/4',
+    harm: arps(ROLL, 'F', 'F', 'G', 'G'), bass: `${bounce('F2', 2)} ${bounce('G2', 2)}`, drums: BEAT.busy + BEAT.busy },
+  { lead: 'E5/3 G5/3 C6/4 D6/2 C6/2 G5/2  A5/3 C6/3 B5/2 A5/4 E5/4',
+    harm: arps(ROLL, 'C', 'C', 'Am', 'Am'), bass: `${bounce('C2', 2)} ${bounce('A1', 2)}`, drums: BEAT.busy + BEAT.busy },
+  { lead: 'F5/2 G5/2 A5/4 B5/2 A5/2 G5/2 D5/2  C6/8 -/4 C5/2 D5/2',     // the pickup leads back to the very first note
+    harm: arps(ROLL, 'F', 'G', 'C', 'C'), bass: `${bounce('F2', 1)} ${bounce('G2', 1)} C2/8 G1/4 B1/4`, drums: BEAT.busy + BEAT.fillA },
+];
+
+// Write a drum line into channel 3. Each drum is a noise note: a low one thumps
+// like a kick, a high one hisses like a snare or hi-hat.
+const DRUM = { k: ['C2', 12, 3], s: ['C6', 9, 3], h: ['C7', 4, 4] };   // note, loudness, effect (3 fade, 4 short)
+function beat(cart, p, text) {
+  if (text.length !== PATTERN_ROWS) throw new Error(`drums for pattern ${p} need ${PATTERN_ROWS} steps`);
+  [...text].forEach((ch, row) => {
+    if (ch === '.') return;
+    const [note, vol, fx] = DRUM[ch];
+    const i = cellIndex(p, 3, row);
+    cart.patterns[i] = noteToMidi(note);
+    cart.patterns[i + 2] = vol;
+    cart.patterns[i + 3] = fx;
+  });
+}
+
 export function demoCart() {
   const cart = emptyCart('coin hop');
   cart.code = DEMO_CODE;
@@ -581,17 +670,15 @@ export function demoCart() {
   // a few more coins on the ground and over the pits
   for (const [x, y] of [[4, 14], [5, 14], [6, 14], [21, 11], [41, 11], [59, 14], [60, 14], [61, 14]]) put(x, y, COIN);
 
-  // song 0: two patterns. Melody on pulse 1, arpeggios on pulse 2, bass on wave, drums on noise.
-  const DRUMS = 'C2 . . . C6 . . . C2 . C2 . C6 . . . C2 . . . C6 . . . C2 . C2 . C6 . C6 .';
-  pattern(cart, 0, 0, 'E5 . . . G5 . . . C6 . . . G5 . . . A5 . . . G5 . . . E5 . . . D5 . . .', { duty: 2, vol: 10 });
-  pattern(cart, 0, 1, 'C4 E4 G4 E4 C4 E4 G4 E4 C4 E4 G4 E4 C4 E4 G4 E4 F4 A4 C5 A4 F4 A4 C5 A4 G4 B4 D5 B4 G4 B4 D5 B4', { duty: 1, vol: 5, fx: 4 });
-  pattern(cart, 0, 2, 'C3 . . . . . . . C3 . . . . . . . F2 . . . . . . . G2 . . . . . . .', { vol: 13 });
-  pattern(cart, 0, 3, DRUMS, { vol: 9, fx: 3 });
-  pattern(cart, 1, 0, 'F5 . . . A5 . . . C6 . . . A5 . . . G5 . . . F5 . . . E5 . . . D5 . . .', { duty: 2, vol: 10 });
-  pattern(cart, 1, 1, 'F4 A4 C5 A4 F4 A4 C5 A4 F4 A4 C5 A4 F4 A4 C5 A4 G4 B4 D5 B4 G4 B4 D5 B4 G4 B4 D5 B4 G4 B4 D5 B4', { duty: 1, vol: 5, fx: 4 });
-  pattern(cart, 1, 2, 'F2 . . . . . . . F2 . . . . . . . G2 . . . . . . . G2 . . . . . . .', { vol: 13 });
-  pattern(cart, 1, 3, DRUMS, { vol: 9, fx: 3 });
-  song(cart, 0, { bpm: 140, order: [0, 1] });
+  // song 0: the music (open the MUSIC tab to see it all laid out)
+  for (const [n, { lead, harm, bass, drums }] of SONG.entries()) {
+    pattern(cart, n, 0, seq(lead), { duty: 2, vol: 10 });
+    if (harm.arp) pattern(cart, n, 1, harm.arp, { duty: 1, vol: 5, fx: 4 });
+    else pattern(cart, n, 1, seq(harm.hold), { duty: 1, vol: 6 });
+    pattern(cart, n, 2, seq(bass), { vol: 13 });
+    beat(cart, n, drums);
+  }
+  song(cart, 0, { bpm: 140, order: SONG.map((_, n) => n) });
 
   return cart;
 }

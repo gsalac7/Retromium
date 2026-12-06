@@ -77,6 +77,7 @@ play(2, "C3 . E3 . G3 -", { loop: true }); // a little tune`],
 
     ['h2', 'Music'],
     ['p', 'Open the MUSIC tab. Coin Hop\'s song is there: four columns (two pulse channels, the wave channel and noise) and 32 rows per <b>pattern</b>. A <b>song</b> is a list of patterns played in order. Click a cell and type notes on your keyboard like a piano (Z to M is the lower octave, Q to I the upper). Press Space to hear the pattern, or Enter for the whole song.'],
+    ['p', 'Listen to how the song is built so it doesn\'t get boring: the main tune (A), then a <b>bridge</b> (B) in a darker key with slower notes and a half-time beat, then the tune again (A\') with a bouncier bass and busier drums. Keeping the melody but changing what\'s under it makes the return feel like coming home.'],
     ['p', 'In code, <code>music(0)</code> starts song 0 and <code>music()</code> stops it. Sound effects still work while music plays. The effect borrows its channel for a moment, and the music on that channel comes back when it ends.'],
 
     ['h2', 'Build your first game from scratch'],
