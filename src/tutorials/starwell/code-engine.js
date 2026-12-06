@@ -431,7 +431,7 @@ function* ask(who, text, choices) {
   while (box.open) yield;
   return box.answer;
 }
-// walk("maren", "LLUU"): one letter per tile. "player" or "me" is the leader.
+// walk("maren", "LLUU"): one letter per tile. "me" is the leader.
 function* walk(id, path, speed) {
   const a = id === "me" ? me : actor(id);
   for (const ch of path) {

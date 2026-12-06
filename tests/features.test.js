@@ -624,6 +624,19 @@ globalThis.cancelAnimationFrame = () => {};
   assert.equal(buttonWords('{START} {SELECT}', true), 'START SELECT');
   assert.equal(buttonWords('{NOPE} 50%'), '{NOPE} 50%', 'other brackets are left alone');
 
+  // say() types a whole tag at once: never "PRESS {" or "PRESS {A"
+  const { letters } = await import('../src/console/font.js');
+  const { Dialog } = await import('../src/console/dialog.js');
+  assert.deepEqual(letters('{a}x{NOPE}'), ['{a}', 'x', '{', 'N', 'O', 'P', 'E', '}']);
+  const shown = new Set();
+  const screen = { camX: 0, camY: 0, shakeX: 0, shakeY: 0, camera() {}, rectfill() {}, rect() {}, pset() {},
+    print(s) { shown.add(s); } };
+  const box = new Dialog(screen, { sound() {} });
+  box.say('PRESS {A} TO OPEN {start}');
+  for (let i = 0; i < 60; i++) { box.step({ btnp: () => false }); box.draw(); }
+  assert.ok(shown.has('PRESS {A} TO OPEN {start}'), 'the whole line gets typed');
+  assert.deepEqual([...shown].filter((s) => /\{[a-z]*$/i.test(s)), [], 'no frame shows half a tag');
+
   const g = new Gfx();
   assert.equal(g.textw('PRESS {A}'), g.textw('PRESS Z'));
   g.pad = true;

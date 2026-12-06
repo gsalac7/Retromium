@@ -122,8 +122,20 @@ const BUTTON_WORDS = {
   SELECT: { keys: 'SHIFT', pad: 'SELECT' },
 };
 
+// One button tag, like {A} or {start}. Built from BUTTON_WORDS, so a new
+// button only needs a line up there.
+const TAG = `\\{(${Object.keys(BUTTON_WORDS).join('|')})\\}`;
+const TAG_RE = new RegExp(TAG, 'gi');
+const LETTER_RE = new RegExp(`${TAG}|[^]`, 'giu');   // a tag, or any one character
+
 /** Swap {A}, {B}, {DPAD}, {START} and {SELECT} for keyboard keys or gamepad icons. */
 export function buttonWords(text, pad = false) {
   if (!text.includes('{')) return text;
-  return text.replace(/\{(A|B|DPAD|START|SELECT)\}/gi, (_, w) => BUTTON_WORDS[w.toUpperCase()][pad ? 'pad' : 'keys']);
+  return text.replace(TAG_RE, (_, w) => BUTTON_WORDS[w.toUpperCase()][pad ? 'pad' : 'keys']);
+}
+
+/** Split text into letters, with a button tag like {A} counting as ONE letter.
+ *  Text that types itself out (say()) uses it, so it never shows half a tag ("{A"). */
+export function letters(text) {
+  return text.match(LETTER_RE) ?? [];
 }

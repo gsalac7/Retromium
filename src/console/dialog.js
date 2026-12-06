@@ -10,13 +10,10 @@
 //  so the world stays on screen behind the box.
 // =====================================================================
 
+import { letters } from './font.js';
+
 const LINE_CHARS = 36;   // letters per line (each letter is 4 pixels wide)
 const LINES = 3;         // lines per box
-
-// The letters of a line, as the typewriter sees them. A button tag like
-// {A} counts as ONE letter, so the box never shows half of it ("{A").
-const LETTER = /\{(?:A|B|DPAD|START|SELECT)\}|[^]/giu;
-const letters = (line) => line.match(LETTER) ?? [];
 
 /** Split text into pages of up to 3 lines of 36 letters, breaking between words. */
 export function pages(text) {
@@ -43,7 +40,7 @@ export class Dialog {
   }
 
   reset() {
-    this.queue = [];      // pages waiting: { lines, who, top, speed, blip }
+    this.queue = [];      // pages waiting: { chars (letters per line), total, who, top, speed, blip }
     this.shown = 0;       // letters of the current page typed so far
     this.age = 0;
   }
@@ -55,7 +52,10 @@ export class Dialog {
     if (text === undefined || text === null) throw new Error('say: give it something to say, like say("Hello!")');
     const o = typeof opts === 'string' ? { who: opts } : (opts ?? {});
     for (const lines of pages(text)) {
-      this.queue.push({ lines, who: o.who ? String(o.who) : '', top: !!o.top, speed: o.speed ?? 1, blip: o.sound !== false });
+      // Split each line into letters now, once: {A} is one letter, so typing never shows half of it.
+      const chars = lines.map(letters);
+      const total = chars.reduce((n, line) => n + line.length, 0);
+      this.queue.push({ chars, total, who: o.who ? String(o.who) : '', top: !!o.top, speed: o.speed ?? 1, blip: o.sound !== false });
     }
   }
 
@@ -64,7 +64,7 @@ export class Dialog {
     const page = this.queue[0];
     if (!page) return;
     this.age++;
-    const total = letters(page.lines.join('')).length;
+    const { total } = page;
     if (input.btnp('a') || input.btnp('b')) {
       if (this.shown < total) this.shown = total;
       else { this.queue.shift(); this.shown = 0; this.age = 0; }
@@ -94,13 +94,12 @@ export class Dialog {
       g.print(page.who.toUpperCase(), 12, y - 5, 12);
     }
     let left = Math.floor(this.shown);
-    page.lines.forEach((line, i) => {
-      const chars = letters(line);
-      g.print(chars.slice(0, Math.max(0, left)).join(''), 9, y + 5 + i * 8, 5);
-      left -= chars.length;
+    page.chars.forEach((line, i) => {
+      g.print(line.slice(0, Math.max(0, left)).join(''), 9, y + 5 + i * 8, 5);
+      left -= line.length;
     });
     // all typed: a blinking arrow says "press A"
-    if (this.shown >= letters(page.lines.join('')).length && this.age % 40 < 24) {
+    if (this.shown >= page.total && this.age % 40 < 24) {
       const ax = 148, ay = y + h - 7;
       g.rectfill(ax - 2, ay, 5, 1, 12);
       g.rectfill(ax - 1, ay + 1, 3, 1, 12);
