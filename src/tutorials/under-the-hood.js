@@ -114,7 +114,7 @@ function draw() {
     ['p', 'Text works the same way. Every letter is a tiny 3 × 5 picture stored in the console, and <code>print()</code> copies them one after another, 4 pixels apart.'],
 
     ['h2', 'Bonus: fake 3D is one division'],
-    ['p', 'Things far away look smaller. In numbers: a thing\'s position on screen is its position in the world <b>divided by how far away it is</b> (its "depth", usually called <code>z</code>). Double the distance and it\'s half as far from the middle of the screen. This one idea, called <b>perspective projection</b>, powers the racing road in <b>Kart Kid</b> and the walls in <b>Gloomhold</b>. Here it is with stars flying towards you:'],
+    ['p', 'Things far away look smaller. In numbers: a thing\'s position on screen is its position in the world <b>divided by how far away it is</b> (its "depth", usually called <code>z</code>). Double the distance and it\'s half as far from the middle of the screen. This one idea, called <b>perspective projection</b>, powers the racing roads and first-person corridors of classic games. Here it is with stars flying towards you:'],
     ['try', `const stars = [];
 for (let i = 0; i < 80; i++) stars.push({ x: rnd(200) - 100, y: rnd(200) - 100, z: rnd(10) + 1 });
 
@@ -258,8 +258,6 @@ function draw() {
     ['h2', 'See it in the games'],
     ['ul', [
       '<b>Star Lance</b>: enemy bullets aimed at the player.',
-      '<b>Wisp Warden</b>: weapons that orbit the hero and fire in rings.',
-      '<b>Gloomhold</b>: the whole 3D view is one <code>cos</code> and <code>sin</code> per column of the screen.',
     ]],
   ]),
 

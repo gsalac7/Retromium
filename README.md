@@ -1,17 +1,17 @@
 # Retromium
 
-A retro fantasy console for learning to make games. Code, sprites, the map and music live in one place. You make games for it the way people did on 80s and 90s hardware: a tiny screen, a fixed set of colors and a 4-channel sound chip. Lessons, a step-by-step build-along project and 18 example games teach you as you go.
+A retro fantasy console for learning to make games. Code, sprites, the map and music live in one place. You make games for it the way people did on 80s and 90s hardware: a tiny screen, a fixed set of colors and a 4-channel sound chip. Lessons, a step-by-step build-along project and 12 example games teach you as you go.
 
 ![Retromium: the code editor with a hint for spr(), and the Coin Hop demo running on the handheld](docs/screenshots/code.png)
 
 | | |
 |---|---|
-| ![The LEARN tab with the Star Catcher build-along project](docs/screenshots/learn.png) | ![Wisp Warden, a survivor-style demo game, choosing a level-up upgrade](docs/screenshots/wisp-warden.png) |
-| **LEARN**: lessons, tips, challenges and a build-along project | **Wisp Warden**, one of 18 games to play and read |
+| ![The LEARN tab with the Star Catcher build-along project](docs/screenshots/learn.png) | ![Mr. Hat's Great Adventure running next to its lesson](docs/screenshots/mr-hat.png) |
+| **LEARN**: lessons, tips, challenges and a build-along project | **Mr. Hat's Great Adventure**, one of 12 games to play and read |
 | ![The sprite editor with the animation preview](docs/screenshots/sprites.png) | ![The map editor with the screen preview](docs/screenshots/map.png) |
 | **SPRITES**: pixel editor, palettes, animation preview | **MAP**: tile painter with a real-size screen preview |
-| ![The DAW-style music editor with a piano roll](docs/screenshots/music.png) | ![Cogworks, a factory automation demo game](docs/screenshots/cogworks.png) |
-| **MUSIC**: arrangement, piano roll, instruments and drums | **Cogworks**, a factory that runs itself |
+| ![The DAW-style music editor with a piano roll](docs/screenshots/music.png) | ![Lantern Vale's title screen: a dithered dusk sky over a forest and a lake](docs/screenshots/lantern-vale.png) |
+| **MUSIC**: arrangement, piano roll, instruments and drums | **Lantern Vale**: shading, dithering and lighting in 4-color palettes |
 
 ## Get it
 
@@ -62,23 +62,14 @@ Then come playable carts, each with a step-by-step walkthrough:
 |--------|-------|--------------|
 | Coin Hop | Getting started | init/update/draw, sprites, map, flags, sound, a 16×16 animated hero with a double jump, ground pound and bounce, parallax scenery, six levels in six worlds (forest, desert, ice, underground, city, sky) on their own sprite sheets, levels that teach the moves, checkpoints |
 | Star Lance | Shoot-'em-up | lists of objects, spawning, collisions, particles, screen shake |
-| Thicket | Top-down explorer | map layers to hide under (`maptop()`), scenes with fades, `burst` sparks, `shake` and `tween` pop-ups |
 | Mossy Peaks | Platformer | tile collision, acceleration, coyote time, jump buffering, enemies |
 | Hollow Grove | Top-down adventure | rooms and transitions, sword hitboxes, knockback, keys and doors |
 | Emberfall | Overworld RPG | scenes, transitions, towns and a cave, dialog, random encounters, turn-based battles with animated 16×16 fighters and a 32×32 boss, action timelines, frames made by code, levelling, scene music |
-| Gloomhold | First-person 3D | raycasting: DDA, textured walls, fog, billboard sprites, a depth buffer, hitscan |
 | Bricklight | Paddle and ball | velocity, bouncing, sub-steps against tunnelling, levels from text, power-ups |
 | Tetrabyte | Falling-block puzzle | 2D grids, rotation, "does it fit?", timers, key repeat, a fair random bag |
-| Pipe Dreamer | Pipe puzzle | bitmasks, following a path tile by tile, a piece queue, weighted random |
 | Neon Runner | Endless runner | scrolling worlds, procedural chunks, parallax, rising difficulty, music |
 | Burrow | Dig and chase | A* pathfinding, smooth grid movement, enemy moods, falling rocks |
-| Starforge | Grid strategy | turn phases, flood-fill movement ranges, utility AI, animation callbacks |
-| Rhythm Ranger | Rhythm game | one clock for music and picture, music in code, charts as data, timing windows |
-| Wisp Warden | Survivor action | hundreds of objects, a spatial grid, weapons as data tables, XP and level-up choices, difficulty over time |
-| Cogworks | Factory automation | a simulation tick, buildings in a grid, give/accept between machines, buffers, ratios and bottlenecks |
 | Lantern Vale | Art showcase | detailed art within the limits: characters built from several palettes, 3-color shading, dithering, lighting with `pget`/`pset`, a painted parallax sky, palette cycling |
-| Kart Kid | Pseudo-3D racer | perspective projection, road segments, faked curves and hills, scaled sprites |
-| Bloomdeep | Action roguelike | random floors of rooms, four heroes whose weapons and stats are data, a sweeping sword combo, a pause screen, items and synergies stored as data that change how the hero looks, guardians with attack phases, and unlocks saved between runs |
 | Starwell | Story RPG | a long story told chapter by chapter (Chapter 1 so far): areas stored as text and written into the map with `mset()`, people and monsters drawn by code from text pictures, cutscenes written as generator scripts, story flags that change the town, a party that follows you, shops, an inn, gear, side quests, a stone-pushing puzzle, a dark cave lit by a lantern, battles where speed decides a visible turn order, weak spots that knock foes back, status effects, and a boss with phases |
 | Mr. Hat's Great Adventure | Platformer | Coin Hop grown into a full game: a title screen and how-to-play guide, a world map you walk across (a breadth-first search finds the roads), 30 levels in six worlds stored as text and copied into the map with `mset()`, running, dash jumps, lives and game over, a pause menu, saved progress, a theme for every world plus jingles, and fourteen cute creatures that each move their own way (chasing dogs, pouncing cats, birds, rain clouds, shooting stars, workers in hard hats) |
 
@@ -211,7 +202,7 @@ Key ideas, in the order worth reading them:
 - [x] Syntax highlighting and Vim mode in the code editor
 - [x] Publish a game as a single standalone HTML file
 - [x] Export a game as a web folder of editable files (code, PNG sprites, map, music)
-- [x] Tutorial carts with built-in lessons (19 games, plus Basics, Tips, Art & Sound and Under the Hood tracks)
+- [x] Tutorial carts with built-in lessons (12 games, plus Basics, Tips, Art & Sound and Under the Hood tracks)
 - [x] Themes, readable app-wide fonts, gamepads, fullscreen
 - [x] Carts as PNG "cartridge labels" with the data hidden inside
 - [x] Bigger sprite selections (2×2, 4×4) in the sprite editor

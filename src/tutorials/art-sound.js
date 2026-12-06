@@ -460,7 +460,7 @@ function draw() { cls(1); print("BASS + MELODY + DRUMS", 36, 68, 5); }`],
       'Write 4 notes using only the pentatonic scale. Repeat them, changing the last note.',
       'Put the C - Am - F - G arpeggio on PULSE 2 and write a melody over it on PULSE 1.',
       'Take a melody you know (a nursery rhyme, a birthday song) and work out its notes in the piano roll by ear. This is how many musicians learned.',
-      'Open the tutorial carts that have music (Neon Runner, Emberfall, Wisp Warden) and look at their songs in the MUSIC tab.',
+      'Open the tutorial carts that have music (Neon Runner, Emberfall, Mr. Hat) and look at their songs in the MUSIC tab.',
     ]],
   ]),
 ];

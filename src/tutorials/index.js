@@ -3,22 +3,13 @@
 import { demoCart } from '../demo-cart.js';
 import { lesson as shmup } from './shmup.js';
 import { lesson as platformer } from './platformer.js';
-import { lesson as thicket } from './thicket.js';
 import { lesson as adventure } from './adventure.js';
 import { lesson as rpg } from './rpg.js';
-import { lesson as raycaster } from './raycaster.js';
 import { lesson as bricklight } from './bricklight.js';
 import { lesson as tetrabyte } from './tetrabyte.js';
-import { lesson as pipes } from './pipe-dreamer.js';
 import { lesson as runner } from './neon-runner.js';
 import { lesson as burrow } from './burrow.js';
-import { lesson as starforge } from './starforge.js';
-import { lesson as kart } from './kart-kid.js';
-import { lesson as rhythm } from './rhythm-ranger.js';
-import { lesson as wisp } from './wisp-warden.js';
-import { lesson as cogworks } from './cogworks.js';
 import { lesson as lanternVale } from './lantern-vale.js';
-import { lesson as bloomdeep } from './bloomdeep.js';
 import { lesson as starwell } from './starwell/index.js';
 import { lesson as mrHat } from './mr-hat/index.js';
 import { BASICS } from './basics.js';
@@ -145,18 +136,15 @@ print("SCORE " + score, 2, 2, 5);`],
     ['table', [['Lesson', 'You\'ll learn'],
       ['Star Lance', 'lists of objects, collisions, juice: the core of all action games'],
       ['Mossy Peaks', 'tile physics and game feel'],
-      ['Thicket', 'map layers to hide under, scenes with fades, sparks and screen shake'],
       ['Hollow Grove', 'a world of rooms, combat, items'],
       ['Emberfall', 'scenes, transitions, dialog, data-driven RPG systems'],
-      ['Gloomhold', 'raycasting: 3D from a 2D map'],
       ['Bricklight', 'velocity, bouncing, levels from text, saving a high score'],
       ['Tetrabyte', 'grids, rotation, timers'],
-      ['Pipe Dreamer', 'bitmasks and following paths'],
       ['Neon Runner', 'scrolling worlds and procedural generation'],
       ['Burrow', 'A* pathfinding and enemy moods'],
-      ['Starforge', 'turn-based phases, flood fill, utility AI'],
-      ['Kart Kid', 'perspective projection: pseudo-3D roads'],
-      ['Rhythm Ranger', 'timing, music in code, charts as data']]],
+      ['Lantern Vale', 'detailed pixel art: shading, dithering, lighting'],
+      ['Starwell', 'a long story RPG: cutscenes, a party, story flags'],
+      ['Mr. Hat\'s Great Adventure', 'how a whole game fits together: a world map, 30 levels, lives']]],
     ['h2', 'Editor tips'],
     ['ul', [
       '<b>Ctrl/Cmd+Enter</b> runs, <b>Esc</b> stops (when the editor isn\'t focused).',
@@ -175,8 +163,8 @@ export const SECTIONS = [
   { title: 'TIPS AND TRICKS', lessons: TIPS },
   { title: 'ART AND SOUND: SPRITES, SFX, MUSIC', lessons: ART_SOUND },
   { title: 'UNDER THE HOOD: MATH, GRAPHICS, PHYSICS', lessons: UNDER_THE_HOOD },
-  { title: 'TUTORIAL GAMES', about: 'Small games, each with a step-by-step lesson in LEARN.', lessons: [gettingStarted, shmup, thicket, platformer, adventure, rpg, raycaster] },
-  { title: 'DEMO GAMES', about: 'Bigger, finished games to play and pull apart.', lessons: [bricklight, tetrabyte, pipes, runner, burrow, starforge, rhythm, wisp, cogworks, lanternVale, kart, bloomdeep, starwell, mrHat] },
+  { title: 'TUTORIAL GAMES', about: 'Small games, each with a step-by-step lesson in LEARN.', lessons: [gettingStarted, shmup, platformer, adventure, rpg] },
+  { title: 'DEMO GAMES', about: 'Bigger, finished games to play and pull apart.', lessons: [bricklight, tetrabyte, runner, burrow, lanternVale, starwell, mrHat] },
 ];
 
 // Every lesson, in order. Lessons without build() are reading only.
