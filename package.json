@@ -5,7 +5,7 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "dev": "python3 -m http.server 8080",
+    "dev": "node tools/dev-server.mjs",
     "test": "node tests/smoke.test.js && node tests/tutorials.test.js && node tests/publish.test.js && node --no-warnings tests/features.test.js && node --no-warnings tests/help.test.js",
     "vendor": "esbuild tools/codemirror-entry.js --bundle --format=esm --minify --outfile=vendor/codemirror.js",
     "app": "electron .",
