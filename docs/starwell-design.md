@@ -113,7 +113,7 @@ she's saving everyone. She also knew the Keeper. They were partners, once.
 ## Fitting it on the console
 
 - **Maps:** the console's map (128×64) only holds a few areas at once, so each area is stored as text in the cart's code and written into the map with `mset()` when you enter it. There's no limit on how many areas there can be.
-- **Sprites (256):** used for map tiles (recolored per region with palettes, as in Bloomdeep) and the 8×8 walking sprites.
+- **Sprites (256):** used for map tiles (recolored per region with palettes) and the 8×8 walking sprites.
 - **Battle art:** heroes and monsters are 16×16 to 32×32 pictures stored as text in the code and drawn with `pset()`, so they don't use sprites at all. Monster families share drawings with different colors (about 14 drawings, about 40 monsters).
 - **Music:** about 10 songs: town, overworld, dungeon, battle, boss, sad, final, ending.
 

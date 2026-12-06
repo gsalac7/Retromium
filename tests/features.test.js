@@ -12,7 +12,6 @@ import { SFX_COUNT, BANK_COUNT } from '../src/console/specs.js';
 import { encodeCart, decodeCart, shareLink, linkedCartText, isPublicPage, PUBLIC_URL } from '../src/share.js';
 import { LESSONS as SHARE_LESSONS } from '../src/tutorials/index.js';
 import { Harness } from '../src/help/checker.js';
-import { build as buildThicket } from '../src/tutorials/thicket.js';
 import { TEMPLATES } from '../src/templates.js';
 import { Shelf, newShelfId, ago } from '../src/shelf.js';
 import { planSwap } from '../src/hot-reload.js';
@@ -187,66 +186,6 @@ globalThis.cancelAnimationFrame = () => {};
   console.log(`✓ carts hide inside PNGs and come back out (${packed.length - png.length} bytes added)`);
 }
 
-// ---------- demo games: play past the parts random mashing never reaches ----------
-{
-  const { build: cogworks } = await import('../src/tutorials/cogworks.js');
-  const { build: wisp } = await import('../src/tutorials/wisp-warden.js');
-  const quiet = { sound() {}, play() {}, quiet() {}, wave() {}, playSfx() {}, playMusic() {}, stopMusic() {} };
-  const boot = (cart) => {
-    cart.code += '\n;globalThis.__game = (s) => eval(s);';
-    const input = new Input();
-    const errors = [];
-    const rt = new Runtime({ gfx: new Gfx(), input, sound: quiet, onError: (e) => errors.push(e) });
-    assert.ok(rt.boot(cart), JSON.stringify(errors));
-    const run = (n) => { for (let i = 0; i < n; i++) assert.ok(rt.step(), JSON.stringify(errors)); };
-    const tap = (b) => { input.press(b); run(1); input.release(b); run(1); };
-    return { rt, run, tap, X: (s) => globalThis.__game(s) };
-  };
-
-  // Cogworks: build a real factory in stages and see every goal complete
-  const g = boot(cogworks());
-  g.run(15); g.tap('a'); g.run(25); g.tap('a');
-  assert.equal(g.X('state'), 'play');
-  const put = (k, x, y, d) => g.X(`(() => { const o = at(${x}, ${y}); if (o) removeBuilding(o);
-    toolIdx = TOOLS.findIndex((t) => t.kind === "${k}"); dir = ${d}; build(${x}, ${y}); return at(${x}, ${y}).kind; })()`);
-  const until = (n) => {
-    for (let f = 0; g.X('goal') < n; f += 30) {
-      assert.ok(f < 60 * 60 * 10, `goal ${n} never completed`);
-      if (g.X('state') === 'goal') { g.run(25); g.tap('a'); }
-      g.run(30);
-    }
-  };
-  put('drill', 9, 7, 1); put('drill', 9, 9, 3);                 // iron ore straight to the hub
-  for (let x = 9; x <= 18; x++) put('belt', x, 8, 0);
-  for (let y = 8; y <= 13; y++) put('belt', 19, y, 1);
-  until(1);
-  put('furnace', 12, 8, 0); until(2);                           // smelt it
-  put('drill', 30, 5, 1); put('drill', 30, 7, 3);               // a copper line
-  for (let x = 30; x >= 21; x--) put('belt', x, 6, 2);
-  put('furnace', 25, 6, 2);
-  for (let y = 6; y <= 13; y++) put('belt', 20, y, 1);
-  until(3);
-  put('assembler', 19, 11, 1); put('belt', 20, 11, 2);          // both plates into an assembler
-  until(5);
-  assert.ok(g.X('total[COG]') >= 110);
-  g.X('saveFactory()');
-  const count = g.X('builds.length');
-  const g2 = boot(cogworks());                                  // a fresh boot loads the save
-  g2.run(15); g2.tap('a');
-  assert.equal(g2.X('builds.length'), count);
-  assert.equal(g2.X('goal'), 5);
-  console.log('✓ Cogworks: a staged factory completes all 5 goals, and the save loads back');
-
-  // Wisp Warden: a night can be survived, and the record is saved
-  const w = boot(wisp());
-  w.run(2); w.tap('a');
-  w.X('clock = DAWN - 60; owned.moths = 5; owned.aura = 5');
-  w.run(120);
-  assert.equal(w.X('state'), 'dawn');
-  assert.equal(w.X('load("best", 0)'), w.X('DAWN'));
-  console.log('✓ Wisp Warden: reaching 5:00 brings the dawn and saves the record');
-}
-
 // ---------- share links: a whole cart squeezed into a URL ----------
 {
   let longest = 0;
@@ -368,38 +307,6 @@ globalThis.cancelAnimationFrame = () => {};
     assert.match(errors[0].message, /scene: give it an object/);
   }
   console.log('✓ map layers, burst/tween/shake and scenes work');
-}
-
-// ---------- Thicket: a scripted round (title → play → bitten → every acorn → won) ----------
-{
-  const cart = buildThicket();
-  assert.ok(cart.mapTop.some((t) => t), 'Thicket has a TOP layer');
-  const h = new Harness(cart, cart.code);
-  assert.ok(h.boot(), JSON.stringify(h.error));
-  assert.equal(h.peek('scene() === title'), true);
-  assert.equal(h.peek('acornSpots.length'), 9);
-  h.tap('a');
-  h.frames(40);
-  assert.equal(h.peek('scene() === playing'), true, 'Z on the title fades into the game');
-  // the hut roof hides the acorn inside it
-  assert.equal(h.peek('acorns.filter((a) => topAt(a.x + 4, a.y + 4)).length >= 7'), true, 'most acorns hide under the TOP layer');
-  // a beetle bite: lose a heart, the screen shakes
-  h.peek('beetles[0].x = p.x, beetles[0].y = p.y');
-  h.frames(1);
-  assert.equal(h.peek('hearts'), 2);
-  assert.ok(h.rt.juice.shakeFrames > 0);
-  // collect every acorn
-  for (let i = 0; i < 9; i++) {
-    h.peek('p.x = acorns[0].x, p.y = acorns[0].y, beetles.length = 0');
-    h.frames(2);
-  }
-  assert.equal(h.peek('acorns.length'), 0);
-  h.frames(40);
-  assert.equal(h.peek('scene() === won'), true, 'finding every acorn wins');
-  assert.ok(h.peek('best') > 0, 'the best time is saved');
-  assert.ok(!h.error, JSON.stringify(h.error));
-  h.dispose();
-  console.log('✓ Thicket: title, layers, a bite, every acorn and the win screen');
 }
 
 // ---------- FILE → New game: every template is a working game ----------
@@ -660,46 +567,6 @@ globalThis.cancelAnimationFrame = () => {};
   i2.press('start'); i2.update();
   assert.equal(i2.btnp('start'), true, 'the next press counts');
   console.log('✓ the START press that runs a game is not seen by the game');
-}
-
-// ---------- Bloomdeep: pick each hero, play, pause, give up ----------
-{
-  const { lesson: bloomdeep } = await import('../src/tutorials/bloomdeep.js');
-  const cart = bloomdeep.build();
-  const tap = (h, b) => { h.frames(1, [b]); h.frames(40); };
-  const stats = {};
-  for (const [i, id] of ['wren', 'bram', 'sable', 'moth'].entries()) {
-    const h = new Harness(cart, cart.code);
-    assert.ok(h.boot(), String(h.error));
-    if (id === 'moth') h.peek('meta.unlocked.boss1 = true');     // Moth is met by beating the first guardian
-    tap(h, 'a'); tap(h, 'a');                                     // title, then DESCEND at the camp
-    for (let k = 0; k < i; k++) tap(h, 'right');
-    tap(h, 'a');
-    h.frames(200);
-    assert.equal(h.peek('hero.id'), id, `picked ${id}`);
-    stats[id] = { hp: h.peek('run.maxHp'), len: h.peek('COMBO[0].len') };
-    h.peek('run.maxHp = run.hp = 999');                          // the floor is random: don't let a stray foe end the run mid-test
-    for (let k = 0; k < 300; k++) h.frames(1, [['a', 'left', 'up', 'right', 'down', 'b'][k % 6]]);
-    assert.ok(!h.error, `${id}: ${h.error}`);
-    tap(h, 'start');
-    assert.equal(h.peek('paused'), true, 'START pauses');
-    const time = h.peek('run.time');
-    h.frames(30);
-    assert.equal(h.peek('run.time'), time, 'nothing moves while paused');
-    tap(h, 'down'); tap(h, 'a');
-    assert.equal(h.peek('paused'), true, 'GIVE UP asks again first');
-    tap(h, 'a');
-    assert.equal(h.peek('run.gaveUp'), true);
-    assert.ok(!h.error, `${id}: ${h.error}`);
-  }
-  assert.ok(stats.bram.hp > stats.wren.hp && stats.sable.hp < stats.wren.hp, 'heroes have different hearts');
-  assert.ok(stats.bram.len > stats.wren.len && stats.sable.len < stats.wren.len, 'and different weapons');
-  // a locked hero can't be picked
-  const h = new Harness(cart, cart.code);
-  h.boot();
-  tap(h, 'a'); tap(h, 'a'); tap(h, 'left'); tap(h, 'a');
-  assert.notEqual(h.peek('hero.id'), 'moth', 'Moth stays locked');
-  console.log('✓ Bloomdeep: four heroes with their own weapons, pause and give up');
 }
 
 // ---------- Starwell: every area loads, every door leads somewhere, Chapter 1 plays through ----------
