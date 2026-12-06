@@ -55,6 +55,7 @@ print("HELLO", 60, 100, 5);  // white text`],
     ['h2', 'Sprites and palettes'],
     ['p', 'Open the SPRITES tab. A sprite is an 8×8 grid of numbers 0-3. Color 0 is see-through, and 1-3 come from the sprite\'s <b>palette</b>. There are 8 palettes, each 4 colors picked from the 32. Change a palette and every sprite using it changes color.'],
     ['p', 'Draw sprite number <code>n</code> with <code>spr(n, x, y)</code>. Flip it with <code>spr(n, x, y, { flipX: true })</code>.'],
+    ['p', 'Bigger things are made of several sprites side by side. Coin Hop\'s hero is 16×16: four sprites in a 2×2 block, drawn in one go with <code>spr(32, x, y, { w: 2, h: 2 })</code>. Its run, jump and fall pictures sit in a row on the sheet, and <code>anim()</code> flips through the run ones.'],
 
     ['h2', 'The map and flags'],
     ['p', 'The MAP tab is a 128×64 grid of sprite numbers, which is perfect for levels. <code>map()</code> draws it, <code>mget(x, y)</code> reads a tile and <code>mset(x, y, n)</code> changes one. Each sprite also has 8 <b>flags</b> (the colored buttons under the sprite editor). Coin Hop uses flag 0 for "solid" and flag 1 for "coin", and checks them with <code>fget(n, flag)</code>.'],
