@@ -38,7 +38,7 @@ Then open <http://localhost:8080> in Chrome (or any modern browser). The server 
 
 Releases are built by GitHub Actions: pushing a tag like `v1.0.1` builds the Mac, Windows and Linux apps and attaches them to a release ([release.yml](.github/workflows/release.yml)). Every push to `main` updates the website ([pages.yml](.github/workflows/pages.yml)).
 
-Run the headless tests with `npm test`. They boot every tutorial cart and play it with thousands of frames of random button mashing, they check that PUBLISH builds a working game, and they test sound effects, save data, the debugger hooks, screen filters and cartridge PNGs. They also build a full Cogworks factory through every goal, check the friendly error hints against real crashes, and make sure every LEARN challenge fails with its starter code and passes with a correct answer.
+Run the headless tests with `npm test`. They boot every tutorial cart and play it with thousands of frames of random button mashing, they check that PUBLISH builds a working game and that an exported web folder loads back into the same cart and picks up edits, and they test sound effects, save data, the debugger hooks, screen filters and cartridge PNGs. They also build a full Cogworks factory through every goal, check the friendly error hints against real crashes, and make sure every LEARN challenge fails with its starter code and passes with a correct answer.
 
 ## Learn by making games
 
@@ -86,6 +86,8 @@ Every demo game uses sound effects from the SFX tab, saves its high score with `
 
 **PUBLISH** downloads your game as a single `.html` file with the engine built in and no editors. Double-click it to play offline on Windows, Mac or Linux, send it to a friend, or upload it to a site like itch.io. **FILE → Save cart / Open cart** saves and loads the editable `.rcart.json` cart.
 
+**FILE → Export as web folder** downloads your game as a `.zip` of separate files instead of one: `index.html` to play it, `game.js` with your code, the sprite sheets as PNG pictures, and the palettes, map, music (written like a tracker) and sound effects as small readable `.js` files, plus the console itself. Change any of them in another editor or paint program, reload `index.html`, and the game picks up the change. The data files are plain scripts, not JSON, because a page opened straight from disk may load scripts but not fetch other files. One catch: browsers won't let a page opened from disk read a picture's pixels, so there the sprites come from a text copy in `data/sprites.js`. The PNGs win as soon as the folder is served by a web server (itch.io, GitHub Pages, or `python3 -m http.server` in the folder). The folder's README.txt explains every file.
+
 **FILE → Share link** puts the whole cart inside a web link (compressed, usually 3 to 20 KB). Anyone who opens it can play your game and see how it's made, with nothing uploaded anywhere. Links open the [web version](https://gsalac7.github.io/Retromium/), so they work even when you made the game in the desktop app.
 
 **FILE → Save as cartridge picture** saves a PNG of a game cartridge, with your game's screen on the label. The whole cart is hidden inside the image in a private `rcRt` PNG chunk, as deflate-compressed JSON. Open it with FILE → Open cart, or drag it (or a `.json` cart) onto the page.
@@ -105,6 +107,7 @@ Every demo game uses sound effects from the SFX tab, saves its high score with `
 - **Save data**: `save(key, value)` and `load(key, fallback)` keep high scores and progress between plays, in one slot per cart.
 - **Settings** (⚙): six app themes, separate code-editor color schemes, a choice of fonts (used for the whole app by default, for easier reading, or just for the code editor), font size, and **screen filters**: CRT scanlines, LCD with ghosting, or a pea-green 4-shade mode.
 - **The handheld**: pick a shell color, go fullscreen with ⛶ FULL, and plug in a gamepad (standard mapping, analog sticks work too). When no game is running, the gamepad's **START** runs it, like the RUN button.
+- **Export as web folder** (FILE menu): your game as a folder of files you can keep working on with other tools: code in `game.js`, sprites as PNGs, and the map, palettes, music and sound effects as readable files. Edit one and reload `index.html` to see it. See *Sharing your game* for details.
 - **Undo history across every tab**: Ctrl+Z / Ctrl+Shift+Z undo and redo in each tab (sprites, map, SFX, music; the code editor has its own too). The **HISTORY** button lists every change in every tab, newest first ("Sprite 12", "Map: 40 tiles", "Code: lines 8-10"); click one to go back to it, and click forward again if you change your mind.
 - **Colored code in lessons**: every code example in LEARN uses the CODE tab's editor, with the same syntax colors, function hints and VIM keys (when VIM is on).
 - **Shortcuts for less code**: `move(obj, dx, dy)` moves something and stops it at walls (tiles with flag 0), telling you if it landed; `overlap(a, b)` says whether two things touch; `solid(x, y)` checks for a wall; `anim([1, 2, 3], 8)` picks the animation frame; `say("Hi!", "Owl")` opens an RPG text box that types out and pauses the game until it's read. Each has runnable examples in LEARN → BASICS → *Shortcuts: less code*.
@@ -171,6 +174,8 @@ src/
     checker.js        runs challenge code invisibly and grades it
     api-docs.js       a short guide to every console function (for code hints)
   publish.js          builds the standalone .html game (a tiny bundler)
+  folder-export.js    EXPORT AS WEB FOLDER: the game as editable files, zipped
+  folder-format.js    how a cart is written as those files, and read back
   share.js            share links: a whole cart compressed into a URL
   achievements.js     learning badges
   cart-png.js         cartridge pictures: carts hidden in a PNG chunk
@@ -203,6 +208,7 @@ Key ideas, in the order worth reading them:
 - [x] SFX editor: draw pitch/volume envelopes
 - [x] Syntax highlighting and Vim mode in the code editor
 - [x] Publish a game as a single standalone HTML file
+- [x] Export a game as a web folder of editable files (code, PNG sprites, map, music)
 - [x] Tutorial carts with built-in lessons (19 games, plus Basics, Tips, Art & Sound and Under the Hood tracks)
 - [x] Themes, readable app-wide fonts, gamepads, fullscreen
 - [x] Carts as PNG "cartridge labels" with the data hidden inside

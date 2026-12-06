@@ -18,6 +18,7 @@ import { LearnPanel } from './editors/learn.js';
 import { MusicEditor } from './editors/music-editor.js';
 import { SfxEditor } from './editors/sfx-editor.js';
 import { publishCart } from './publish.js';
+import { exportFolder } from './folder-export.js';
 import { dialog, toast, insertCartAnimation, copyText } from './ui.js';
 import { cartToPng, extractCart } from './cart-png.js';
 import { Achievements, ACHIEVEMENTS } from './achievements.js';
@@ -541,6 +542,16 @@ const fileActions = {
     if (!ok) return;
     if (await copied) toast('Link copied! Paste it in a message to share your game.');
     else toast('Couldn\'t copy by itself: open FILE → Share link again, click the link, and press Ctrl/Cmd+C', 'error');
+  },
+  // The game as a folder of files to keep working on outside Retromium (see folder-export.js).
+  async webFolder() {
+    try {
+      const file = await exportFolder(store.cart);
+      log(`exported ${file}: unzip it and open index.html to play. Change game.js, the PNGs in sprites/ or the files in data/, then reload the page.`, 'dim');
+      toast(`Exported ${file}. Unzip it and open index.html!`);
+    } catch (err) {
+      toast(`Export failed: ${err.message}`, 'error');
+    }
   },
   async savePng() {
     try {

@@ -5,6 +5,9 @@
 //  files the editor uses), the cart's data and a tiny player page. No
 //  editors, no server, no internet needed: double-click it and play.
 //
+//  (EXPORT AS WEB FOLDER, in folder-export.js, writes the same game as
+//  separate files you can edit instead.)
+//
 //  How it works: we fetch our own engine source files and glue them
 //  together into one <script>. ES module imports/exports don't work in
 //  a single inline script, so we strip them. That's a tiny "bundler".
@@ -45,8 +48,8 @@ export async function fetchEngineSources() {
 }
 
 // Safe to put inside a <script> tag.
-const scriptSafe = (s) => s.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
-const htmlSafe = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+export const scriptSafe = (s) => s.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
+export const htmlSafe = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 export function playerHtml(cart, engineSource) {
   const data = {
@@ -66,7 +69,37 @@ export function playerHtml(cart, engineSource) {
     banks: (cart.banks || []).map((b) => (sheetInUse(b)
       ? { sprites: Array.from(b.sprites), flags: Array.from(b.flags), spritePal: Array.from(b.spritePal) } : null)),
   };
-  const title = htmlSafe(cart.name.toUpperCase());
+  return playerPage(cart.name, `<script>
+(() => {
+"use strict";
+${scriptSafe(engineSource)}
+
+// ----- the cart -----
+const DATA = ${scriptSafe(JSON.stringify(data))};
+const loadCart = async () => ({
+  name: DATA.name, code: DATA.code,
+  sprites: Uint8Array.from(DATA.sprites), flags: Uint8Array.from(DATA.flags),
+  spritePal: Uint8Array.from(DATA.spritePal), palettes: Uint8Array.from(DATA.palettes),
+  map: Uint8Array.from(DATA.map), mapTop: DATA.mapTop ? Uint8Array.from(DATA.mapTop) : null,
+  patterns: Uint8Array.from(DATA.patterns), songs: DATA.songs, waveform: DATA.waveform,
+  sfx: DATA.sfx,
+  banks: DATA.banks.map((b) => b && {
+    sprites: Uint8Array.from(b.sprites), flags: Uint8Array.from(b.flags), spritePal: Uint8Array.from(b.spritePal),
+  }),
+});
+${PLAYER_SCRIPT}
+})();
+</script>`);
+}
+
+/**
+ * The player page around a game: the screen, a "click to start" cover and
+ * whatever <script> tags load and boot the game. The scripts must define
+ * Gfx, Input, Sound, Runtime and loadCart() (an async function returning the
+ * cart), then include PLAYER_SCRIPT. Shared by PUBLISH and the web folder export.
+ */
+export function playerPage(name, scripts) {
+  const title = htmlSafe(name.toUpperCase());
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -84,6 +117,8 @@ export function playerHtml(cart, engineSource) {
   }
   #start small { font-size: 12px; color: #9a97a8; letter-spacing: 1px; line-height: 1.6; }
   #start b { color: #f7c23a; font-size: 28px; }
+  #start .note { color: #f7c23a; max-width: 34em; }
+  #start .note:empty { display: none; }
 </style>
 </head>
 <body>
@@ -92,25 +127,17 @@ export function playerHtml(cart, engineSource) {
   <b>${title}</b>
   <span>CLICK OR PRESS ANY KEY TO START</span>
   <small>ARROWS MOVE · Z = A · X = B · ENTER = START · SHIFT = SELECT<br>F = FULLSCREEN · GAMEPADS WORK TOO<br>MADE WITH RETROMIUM</small>
+  <small class="note"></small>
 </div>
-<script>
-(() => {
-"use strict";
-${scriptSafe(engineSource)}
+${scripts}
+</body>
+</html>
+`;
+}
 
+// Boots the game once the player clicks. Expects Gfx, Input, Sound, Runtime and loadCart().
+export const PLAYER_SCRIPT = `
 // ----- the player -----
-const DATA = ${scriptSafe(JSON.stringify(data))};
-const cart = {
-  name: DATA.name, code: DATA.code,
-  sprites: Uint8Array.from(DATA.sprites), flags: Uint8Array.from(DATA.flags),
-  spritePal: Uint8Array.from(DATA.spritePal), palettes: Uint8Array.from(DATA.palettes),
-  map: Uint8Array.from(DATA.map), mapTop: DATA.mapTop ? Uint8Array.from(DATA.mapTop) : null,
-  patterns: Uint8Array.from(DATA.patterns), songs: DATA.songs, waveform: DATA.waveform,
-  sfx: DATA.sfx,
-  banks: DATA.banks.map((b) => b && {
-    sprites: Uint8Array.from(b.sprites), flags: Uint8Array.from(b.flags), spritePal: Uint8Array.from(b.spritePal),
-  }),
-};
 const canvas = document.getElementById('screen');
 const gfx = new Gfx(canvas);
 const input = new Input();
@@ -133,12 +160,20 @@ addEventListener('resize', fit);
 fit();
 
 const overlay = document.getElementById('start');
+// Start reading the cart right away, so it's ready by the time the player clicks.
+const cartReady = loadCart();
+cartReady.catch((err) => {
+  console.error(err);
+  overlay.querySelector('span').textContent = "THE GAME COULDN'T LOAD";
+  overlay.querySelector('.note').textContent = err.message;
+});
 let started = false;
-function start() {
+async function start() {
   if (started) return;
   started = true;
-  overlay.remove();
   sound.init();       // browsers only allow sound after a click or key press
+  const cart = await cartReady;
+  overlay.remove();
   runtime.boot(cart);
 }
 overlay.addEventListener('click', start);
@@ -148,13 +183,7 @@ addEventListener('keydown', (e) => {
     if (document.fullscreenElement) document.exitFullscreen();
     else document.documentElement.requestFullscreen?.();
   }
-});
-})();
-</script>
-</body>
-</html>
-`;
-}
+});`;
 
 /** Build the standalone game and download it. */
 export async function publishCart(cart) {
