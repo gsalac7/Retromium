@@ -72,6 +72,7 @@ play(2, "C3 . E3 . G3 -", { loop: true }); // a little tune`],
       'Try it <b>while the game is running</b>: with <b>⚡ LIVE</b> switched on (next to RUN), code, sprite, map and sound changes show up in the game straight away, without starting over.',
       'In SPRITES, recolor palette P2 to make the hero wear green.',
       'In MAP, paint some extra bricks (sprite #5) and coins (#3), then run.',
+      'Find <code>const WORLD = 0</code> near the top and change it to <b>1</b> (ice) or <b>2</b> (desert). Each world is its own sprite sheet, swapped in with <code>bank()</code>, with its own creatures to stomp.',
       'Then pick a tutorial: <b>Star Lance</b> is the gentlest start.',
     ]],
 

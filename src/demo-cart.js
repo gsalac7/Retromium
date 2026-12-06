@@ -9,6 +9,7 @@ import { emptyCart } from './cart.js';
 import { MAP_W, PATTERN_ROWS, cellIndex } from './console/specs.js';
 import { noteToMidi } from './console/sound.js';
 import { pattern, song, seq } from './tutorials/util.js';
+import { addWorlds } from './demo-worlds.js';
 
 // Sprite art: each string is one row, each digit a palette slot (0 = transparent).
 const ART = {
@@ -398,6 +399,31 @@ let p;      // the player: x, y is the top-left of its 16x16 picture
 let camX;   // how far the camera has scrolled
 let score, total;
 
+// ---- Worlds ----
+// Change WORLD to 1 (ice) or 2 (desert), then press RUN!
+// Each world is its own sprite sheet: bank() swaps in its ground, scenery and
+// creatures, and setpal() repaints the palettes they use (all sheets share them).
+const WORLD = 0;
+const WORLDS = [
+  { name: "forest", sky: 21, far: 3 },
+  { name: "ice", sky: 20, far: 3,
+    pals: { 0: [5, 21, 18], 4: [5, 20, 19], 6: [5, 25, 22], 7: [28, 27, 22] },
+    critters: [["cream", 112], ["bear", 236], ["cream", 372], ["bear", 440]] },
+  { name: "desert", sky: 21, far: 10,
+    pals: { 0: [13, 28, 26], 4: [29, 11, 10], 6: [17, 15, 14], 7: [12, 7, 26] },
+    critters: [["cactus", 112], ["scorpion", 236], ["spider", 300], ["cactus", 372], ["scorpion", 440]] },
+];
+
+// How each creature looks and moves. Their pictures are on the world's sheet.
+const KINDS = {
+  cream:    { frames: [160, 162, 164], w: 2, move: "hop" },          // standing, squashed, stretched
+  cactus:   { frames: [160, 162, 164], w: 2, move: "hop" },
+  bear:     { frames: [192, 195, 198, 201], w: 3, move: "walk", speed: 0.3 },
+  scorpion: { frames: [192, 195], w: 3, move: "walk", speed: 0.5 },
+  spider:   { frames: [168, 170], w: 2, move: "dangle" },
+};
+let critters;   // the creatures in this world
+
 // Scenery, drawn behind the level. Each entry: sprite number, x, y, and size in sprites.
 const CLOUDS = [
   { n: 64, x: 10, y: 14, w: 4, h: 2 }, { n: 70, x: 70, y: 30, w: 2, h: 1 },
@@ -417,6 +443,16 @@ const TREES = [
 function init() {
   p = { x: 16, y: 96, vx: 0, vy: 0, onGround: false, flip: false };
   camX = 0;
+
+  // load the world: its sheet of pictures, its colors and its creatures
+  const world = WORLDS[WORLD];
+  if (WORLD > 0) {
+    bank(WORLD, 4, 5);       // the ground and blocks
+    bank(WORLD, 64, 255);    // scenery and creatures (sprites 0-63, the hero and coins, stay)
+    for (const pal in world.pals) world.pals[pal].forEach((c, i) => setpal(+pal, i + 1, c));
+  }
+  critters = (world.critters ?? []).map(([kind, x]) =>
+    ({ kind, x, home: x, y: 104, vx: KINDS[kind].speed ?? 0.4, vy: 0, wait: 20, squash: 0, alive: true }));
   score = 0;
 
   // count the coins in the level (tiles whose sprite has flag 1 set)
@@ -427,6 +463,49 @@ function init() {
 
   // start song 0 (open the MUSIC tab to see and edit it!)
   music(0);
+}
+
+// Ouch! Send the hero back to the start of the level.
+function backToStart() {
+  sound(3, "C4", 0.4, 0.6, { slide: -24 });
+  p.x = 16; p.y = 96; p.vx = 0; p.vy = 0;
+}
+
+// Move one creature, then check whether it touches the hero.
+function moveCritter(c) {
+  const k = KINDS[c.kind];
+  if (k.move === "walk") {
+    c.x += c.vx;
+    if (abs(c.x - c.home) > 24) c.vx = -c.vx;      // turn round at the ends of its patch
+  } else if (k.move === "hop") {
+    c.vy += 0.2;
+    c.y += c.vy;
+    if (c.y >= 104) {                               // on the ground
+      if (c.vy > 1) c.squash = 8;                   // it just landed: squash for 8 frames
+      c.y = 104; c.vy = 0;
+      if (--c.wait <= 0) {                          // time for the next hop
+        c.vy = -2.6; c.wait = 30;
+        if (abs(c.x - c.home) > 16) c.vx = -c.vx;
+      }
+    } else c.x += c.vx;                             // it only moves sideways in the air
+    if (c.squash > 0) c.squash--;
+  } else if (k.move === "dangle") {
+    c.y = 56 + sin(t() * 1.5 + c.home) * 32;        // bob up and down on its thread
+  }
+
+  // Bodies only, not the empty corners of the pictures.
+  const hero = { x: p.x + 4, y: p.y + 3, w: 8, h: 13 };
+  const body = { x: c.x + 3, y: c.y + 4, w: k.w * 8 - 6, h: 12 };
+  if (!overlap(hero, body)) return;
+  if (p.vy > 0 && p.y + 15 < c.y + 10) {            // falling onto its head: stomp!
+    c.alive = false;
+    p.vy = -2.5;                                    // a little bounce
+    burst(c.x + k.w * 4, c.y + 8, [5, 12], 12);
+    sound(3, "C3", 0.2, 0.5, { slide: -12 });
+  } else {
+    shake(3, 12);
+    backToStart();
+  }
 }
 
 // Is the map tile under pixel (px, py) solid? Solid sprites have flag 0 set.
@@ -473,10 +552,10 @@ function update() {
   p.onGround = hits(p.x, p.y + 1); // is there ground 1 pixel below us?
 
   // --- fell in a pit? ---
-  if (p.y > 150) {
-    sound(3, "C4", 0.4, 0.6, { slide: -24 });
-    p.x = 16; p.y = 96; p.vx = 0; p.vy = 0;
-  }
+  if (p.y > 150) backToStart();
+
+  // --- creatures ---
+  for (const c of critters) if (c.alive) moveCritter(c);
 
   // --- collect coins (sprite flag 1): check the hero's chest and feet ---
   for (const cy of [p.y + 6, p.y + 13]) {
@@ -494,7 +573,7 @@ function update() {
 }
 
 function draw() {
-  cls(21); // sky blue (color 21 in the master palette)
+  cls(WORLDS[WORLD].sky); // the sky (a color number from the master palette)
 
   // Scenery is drawn back to front, and far things scroll slower than near ones.
   // That's called parallax, and it makes a flat screen feel deep.
@@ -503,7 +582,7 @@ function draw() {
   camera(camX / 4, 0);
   for (let i = 0; i < 8; i++) spr(96, i * 30 - 10, 88 + (i % 3) * 5, { w: 4, h: 4 });
   camera();
-  rectfill(0, 120, 160, 24, 3);   // the mountains' grey feet, seen down the pits
+  rectfill(0, 120, 160, 24, WORLDS[WORLD].far);   // the mountains' feet, seen down the pits
 
   // clouds: a third of the camera's speed, and they drift left on their own
   camera();
@@ -521,6 +600,17 @@ function draw() {
   // the level and the player scroll with the camera
   camera(camX, 0);
   map();
+  // creatures: hoppers squash when they land and stretch as they rise; the rest just animate
+  for (const c of critters) {
+    if (!c.alive) continue;
+    const k = KINDS[c.kind];
+    let n;
+    if (k.move === "hop") n = c.squash > 0 ? k.frames[1] : c.vy < 0 ? k.frames[2] : k.frames[0];
+    else n = anim(k.frames, k.move === "walk" ? 8 : 12);
+    if (k.move === "dangle") line(c.x + 7, 10, c.x + 7, c.y, 4);   // the spider's thread
+    spr(n, c.x, c.y, { w: k.w, h: 2, flipX: c.vx < 0 });
+  }
+
   // The hero's pictures are 16x16 blocks on the SPRITES sheet (row 2-3):
   //   32 idle, 34 blink, 36-42 run, 44 jump, 46 fall
   let sprite;
@@ -648,6 +738,7 @@ export function demoCart() {
   cart.palettes.set([21, 14, 15, 16], 6 * 4);
   cart.palettes.set([21, 14, 26, 27], 7 * 4);
   for (const [n, { pals, rows }] of Object.entries(SCENERY)) paint(cart, +n, rows, pals);
+  addWorlds(cart);   // sheets 1 and 2: the ice world and the desert (see demo-worlds.js)
   cart.flags[GRASS] = 0b01; // flag 0: solid
   cart.flags[BRICK] = 0b01; // flag 0: solid
   cart.flags[COIN] = 0b10;  // flag 1: collectible
