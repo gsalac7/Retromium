@@ -18,6 +18,8 @@ import { Shelf, newShelfId, ago } from '../src/shelf.js';
 import { planSwap } from '../src/hot-reload.js';
 import { BASICS } from '../src/tutorials/basics.js';
 import { CartStore } from '../src/store.js';
+import { exampleShelves } from '../src/shelf-ui.js';
+import { SECTIONS } from '../src/tutorials/index.js';
 import { History } from '../src/history.js';
 
 globalThis.requestAnimationFrame = () => 0;
@@ -985,6 +987,26 @@ globalThis.cancelAnimationFrame = () => {};
   assert.equal(rt._api().bank(), 0, 'turning it off and on starts on sheet 0 again');
   assert.deepEqual(errors, []);
   console.log('✓ sprite banks: saved in the cart, bank() swaps sheets, live edits reach the right sheet');
+}
+
+// ---------- EXAMPLES: every game that comes with Retromium, one click to play ----------
+{
+  const shelves = exampleShelves(SECTIONS);
+  const shown = shelves.flatMap((s) => s.lessons.map((l) => l.id));
+  const games = SHARE_LESSONS.filter((l) => l.build).map((l) => l.id);
+  assert.deepEqual(shown, games, 'every game with a cart is in the EXAMPLES window, once, in LEARN order');
+  for (const s of shelves) assert.ok(s.about, `${s.title}: needs a one-line "about" for the EXAMPLES window`);
+  for (const id of shown) assert.ok(SHARE_LESSONS.find((l) => l.id === id).genre, `${id}: needs a genre for its card`);
+  // each card's picture is the game after 90 frames: it must get that far without crashing
+  for (const l of SHARE_LESSONS.filter((x) => x.build)) {
+    const cart = l.build();
+    const h = new Harness(cart, cart.code);
+    h.boot();
+    h.frames(90);
+    assert.ok(h.gfx.fb.some((c) => c !== h.gfx.fb[0]), `${l.id}: its picture would be one flat colour`);
+    h.dispose?.();
+  }
+  console.log(`✓ examples window: ${shown.length} games in ${shelves.length} groups, each with a picture`);
 }
 
 console.log('\nall feature tests passed');

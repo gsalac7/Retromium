@@ -42,6 +42,8 @@ Run the headless tests with `npm test`. They boot every tutorial cart and play i
 
 ## Learn by making games
 
+The quickest way in is the **EXAMPLES** button: every game that comes with Retromium, one click to play. Then press STOP and look around the editors to see how it's made.
+
 The **LEARN** tab starts with **BASICS**: reading lessons for people who have never made a game. They cover what a game loop is, pixels and coordinates, just enough JavaScript, movement, collisions, game states, animation and "juice", the editors, sound, randomness, debugging, saving and sharing, designing a first game, and a glossary.
 
 Then **BUILD ALONG**: write a whole game yourself, *Star Catcher*, in 11 small steps (paint the sky, move a basket, catch falling stars, dodge rocks, game over, sound, a saved high score, sparks and screen shake). Each step explains one idea and is checked before the next one opens, and your code carries over from step to step. When you finish, put the game in a cart of its own.
@@ -146,7 +148,7 @@ function draw()   { /* after each update: put pixels on screen */ }
 
 The full API is in the cheat sheet next to the code editor. The first LEARN lesson, *Coin Hop*, is a small platformer that uses sprites, flags, the map, the camera, sound and music. It also walks you through writing your first game from scratch.
 
-**FILE → New game** starts from a template: a blank cart, or a small working platformer, adventure, space shooter or catching game with the numbers worth changing at the top. Every game you make is kept in **MY GAMES** automatically, with a picture of it, so switching games never loses anything (Copy and Delete are there too). Its folded **BUILT-IN GAMES** list loads any tutorial or demo game in one click, the same as the LOAD button in its LEARN lesson. **FILE → Save cart** downloads it as a `.rcart.json` file, and **FILE → Open cart** loads one back.
+**FILE → New game** starts from a template: a blank cart, or a small working platformer, adventure, space shooter or catching game with the numbers worth changing at the top. Every game you make is kept in **MY GAMES** automatically, with a picture of it, so switching games never loses anything (Copy and Delete are there too). **EXAMPLES** (next to MY GAMES, or **FILE → Example games**) shows every game that comes with Retromium as a picture of it being played: click one and it loads and starts playing, with its code, sprites, map and music open in the editors. Each card's **LESSON** button opens the game's walkthrough in LEARN. **FILE → Save cart** downloads it as a `.rcart.json` file, and **FILE → Open cart** loads one back.
 
 ## How it works (the learning part)
 
@@ -185,7 +187,7 @@ src/
   demo-cart.js        the Coin Hop example game
   store.js            the cart being edited + autosave
   shelf.js            MY GAMES: every game kept in IndexedDB
-  shelf-ui.js         the MY GAMES window and the New game picker
+  shelf-ui.js         the MY GAMES and EXAMPLES windows and the New game picker
   templates.js        starter games for FILE → New game
   main.js             wires everything into the page
 electron/main.cjs     the desktop app: opens the page in its own window
@@ -221,6 +223,7 @@ Key ideas, in the order worth reading them:
 - [x] Desktop app (Electron) for Mac, Windows and Linux
 - [x] Map layers, particles, tweens, screen shake and scenes
 - [x] Starter templates and a MY GAMES shelf
+- [x] An EXAMPLES window: every built-in game as a picture, one click to play
 - [x] Sprite banks: 8 sheets per cart, swapped in with `bank()`
 - [ ] Starwell chapters 2-8 (the plan is in [docs/starwell-design.md](docs/starwell-design.md))
 - [ ] Per-tile palette override
