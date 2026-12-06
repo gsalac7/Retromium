@@ -12,9 +12,12 @@
 //    music.js        a theme per world, the map and title tunes, and jingles
 //    levels/*.js     five levels per world, as rows of letters
 //    code-main.js    the game code: screens, moves, creatures, drawing
+//    scenery.js      the painting kit: dithered skies, hills, mist, light and dark
+//    scenes/*.js     each world's painted backdrop, light and weather
 //
 //  The cart's code is a header, then PART 1 (data written out from these
-//  files, so the game can read it), then code-main.js.
+//  files, so the game can read it), then code-main.js, then the painting
+//  kit (PART 13) and the six scenes (PART 14).
 // =====================================================================
 
 import { demoCart } from '../../demo-cart.js';
@@ -28,6 +31,13 @@ import {
 } from './overworld.js';
 import { addMusic, JINGLES, WORLD_SONGS, OVERWORLD_SONG, TITLE_SONG } from './music.js';
 import { MAIN } from './code-main.js';
+import { SCENERY_KIT, SCENES_LIST } from './scenery.js';
+import FOREST_SCENE from './scenes/forest.js';
+import DESERT_SCENE from './scenes/desert.js';
+import ICE_SCENE from './scenes/ice.js';
+import UNDERGROUND_SCENE from './scenes/underground.js';
+import CITY_SCENE from './scenes/city.js';
+import SKY_SCENE from './scenes/sky.js';
 import forest from './levels/forest.js';
 import desert from './levels/desert.js';
 import ice from './levels/ice.js';
@@ -133,6 +143,15 @@ const JINGLES = ${json(JINGLES)};
 `;
 }
 
+const SCENES_HEADER = `
+// =============================================================
+//  PART 14: EACH WORLD'S SCENE
+// =============================================================
+// One object per world, in the order of WORLDS: back(), light(), front()
+// and cycle() (see PART 13). Change a color in bands() or a number in
+// ridge(), press RUN, and that world's sky or hills change.
+`;
+
 const HEADER = `// =============================================================
 //  MR. HAT'S GREAT ADVENTURE
 // =============================================================
@@ -156,6 +175,8 @@ const HEADER = `// =============================================================
 //   PART 10  Mr. Hat's moves, and the creatures' moves
 //   PART 11  pause, ouch, game over and level clear
 //   PART 12  drawing a level
+//   PART 13  painting the worlds: dithered skies, hills, light and dark
+//   PART 14  each world's scene: its sky, hills, weather and light
 `;
 
 function build() {
@@ -186,7 +207,8 @@ function build() {
   paintCreaturesB(cart);
   addMusic(cart);                  // songs 1-7 (song 0 is Coin Hop's tune: the forest's theme)
 
-  cart.code = HEADER + dataCode() + MAIN;
+  cart.code = HEADER + dataCode() + MAIN + SCENERY_KIT + SCENES_HEADER +
+    [FOREST_SCENE, DESERT_SCENE, ICE_SCENE, UNDERGROUND_SCENE, CITY_SCENE, SKY_SCENE].join('') + SCENES_LIST;
   return cart;
 }
 
@@ -250,6 +272,20 @@ export const lesson = {
 
     ['h2', '7. Six sheets, one hero'],
     ['p', 'Each world\'s ground, scenery and creatures live on their own sprite sheet, swapped in with <code>bank()</code>. Mr. Hat\'s poses that sit above sprite 63 are copied onto every sheet so he looks the same everywhere. The forest plays on sheet 6, a copy of sheet 0, because sheet 0 keeps the title picture and the world map\'s tiles.'],
+
+    ['h2', '8. Painting the worlds'],
+    ['p', 'The sprites are the actors; the world behind them is painted in code, with the tricks from Lantern Vale. PART 13 is a small painting kit and PART 14 has one <b>scene</b> per world. A scene has up to four parts, and <code>drawLevel()</code> calls each at the right moment: <code>back()</code> paints the sky and far hills before anything else, <code>light()</code> adds light and shadow after the map, <code>front()</code> draws weather in front of everything, and <code>cycle()</code> changes palette colors on a timer.'],
+    ['table', [
+      ['Trick', 'How it works'],
+      ['Dithering', 'Only 32 colors, so two colors are mixed by alternating pixels. <code>dith(x, y, amount)</code> uses a 4×4 pattern: with 0.5 half the pixels are on, spread out evenly'],
+      ['Sky bands', '<code>bands()</code> fills stripes of color and melts each into the next with a dither, so a sky looks like a smooth gradient'],
+      ['Hills', '<code>ridge()</code> draws one line per screen column. Its height comes from adding a few sine waves. Far hills scroll slowly (rate 0.1), near ones faster: that\'s parallax'],
+      ['Light and shadow', '<code>pget()</code> reads a pixel, then <code>pset()</code> writes the color from <code>LIGHT</code> or <code>DARK</code>. <code>glow()</code> lightens a circle, <code>darken()</code> dims everything except near the lights'],
+      ['Deep ground', '<code>groundDepth()</code> darkens each tile under the surface a little more, so the ground looks solid instead of flat'],
+      ['Palette cycling', '<code>setpal()</code> on a timer changes a color everywhere it\'s used at once: twinkling, shimmering, glowing, with no extra drawing'],
+    ]],
+    ['p', 'Painting every pixel each frame sounds slow, but the screen is only 160×144 = 23,040 pixels. Even the busiest scene costs well under a millisecond of the 16.7 a frame has.'],
+    ['tip', 'In the forest scene, change the colors in <code>bands()</code> to <code>[[10, 22], [30, 23], [62, 9], [92, 11]]</code> and RUN: the forest at sunset.'],
 
     ['h2', 'Things to try'],
     ['ul', [

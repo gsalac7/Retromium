@@ -930,25 +930,17 @@ function updateClear() {
 //  PART 12: DRAWING A LEVEL
 // =============================================================
 function drawLevel() {
-  const world = WORLDS[LEVELS[current].world];
-  cls(world.sky);
+  const scene = SCENES[LEVELS[current].world];
+  if (scene.cycle) scene.cycle();    // palette cycling (PART 14)
 
-  // far mountains: a quarter of the camera's speed (parallax)
-  camera(camX / 4, 0);
-  for (let i = 0; i < 12; i++) spr(96, i * 30 - 10, 88 + (i % 3) * 5, { w: 4, h: 4 });
+  // the painted sky and far scenery, in screen space (PART 13 and 14)
   camera();
-  rectfill(0, 120, 160, 24, world.far);
-
-  // clouds: a third of the camera's speed, drifting left on their own
-  const drift = frame() / 30 * (world.drift ?? 1);
-  for (const c of CLOUDS) {
-    let x = (c.x - camX / 3 - drift) % 320;
-    if (x < -32) x += 320;
-    spr(c.n, x, c.y, { w: c.w, h: c.h });
-  }
+  viewX = 0;
+  scene.back(camX);
 
   // trees, repeated every 512 pixels, skipped over pits
   camera(camX, 0);
+  viewX = flr(camX);
   for (let rep = 0; rep < lw * 8; rep += 512) {
     for (const tr of TREES) {
       const x = tr.x + rep;
@@ -960,6 +952,7 @@ function drawLevel() {
   }
 
   map(0, 0, 0, 0, lw, LEVEL_H);
+  if (scene.light) scene.light(camX);   // shading and glows: after the map, before the characters
   if (goal) spr(FLAG, goal.x, goal.y, { w: 2, h: 2 });
   if (check) spr(FLAG, check.x, check.y, { w: 2, h: 2, pal: check.reached ? 2 : 5 });
 
@@ -968,8 +961,12 @@ function drawLevel() {
 
   drawHero();
 
-  // the top bar, in screen space
+  // weather and sparkles, in front of everything, in screen space
   camera();
+  viewX = 0;
+  if (scene.front) scene.front(camX);
+
+  // the top bar, in screen space
   rectfill(0, 0, 160, 10, 0);
   spr(COIN, 2, 1);
   print(score + "/" + total, 13, 3, 13);
