@@ -142,7 +142,7 @@ function draw()   { /* after each update: put pixels on screen */ }
 
 The full API is in the cheat sheet next to the code editor. The first LEARN lesson, *Coin Hop*, is a small platformer that uses sprites, flags, the map, the camera, sound and music. It also walks you through writing your first game from scratch.
 
-**FILE → New game** starts from a template: a blank cart, or a small working platformer, adventure, space shooter or catching game with the numbers worth changing at the top. Every game you make is kept in **MY GAMES** automatically, with a picture of it, so switching games never loses anything (Copy and Delete are there too). **FILE → Save cart** downloads it as a `.rcart.json` file, and **FILE → Open cart** loads one back.
+**FILE → New game** starts from a template: a blank cart, or a small working platformer, adventure, space shooter or catching game with the numbers worth changing at the top. Every game you make is kept in **MY GAMES** automatically, with a picture of it, so switching games never loses anything (Copy and Delete are there too). Its folded **BUILT-IN GAMES** list loads any tutorial or demo game in one click, the same as the LOAD button in its LEARN lesson. **FILE → Save cart** downloads it as a `.rcart.json` file, and **FILE → Open cart** loads one back.
 
 ## How it works (the learning part)
 
