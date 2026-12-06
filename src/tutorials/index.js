@@ -20,6 +20,7 @@ import { lesson as cogworks } from './cogworks.js';
 import { lesson as lanternVale } from './lantern-vale.js';
 import { lesson as bloomdeep } from './bloomdeep.js';
 import { lesson as starwell } from './starwell/index.js';
+import { lesson as mrHat } from './mr-hat/index.js';
 import { BASICS } from './basics.js';
 import { ART_SOUND } from './art-sound.js';
 import { TIPS } from './tips.js';
@@ -175,7 +176,7 @@ export const SECTIONS = [
   { title: 'ART AND SOUND: SPRITES, SFX, MUSIC', lessons: ART_SOUND },
   { title: 'UNDER THE HOOD: MATH, GRAPHICS, PHYSICS', lessons: UNDER_THE_HOOD },
   { title: 'TUTORIAL GAMES', lessons: [gettingStarted, shmup, thicket, platformer, adventure, rpg, raycaster] },
-  { title: 'DEMO GAMES', lessons: [bricklight, tetrabyte, pipes, runner, burrow, starforge, rhythm, wisp, cogworks, lanternVale, kart, bloomdeep, starwell] },
+  { title: 'DEMO GAMES', lessons: [bricklight, tetrabyte, pipes, runner, burrow, starforge, rhythm, wisp, cogworks, lanternVale, kart, bloomdeep, starwell, mrHat] },
 ];
 
 // Every lesson, in order. Lessons without build() are reading only.
