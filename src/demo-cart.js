@@ -14,7 +14,6 @@ const ART = {
   3: { pal: 3, rows: ['00333300', '03222230', '32212223', '32212223', '32212223', '32212223', '03222230', '00333300'] }, // coin
   4: { pal: 0, rows: ['11111111', '12111211', '22222222', '22322232', '22222222', '23222322', '22222222', '32223222'] }, // grass
   5: { pal: 4, rows: ['11111113', '12222223', '12222223', '33333333', '11131111', '22232222', '22232222', '33333333'] }, // brick
-  6: { pal: 1, rows: ['00000000', '00011000', '00111100', '01111110', '11111111', '11111111', '02222220', '00000000'] }, // cloud
 };
 
 // The hero: 16x16 pictures, each a 2x2 block of sprites (n, n+1 on top, n+16, n+17 below).
@@ -168,7 +167,213 @@ const HERO = {
     '..ooo....oooo...',
   ],
 };
-const HERO_SLOT = { '.': 0, o: 1, r: 2, b: 2, s: 3 };
+// Scenery: clouds, a far mountain and trees, drawn behind the level.
+//   clouds and mountain use palette 1: w white, g light grey, G grey
+//   trees use palette 6 for leaves (d dark green, m green, l light green)
+//   and palette 7 for the trunk (d dark green, k dark brown, t brown).
+//   Dark green is slot 1 in both, so the leaves' shadow can fall on the trunk.
+const SCENERY = {
+  64: { pals: [1], rows: [ // big cloud, 4x2 sprites
+    '................................',
+    '...........wwwwww...wwww........',
+    '..........wwwwwwwwwwwwwwww......',
+    '.........wwwwwwwwwwwwwwwwww.....',
+    '........wwwwwwwwwwwwwwwwwww.....',
+    '.......wwwwwwwwwwwwwwwwwwwww....',
+    '.....wwwwwwwwwwwwwwwwwwwwwwg....',
+    '...wwwwwwwwwwwwwwwwwwwwwwwwwww..',
+    '...wwwwwwwwwwwwwwwwwwwwwwwwwwww.',
+    '..wwwwwwwwwwwwwwwwwwwwwwwwwwwww.',
+    '..wwwwwwwwwwwwwwwwwwwwwwwwwwwww.',
+    '..gwwwwwwwwwwwwwwwwwwwwwwwwwwwg.',
+    '..gwwwwwwwwwwwwwwwwwwgggwwwwggg.',
+    '...gggggggggggggggggggGGggggggG.',
+    '...gggggggggGGGGGGGGGG..GGGGGG..',
+    '................................',
+  ] },
+  68: { pals: [1], rows: [ // puffy cloud, 2x2
+    '................',
+    '................',
+    '......wwwww.....',
+    '.....wwwwwww....',
+    '....wwwwwwwww...',
+    '...wwwwwwwwwww..',
+    '...wwwwwwwwwww..',
+    '...wwwwwwwwwww..',
+    '.wwwwwwwwwwwwww.',
+    '.wwwwwwwwwwwwwww',
+    '.wwwwwwwwwwwwwww',
+    '.wwwwwwggwwwwwgg',
+    '.ggwwwggGgwwwggG',
+    '.gggggGG.GggggG.',
+    '...ggg....GGGG..',
+    '................',
+  ] },
+  70: { pals: [1], rows: [ // thin cloud, 2x1
+    '......www.......',
+    '....wwwwwww.....',
+    '...wwwwwwwwwww..',
+    '.wwwwwwwwwwwwww.',
+    '.wwwwwwwwwwwwww.',
+    'gggggggggggggggG',
+    '.gggggGGGGGGGGG.',
+    '................',
+  ] },
+  72: { pals: [1], rows: [ // little puff, 1x1
+    '........',
+    '...wwww.',
+    '..wwwwww',
+    '.wwwwwww',
+    'gwwwwwwg',
+    'gggggggG',
+    '.ggGGGG.',
+    '........',
+  ] },
+  96: { pals: [1], rows: [ // far mountain, 4x4
+    '................................',
+    '................................',
+    '..............w.................',
+    '..............ww................',
+    '.............www................',
+    '............wwwww...............',
+    '............wwwwgg..............',
+    '...........wwwwggg..............',
+    '...........wwwwwggg.............',
+    '..........wwwwwggggg............',
+    '.........gwwwwgggggg............',
+    '.........gwwgwwgggGgg...........',
+    '........gggwgggGGgGGgG..........',
+    '.......ggggggGGGGGGGgGG.........',
+    '.......ggggggGGGGGGGGGG.........',
+    '......gggggggGGGGGGGGGGG........',
+    '......gggggggGGGGGGGGGGGG.......',
+    '.....ggggggggGGGGGGGGGGGG.......',
+    '....gggggggGGGGGGGGGGGGGGG......',
+    '....ggggggggGGGGGGGGGGGGGGG.....',
+    '...ggggggggGGGGGGGGGGGGGGGG.....',
+    '..ggggggggGGGGGGGGGGGGGGGGGG....',
+    '..gggggggggGGGGGGGGGGGGGGGGGG...',
+    '.ggggggggggGGGGGGGGGGGGGGGGGG...',
+    '.gggggggggGGGGGGGGGGGGGGGGGGGG..',
+    'gggggggggGGGGGGGGGGGGGGGGGGGGGG.',
+    'gggggggggGGGGGGGGGGGGGGGGGGGGGG.',
+    'gggggggggGGGGGGGGGGGGGGGGGGGGGGG',
+    'ggggggggGGGGGGGGGGGGGGGGGGGGGGGG',
+    'gggggggggGGGGGGGGGGGGGGGGGGGGGGG',
+    'ggggggggGGGGGGGGGGGGGGGGGGGGGGGG',
+    'gggggggGGGGGGGGGGGGGGGGGGGGGGGGG',
+  ] },
+  100: { pals: [6,  6,  6,  7], rows: [ // big tree, 4x4: leaves in palette 6, trunk row in palette 7
+    '............ddlllldd............',
+    '...........dlllllmmmd...........',
+    '........dddlllllmmmmmdddd.......',
+    '......ddllllllmmmmmmmmllmdd.....',
+    '.....dlllllllmmmmmmmmdlmmmd.....',
+    '.....dlllllmmmmmmmmmddmmmmmd....',
+    '....dlllmmdmmmmmmmmdddmmmmmd....',
+    '....dllmmmmdmmmmmddddmmmmmmd....',
+    '....dmmmmmmdmmmmdddddmmmmmdd....',
+    '....dmmmmmmmddddddddmmmmmddd....',
+    '...dldmmmmmdddddddmmmmmmddddd...',
+    '..dlldmmmmdddddmmdmmmmdddddmmd..',
+    '..dlllddddllllmmmllllllddddmmd..',
+    '.dlllmmmllllllllllllllmmmmmmmmd.',
+    '.dlllllllllllmmllllllmmmmlllmmd.',
+    '.dllllllllllmmlllllmmmmmmmllmmd.',
+    '.dllllllllmmmmllllmmmmmmmmmmmmd.',
+    '.dlllmlllmmmmmlllmmmmmmmmmmmmmd.',
+    '.dlmmmlmmmmmmmlmmmmmmmmmddmmmmd.',
+    '.dmmmmdmmmmmmmdmmmmmmmmdddmmmdd.',
+    '.dmmmmmdmmmmmddmmmmmmmddddmmddd.',
+    '..dmmmddmmmmddddmmmmdddddmdddd..',
+    '..ddmddddddddddddmmddddddddddd..',
+    '....dddd..dddd...dddddd.dddd....',
+    '.............kddddk.............',
+    '.............kddddk.............',
+    '.............kttkkk.............',
+    '.............ktkkkk.............',
+    '.............kttkkk.............',
+    '............kttktkkk............',
+    '...........kttttttkkk...........',
+    '..........kttttttttkkk..........',
+  ] },
+  104: { pals: [6,  6,  6,  7], rows: [ // pine tree, 2x4
+    '.......d........',
+    '.......dd.......',
+    '.......dd.......',
+    '......dmmd......',
+    '......dmmd......',
+    '.....dmdddd.....',
+    '.....dmdddd.....',
+    '....dmdmmddd....',
+    '....dddmmddd....',
+    '.....dmmmdd.....',
+    '....dlmddddd....',
+    '....dlmddddd....',
+    '...dlldmmdddd...',
+    '...dmdmmmdddd...',
+    '..dddlmmmddddd..',
+    '....dlmddddd....',
+    '...dlldmmdddd...',
+    '..dllldmmddddd..',
+    '..dmmdmmmddddd..',
+    '.ddddlmmmdddddd.',
+    '...dllmmmdddd...',
+    '..dlllmmmddddd..',
+    '..dlllmmmddddd..',
+    '.dmmmmmmddddddd.',
+    'dddddddddddddddd',
+    '......tddk......',
+    '......ttkk......',
+    '......ttkk......',
+    '......ttkk......',
+    '......ttkk......',
+    '......ttkk......',
+    '.....kttkkk.....',
+  ] },
+  106: { pals: [6], rows: [ // bush, 2x2
+    '................',
+    '................',
+    '................',
+    '................',
+    '.....dddddd.....',
+    '....dllllmmd....',
+    '....dllmmmmd....',
+    '...dllmmmmmmd...',
+    '...dmmmmmmmdd...',
+    '.ddldmmmmdddmdd.',
+    '.dllllmmdlllmmd.',
+    '.dlllmmmlllmmmd.',
+    '.dlmmmmmlmmmmmd.',
+    '.dmmmmmdmmmmmdd.',
+    '.dddddddddddddd.',
+    '................',
+  ] },
+  108: { pals: [6], rows: [ // grass tuft, 1x1
+    '........',
+    '........',
+    '........',
+    '..d...d.',
+    '.dl..dl.',
+    '.dl.dld.',
+    'dlmddmld',
+    'dmmdmmmd',
+  ] },
+};
+
+// What each letter means: the palette slot it uses (0 is see-through).
+const SLOT = { '.': 0, o: 1, r: 2, b: 2, s: 3, w: 1, g: 2, G: 3, d: 1, m: 2, l: 3, k: 2, t: 3 };
+
+// Copy a picture made of letters onto the sheet, starting at sprite n.
+// Pictures can be bigger than 8x8: the sprite right of n is n+1, the one below is n+16.
+// pals gives the palette of each row of sprites, top to bottom (the last one repeats).
+function paint(cart, n, rows, pals) {
+  rows.forEach((row, y) => [...row].forEach((ch, x) => {
+    const sprite = n + (y >> 3) * 16 + (x >> 3);
+    cart.sprites[sprite * 64 + (y & 7) * 8 + (x & 7)] = SLOT[ch];
+    cart.spritePal[sprite] = pals[Math.min(y >> 3, pals.length - 1)];
+  }));
+}
 
 const COIN = 3, GRASS = 4, BRICK = 5;
 
@@ -191,6 +396,22 @@ const LEVEL_W = 64; // level width in tiles
 let p;      // the player: x, y is the top-left of its 16x16 picture
 let camX;   // how far the camera has scrolled
 let score, total;
+
+// Scenery, drawn behind the level. Each entry: sprite number, x, y, and size in sprites.
+const CLOUDS = [
+  { n: 64, x: 10, y: 14, w: 4, h: 2 }, { n: 70, x: 70, y: 30, w: 2, h: 1 },
+  { n: 68, x: 110, y: 8, w: 2, h: 2 }, { n: 72, x: 150, y: 40, w: 1, h: 1 },
+  { n: 64, x: 190, y: 26, w: 4, h: 2 }, { n: 70, x: 250, y: 12, w: 2, h: 1 },
+  { n: 68, x: 280, y: 36, w: 2, h: 2 },
+];
+// Trees and bushes stand on the ground (y 120), so only x is needed. They keep clear of the pits.
+const TREES = [
+  { n: 100, x: 36, w: 4, h: 4 }, { n: 108, x: 74, w: 1, h: 1 }, { n: 104, x: 104, w: 2, h: 4 },
+  { n: 106, x: 126, w: 2, h: 2 }, { n: 104, x: 196, w: 2, h: 4 }, { n: 100, x: 216, w: 4, h: 4 },
+  { n: 108, x: 262, w: 1, h: 1 }, { n: 106, x: 290, w: 2, h: 2 }, { n: 104, x: 352, w: 2, h: 4 },
+  { n: 104, x: 366, w: 2, h: 4 }, { n: 100, x: 396, w: 4, h: 4 }, { n: 108, x: 438, w: 1, h: 1 },
+  { n: 106, x: 456, w: 2, h: 2 }, { n: 100, x: 470, w: 4, h: 4 },
+];
 
 function init() {
   p = { x: 16, y: 96, vx: 0, vy: 0, onGround: false, flip: false };
@@ -274,9 +495,27 @@ function update() {
 function draw() {
   cls(21); // sky blue (color 21 in the master palette)
 
-  // clouds scroll at half speed: instant parallax!
-  camera(camX / 2, 0);
-  for (let i = 0; i < 8; i++) spr(6, i * 40 + 12, 14 + (i % 3) * 12);
+  // Scenery is drawn back to front, and far things scroll slower than near ones.
+  // That's called parallax, and it makes a flat screen feel deep.
+
+  // far mountains: a quarter of the camera's speed
+  camera(camX / 4, 0);
+  for (let i = 0; i < 8; i++) spr(96, i * 30 - 10, 88 + (i % 3) * 5, { w: 4, h: 4 });
+  camera();
+  rectfill(0, 120, 160, 24, 3);   // the mountains' grey feet, seen down the pits
+
+  // clouds: a third of the camera's speed, and they drift left on their own
+  camera();
+  const drift = frame() / 30;
+  for (const c of CLOUDS) {
+    let x = (c.x - camX / 3 - drift) % 320;   // % wraps them round a loop 320 pixels wide
+    if (x < -32) x += 320;
+    spr(c.n, x, c.y, { w: c.w, h: c.h });
+  }
+
+  // trees stand in the level, so they scroll with it (they're not solid: just pictures)
+  camera(camX, 0);
+  for (const t of TREES) spr(t.n, t.x, 120 - t.h * 8, { w: t.w, h: t.h });
 
   // the level and the player scroll with the camera
   camera(camX, 0);
@@ -314,13 +553,12 @@ export function demoCart() {
   // hero palettes: 2 = cap half (outline, red, skin), 5 = clothes half (outline, blue, skin)
   cart.palettes.set([21, 22, 8, 29], 2 * 4);
   cart.palettes.set([5, 22, 19, 29], 5 * 4);
-  for (const [n, rows] of Object.entries(HERO)) {
-    rows.forEach((row, y) => [...row].forEach((ch, x) => {
-      const sprite = +n + (y >> 3) * 16 + (x >> 3);   // which of the 4 sprites this pixel is in
-      cart.sprites[sprite * 64 + (y & 7) * 8 + (x & 7)] = HERO_SLOT[ch];
-      cart.spritePal[sprite] = y < 8 ? 2 : 5;
-    }));
-  }
+  for (const [n, rows] of Object.entries(HERO)) paint(cart, +n, rows, [2, 5]);
+
+  // scenery palettes: 6 = leaves (dark green, green, light green), 7 = trunk (dark green, dark brown, brown)
+  cart.palettes.set([21, 14, 15, 16], 6 * 4);
+  cart.palettes.set([21, 14, 26, 27], 7 * 4);
+  for (const [n, { pals, rows }] of Object.entries(SCENERY)) paint(cart, +n, rows, pals);
   cart.flags[GRASS] = 0b01; // flag 0: solid
   cart.flags[BRICK] = 0b01; // flag 0: solid
   cart.flags[COIN] = 0b10;  // flag 1: collectible

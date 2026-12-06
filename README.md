@@ -58,7 +58,7 @@ Then come playable carts, each with a step-by-step walkthrough:
 
 | Lesson | Genre | You'll learn |
 |--------|-------|--------------|
-| Coin Hop | Getting started | init/update/draw, sprites, map, flags, sound |
+| Coin Hop | Getting started | init/update/draw, sprites, map, flags, sound, a 16×16 animated hero, parallax scenery |
 | Star Lance | Shoot-'em-up | lists of objects, spawning, collisions, particles, screen shake |
 | Thicket | Top-down explorer | map layers to hide under (`maptop()`), scenes with fades, `burst` sparks, `shake` and `tween` pop-ups |
 | Mossy Peaks | Platformer | tile collision, acceleration, coyote time, jump buffering, enemies |
