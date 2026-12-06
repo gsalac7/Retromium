@@ -11,13 +11,164 @@ import { pattern, song } from './tutorials/util.js';
 
 // Sprite art: each string is one row, each digit a palette slot (0 = transparent).
 const ART = {
-  1: { pal: 2, rows: ['00222200', '02222222', '01113100', '01111100', '02222200', '12222210', '02202200', '03303300'] }, // hero
-  2: { pal: 2, rows: ['00222200', '02222222', '01113100', '01111100', '02222200', '02222210', '02200220', '03300033'] }, // hero walking
   3: { pal: 3, rows: ['00333300', '03222230', '32212223', '32212223', '32212223', '32212223', '03222230', '00333300'] }, // coin
   4: { pal: 0, rows: ['11111111', '12111211', '22222222', '22322232', '22222222', '23222322', '22222222', '32223222'] }, // grass
   5: { pal: 4, rows: ['11111113', '12222223', '12222223', '33333333', '11131111', '22232222', '22232222', '33333333'] }, // brick
   6: { pal: 1, rows: ['00000000', '00011000', '00111100', '01111110', '11111111', '11111111', '02222220', '00000000'] }, // cloud
 };
+
+// The hero: 16x16 pictures, each a 2x2 block of sprites (n, n+1 on top, n+16, n+17 below).
+// Letters stand for palette slots: . see-through, o outline, r red cap, b blue clothes, s skin.
+// Every 8x8 sprite has its own palette, so the top half uses palette 2 (outline, red, skin)
+// and the bottom half palette 5 (outline, blue, skin). Outline and skin sit in the same
+// slots in both, so the head can bob across the line between the halves.
+const HERO = {
+  32: [ // standing still
+    '................',
+    '.....ooooo......',
+    '....orrrrro.....',
+    '...orsrrrrro....',
+    '...orrrrrrrrrro.',
+    '...oosssssoooo..',
+    '...ossssososo...',
+    '...osssssssso...',
+    '....osssssso....',
+    '...obbbbbbbo....',
+    '..obobbbbbobo...',
+    '..osobbbbboso...',
+    '...ooooosooo....',
+    '...obbo.obbo....',
+    '...obbo.obbo....',
+    '...oooo.ooooo...',
+  ],
+  34: [ // blinking
+    '................',
+    '.....ooooo......',
+    '....orrrrro.....',
+    '...orsrrrrro....',
+    '...orrrrrrrrrro.',
+    '...oosssssoooo..',
+    '...osssssssso...',
+    '...osssssssso...',
+    '....osssssso....',
+    '...obbbbbbbo....',
+    '..obobbbbbobo...',
+    '..osobbbbboso...',
+    '...ooooosooo....',
+    '...obbo.obbo....',
+    '...obbo.obbo....',
+    '...oooo.ooooo...',
+  ],
+  36: [ // run: stride
+    '................',
+    '......ooooo.....',
+    '.....orrrrro....',
+    '....orsrrrrro...',
+    '....orrrrrrrrrro',
+    '....oosssssoooo.',
+    '....ossssososo..',
+    '....osssssssso..',
+    '.....osssssso...',
+    '...obbbbbbbooo..',
+    '...obbbbbbbbbso.',
+    '..oobbbbbbbooo..',
+    '.osoooooosooo...',
+    '..obbo...obbo...',
+    '.obbo.....obbo..',
+    '.ooo......oooo..',
+  ],
+  38: [ // run: legs passing, body 1 pixel up
+    '......ooooo.....',
+    '.....orrrrro....',
+    '....orsrrrrro...',
+    '....orrrrrrrrrro',
+    '....oosssssoooo.',
+    '....ossssososo..',
+    '....osssssssso..',
+    '.....osssssso...',
+    '...obbbbbbbo....',
+    '...obbbbbobbo...',
+    '...obbbbboso....',
+    '...ooooosooo....',
+    '....obbbbbo.....',
+    '...obboobbo.....',
+    '...ooo..obbo....',
+    '........oooo....',
+  ],
+  40: [ // run: stride, other arm forward
+    '................',
+    '......ooooo.....',
+    '.....orrrrro....',
+    '....orsrrrrro...',
+    '....orrrrrrrrrro',
+    '....oosssssoooo.',
+    '....ossssososo..',
+    '....osssssssso..',
+    '.....osssssso...',
+    '...obbbbbbbo....',
+    '...obbbbbobbo...',
+    '...obbbbboso....',
+    '...ooooosooo....',
+    '..obbo...obbo...',
+    '.obbo.....obbo..',
+    '.ooo......oooo..',
+  ],
+  42: [ // run: passing again
+    '......ooooo.....',
+    '.....orrrrro....',
+    '....orsrrrrro...',
+    '....orrrrrrrrrro',
+    '....oosssssoooo.',
+    '....ossssososo..',
+    '....osssssssso..',
+    '.....osssssso...',
+    '...obbbbbbbooo..',
+    '...obbbbbbbbbso.',
+    '..oobbbbbbbooo..',
+    '.osoooooosooo...',
+    '....obbbbbo.....',
+    '...obboobbo.....',
+    '...ooo..obbo....',
+    '........oooo....',
+  ],
+  44: [ // jump: going up
+    '......ooooo.....',
+    '.....orrrrro....',
+    '....orsrrrrro...',
+    '....orrrrrrrrrro',
+    '....oosssssoooo.',
+    '....ossssosososo',
+    '....ossssssssoso',
+    '.....ossssssoso.',
+    '...obbbbbbbbo...',
+    '..obbbbbbbbo....',
+    '.osobbbbbbbo....',
+    '...ooooosooo....',
+    '...obbobbbo.....',
+    '..obbo.ooo......',
+    '..ooo...........',
+    '................',
+  ],
+  46: [ // fall: coming down
+    '................',
+    '.....ooooo......',
+    '....orrrrro.....',
+    '...orsrrrrro....',
+    '...orrrrrrrrrro.',
+    '.o.oosssssoooo..',
+    'osoossssosososo.',
+    'osoossssssssoso.',
+    '.osoossssssoso..',
+    '..oobbbbbbboo...',
+    '..obbbbbbbbbo...',
+    '...obbbbbbbo....',
+    '...ooooosooo....',
+    '...obbo.obbo....',
+    '..obbo...obbo...',
+    '..ooo....oooo...',
+  ],
+};
+const HERO_SLOT = { '.': 0, o: 1, r: 2, b: 2, s: 3 };
 
 const COIN = 3, GRASS = 4, BRICK = 5;
 
@@ -37,12 +188,12 @@ const JUMP = 3.8;
 const SPEED = 1.2;
 const LEVEL_W = 64; // level width in tiles
 
-let p;      // the player
+let p;      // the player: x, y is the top-left of its 16x16 picture
 let camX;   // how far the camera has scrolled
 let score, total;
 
 function init() {
-  p = { x: 16, y: 100, vx: 0, vy: 0, onGround: false, flip: false };
+  p = { x: 16, y: 96, vx: 0, vy: 0, onGround: false, flip: false };
   camX = 0;
   score = 0;
 
@@ -61,10 +212,13 @@ function solid(px, py) {
   return fget(mget(flr(px / 8), flr(py / 8)), 0);
 }
 
-// Would the player's body overlap a solid tile if it stood at (x, y)?
+// The hero is drawn 16x16, but only its body bumps into things:
+// a box 8 pixels wide (x+4 to x+11) and 13 tall (y+3 to y+15).
+// The box is taller than a tile, so we check its middle as well as its corners.
 function hits(x, y) {
-  return solid(x + 1, y) || solid(x + 6, y) ||
-         solid(x + 1, y + 7) || solid(x + 6, y + 7);
+  return solid(x + 4, y + 3) || solid(x + 11, y + 3) ||
+         solid(x + 4, y + 9) || solid(x + 11, y + 9) ||
+         solid(x + 4, y + 15) || solid(x + 11, y + 15);
 }
 
 function update() {
@@ -86,12 +240,12 @@ function update() {
   // Handling one axis at a time keeps collisions simple.
   p.x += p.vx;
   if (hits(p.x, p.y)) { p.x -= p.vx; p.vx = 0; }
-  p.x = clamp(p.x, 0, LEVEL_W * 8 - 8);
+  p.x = clamp(p.x, -4, LEVEL_W * 8 - 12);
 
   p.y += p.vy;
   if (hits(p.x, p.y)) {
-    if (p.vy > 0) p.y = flr(p.y / 8) * 8;     // landed: snap onto the tile
-    else p.y = flr(p.y / 8) * 8 + 8;          // bonked our head
+    if (p.vy > 0) p.y = flr((p.y + 15) / 8) * 8 - 16;   // landed: feet on top of the tile
+    else p.y = flr((p.y + 3) / 8) * 8 + 5;             // bonked our head on the tile above
     p.vy = 0;
   }
   p.onGround = hits(p.x, p.y + 1); // is there ground 1 pixel below us?
@@ -99,20 +253,22 @@ function update() {
   // --- fell in a pit? ---
   if (p.y > 150) {
     sound(3, "C4", 0.4, 0.6, { slide: -24 });
-    p.x = 16; p.y = 100; p.vx = 0; p.vy = 0;
+    p.x = 16; p.y = 96; p.vx = 0; p.vy = 0;
   }
 
-  // --- collect coins (sprite flag 1) ---
-  const tx = flr((p.x + 4) / 8), ty = flr((p.y + 4) / 8);
-  if (fget(mget(tx, ty), 1)) {
-    mset(tx, ty, 0); // remove it from the map
-    score++;
-    play(1, "B5 E6 -", { bpm: 480, duty: 1, vol: 0.4 });
-    if (score === total) play(0, "C5 E5 G5 C6 - - G5 C6 - -", { bpm: 300, vol: 0.4 });
+  // --- collect coins (sprite flag 1): check the hero's chest and feet ---
+  for (const cy of [p.y + 6, p.y + 13]) {
+    const tx = flr((p.x + 8) / 8), ty = flr(cy / 8);
+    if (fget(mget(tx, ty), 1)) {
+      mset(tx, ty, 0); // remove it from the map
+      score++;
+      play(1, "B5 E6 -", { bpm: 480, duty: 1, vol: 0.4 });
+      if (score === total) play(0, "C5 E5 G5 C6 - - G5 C6 - -", { bpm: 300, vol: 0.4 });
+    }
   }
 
   // --- camera follows the player ---
-  camX = clamp(p.x - 76, 0, LEVEL_W * 8 - 160);
+  camX = clamp(p.x + 8 - 80, 0, LEVEL_W * 8 - 160);
 }
 
 function draw() {
@@ -125,9 +281,13 @@ function draw() {
   // the level and the player scroll with the camera
   camera(camX, 0);
   map();
-  const walking = p.onGround && abs(p.vx) > 0.3;
-  const sprite = walking && frame() % 16 < 8 ? 2 : 1;
-  spr(sprite, p.x, p.y, { flipX: p.flip });
+  // The hero's pictures are 16x16 blocks on the SPRITES sheet (row 2-3):
+  //   32 idle, 34 blink, 36-42 run, 44 jump, 46 fall
+  let sprite;
+  if (!p.onGround) sprite = p.vy < 0 ? 44 : 46;           // going up: jump, coming down: fall
+  else if (abs(p.vx) > 0.3) sprite = anim([36, 38, 40, 42], 6);   // run cycle, 10 pictures a second
+  else sprite = anim([32, 32, 32, 32, 32, 32, 32, 32, 32, 34], 12); // stand still, blink now and then
+  spr(sprite, p.x, p.y, { flipX: p.flip, w: 2, h: 2 });
 
   // the HUD is drawn in screen space (camera reset)
   camera();
@@ -150,6 +310,16 @@ export function demoCart() {
   for (const [n, { pal, rows }] of Object.entries(ART)) {
     cart.spritePal[n] = pal;
     rows.forEach((row, y) => [...row].forEach((ch, x) => { cart.sprites[n * 64 + y * 8 + x] = +ch; }));
+  }
+  // hero palettes: 2 = cap half (outline, red, skin), 5 = clothes half (outline, blue, skin)
+  cart.palettes.set([21, 22, 8, 29], 2 * 4);
+  cart.palettes.set([5, 22, 19, 29], 5 * 4);
+  for (const [n, rows] of Object.entries(HERO)) {
+    rows.forEach((row, y) => [...row].forEach((ch, x) => {
+      const sprite = +n + (y >> 3) * 16 + (x >> 3);   // which of the 4 sprites this pixel is in
+      cart.sprites[sprite * 64 + (y & 7) * 8 + (x & 7)] = HERO_SLOT[ch];
+      cart.spritePal[sprite] = y < 8 ? 2 : 5;
+    }));
   }
   cart.flags[GRASS] = 0b01; // flag 0: solid
   cart.flags[BRICK] = 0b01; // flag 0: solid
