@@ -168,16 +168,6 @@ function drawClouds(cx, drift = 1, y = 0, opts = {}) {
   }
 }
 
-// Each world's sheet has its own far scenery at sprite 96 (4 x 4 tiles): mountains,
-// mesas, columns, a skyline, islands. This draws a row of them at a quarter of the
-// camera's speed, the way Coin Hop does, standing on a strip of color from row 120 down.
-function drawFar(cx, y = 88, strip = WORLDS[LEVELS[current].world].far, opts = {}) {
-  camera(cx / 4, 0);
-  for (let i = 0; i < 12; i++) spr(96, i * 30 - 10, y + (i % 3) * 5, { w: 4, h: 4, ...opts });
-  camera();
-  if (strip !== null) rectfill(0, 120, 160, 24, strip);
-}
-
 // A cheap repeatable "random" number between 0 and 1 from a whole number:
 // the same n always gives the same answer, so scenery made from it doesn't flicker.
 function hash(n) {

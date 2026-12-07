@@ -36,7 +36,7 @@
 //
 //  ---- Sprite numbers (the same on every sheet a creature is on) ----
 //  Sprites 160-203 and 208-219 belong to the creatures. 204-207 and
-//  220-223 are Mr. Hat's own pictures, so nothing here touches them.
+//  220-223 are left empty, free for new art.
 //    forest:  dog 160 162 164, flower 166 168 170, turtle 172 174 192
 //    desert:  cactus 160-166, scorpion 168 170 172, spider 174 192 194
 //    ice:     ice cream 160-166, bear 168 170 172, snowman 174 192 194
@@ -675,7 +675,7 @@ export const CREATURES_A = {
 };
 
 // The sprites creatures may use. 204-207 and 220-223 sit inside this block
-// but hold Mr. Hat's pictures, so they are left out.
+// but are kept empty, free for new art.
 const OWNED = [[160, 204], [208, 220]];
 export const CREATURE_SHEETS = [6, 2, 1];
 
