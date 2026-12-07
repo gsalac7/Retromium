@@ -44,19 +44,17 @@ const COINS_FOR_LIFE = 50; // every 50 coins gives an extra life
 const LEVEL_H = 18;        // every level is one screen tall; widths differ (20 to 128 tiles)
 
 // =============================================================
-//  PART 3: PICTURES (16x16 blocks of sprites)
+//  PART 3: PICTURES
 // =============================================================
-const IDLE = 32, BLINK = 34, RUNNING = [36, 38, 40, 42], RISE = 44, FALL = 46;
-const SPIN = [6, 8, 230, 232];   // double jump: a somersault in 4 pictures
-const POUND = [10, 234];         // ground pound: curled up, speed lines flickering
-const SQUASH = 12;               // a pound lands: squashed flat...
-const STRETCH = 236;             // ...then springing up tall...
-const LAND = 204;                // ...then the little landing crouch
-const LAUNCH = [14, 238];        // a bounce: stretched out, sparkling
-const DEAD = 206;                // ouch!
+// Mr. Hat's poses are names from POSES (PART 1); drawMrHat() puts the parts together.
+const RUNNING = ["run1", "run2", "run3", "run4"];
+const TWIRL = ["twirl1", "twirl2", "twirl3", "twirl4"];   // double jump: he spins right round
+const POUND = ["pound", "pound2"];      // ground pound: curled up, legs flickering
+const BOUNCING = ["bounce", "bounce2"]; // a bounce: stretched out, legs flickering
 const FLAG = 1;                  // the goal flag (2x2 sprites)
 const LIVES_ICON = 19;           // Mr. Hat's head, for the lives counter (8x8)
-const PORTRAIT = 160;            // the big Mr. Hat on the title screen (4x4 sprites)
+const PORTRAIT = 160;            // the big Mr. Hat on the title screen (4x4 sprites)...
+const PORTRAIT_EYES = 73;        // ...and the whites of his eyes, drawn on top (2x2)
 const COIN = 3;
 
 // =============================================================
@@ -258,6 +256,7 @@ function drawTitle() {
   // Mr. Hat himself, bobbing gently: sin() goes smoothly between -1 and 1
   const bob = round(sin(t() * 1.2) * 2);
   spr(PORTRAIT, 64, 42 + bob, { w: 4, h: 4 });
+  spr(PORTRAIT_EYES, 72, 58 + bob, { w: 2, h: 2 });   // the whites of his eyes, on top
 
   const items = titleMenu();
   items.forEach((item, i) => {
@@ -277,31 +276,32 @@ function centre(text, y, c, scale = 1) {
 // =============================================================
 //  PART 7: HOW TO PLAY
 // =============================================================
-// Each page: a title, some lines, and pictures of Mr. Hat to show the move.
-// pics: [sprite, x, y]. Pictures that change use a list: anim() picks one.
+// Each page: a title, some lines, and pictures to show the move.
+// hat: [pose, x, y], Mr. Hat in a pose (a list of poses is animated by anim()).
+// pics: [sprite, x, y, palette], other pictures.
 const PAGES = [
   { title: "WALK AND RUN", lines: [
       "{DPAD} LEFT AND RIGHT: WALK",
       "HOLD {B} TO RUN.",
       "A RUNNING JUMP GOES",
       "HIGHER AND FARTHER!",
-    ], pics: [[RUNNING, 72, 96]] },
+    ], hat: [[RUNNING, 72, 98]] },
   { title: "JUMP", lines: [
       "{A}: JUMP",
       "{A} AGAIN IN THE AIR:",
       "A DOUBLE JUMP!",
-    ], pics: [[RISE, 56, 96], [SPIN, 88, 84]] },
+    ], hat: [["rise", 56, 98], [TWIRL, 88, 90]] },
   { title: "GROUND POUND", lines: [
       "IN THE AIR, PRESS DOWN",
       "TO SLAM INTO THE GROUND.",
       "IT STOMPS CREATURES, TOO.",
-    ], pics: [[POUND, 56, 92], [SQUASH, 88, 100]] },
+    ], hat: [[POUND, 56, 94], ["squash", 88, 102]] },
   { title: "BOUNCE", lines: [
       "PRESS {A} JUST AS YOU LAND",
       "FOR A BIG BOUNCE.",
       "AFTER A GROUND POUND",
       "IT GOES EVEN HIGHER!",
-    ], pics: [[LAUNCH, 72, 96]] },
+    ], hat: [[BOUNCING, 72, 98]] },
   { title: "STAY ALIVE", lines: [
       "JUMP ON CREATURES' HEADS.",
       "DON'T FALL DOWN A PIT!",
@@ -331,10 +331,10 @@ function drawHowto() {
   centre("HOW TO PLAY", 10, 20);
   centre(pg.title, 22, 12, 2);
   pg.lines.forEach((line, i) => centre(line, 42 + i * 9, 5));
-  for (const [n, x, y, pal] of pg.pics) {
-    const pic = Array.isArray(n) ? anim(n, 8) : n;
-    const big = n !== LIVES_ICON && n !== COIN;   // most pictures are 16x16
-    spr(pic, x, y, big ? { w: 2, h: 2, pal } : {});
+  for (const [pose, x, y] of pg.hat || []) drawMrHat(Array.isArray(pose) ? anim(pose, 8) : pose, x, y);
+  for (const [n, x, y, pal] of pg.pics || []) {
+    const big = n === FLAG;   // the flag is 16x16, the rest 8x8
+    spr(n, x, y, big ? { w: 2, h: 2, pal } : {});
   }
   // the page dots, and arrows when there's more to see
   for (let i = 0; i < PAGES.length; i++) circfill(80 - PAGES.length * 4 + i * 8 + 4, 124, i === page ? 2 : 1, i === page ? 12 : 2);
@@ -436,9 +436,9 @@ function drawMap() {
     spr(pic, x * 8, y * 8);
   });
   // Mr. Hat: standing still blinks, walking runs, flipping to face the way he goes
-  const pic = walk ? anim(RUNNING, 6) : anim([IDLE, IDLE, IDLE, IDLE, IDLE, BLINK], 15);
+  const pose = walk ? anim(RUNNING, 6) : anim(["idle", "idle", "idle", "idle", "idle", "blink"], 15);
   const facing = walk ? walk.path[walk.i][0] * 8 < hx : false;
-  spr(pic, hx - 4, hy - 12, { w: 2, h: 2, flipX: facing });
+  drawMrHat(pose, hx - 4, hy - 12, facing);
 
   camera();
   rectfill(0, 0, 160, 10, 0);
@@ -1013,27 +1013,49 @@ function drawCritter(c) {
 // Mr. Hat's picture depends on what he's doing. Some moves pick their picture
 // from a timer, so the animation starts at its first picture every time.
 function drawHero() {
-  let n, lift = 0;
-  if (mode === "died") n = DEAD;
-  else if (p.pound === 1) {                       // a quick flip, then curl up
+  let pose, lift = 0;
+  if (mode === "died") {
+    // the propeller pops off and flies away, spinning, while he falls
+    const up = (120 - timer) * 1.5;
+    spr(PROPELLER[frame() % 4], p.x + 4, p.y - 14 - up);
+    pose = "dead";
+  }
+  else if (p.pound === 1) {                       // a quick twirl, then curl up
     const t = POUND_HANG - p.poundT;
-    n = t < 8 ? SPIN[flr(t / 2)] : POUND[0];
+    pose = t < 8 ? TWIRL[flr(t / 2)] : "pound";
   }
-  else if (p.pound === 2) n = anim(POUND, 3);
+  else if (p.pound === 2) pose = anim(POUND, 3);
   else if (p.squash > 0) {
-    if (!p.poundLanded) n = LAND;
-    else if (p.squash > 9) n = SQUASH;                   // squashed flat...
-    else if (p.squash > 4) { n = STRETCH; lift = 2; }   // ...springing up, 2 pixels off the ground...
-    else n = LAND;                                       // ...and settling down
+    if (!p.poundLanded) pose = "land";
+    else if (p.squash > 9) pose = "squash";                  // squashed flat...
+    else if (p.squash > 4) { pose = "stretch"; lift = 2; }  // ...springing up, 2 pixels off the ground...
+    else pose = "land";                                      // ...and settling down
   }
-  else if (p.dash > 0) n = anim(DASH, 3);         // the dash jump: stretched out, puffs behind
+  else if (p.dash > 0) pose = anim(["dash1", "dash2"], 3);   // the dash jump: leaning forward
   else if (!p.onGround) {
-    if (p.spin && p.spinT < 16) n = SPIN[flr(p.spinT / 4)];
-    else if (p.launch && p.vy < -1.5) n = anim(LAUNCH, 4);
-    else n = p.vy < 0 ? RISE : FALL;
+    if (p.spin && p.spinT < 16) pose = TWIRL[flr(p.spinT / 4)];
+    else if (p.launch && p.vy < -1.5) pose = anim(BOUNCING, 4);
+    else pose = p.vy < 0 ? "rise" : "fall";
   }
-  else if (abs(p.vx) > 0.3) n = anim(RUNNING, abs(p.vx) > WALK + 0.2 ? 4 : 6);   // legs go faster when running
-  else n = anim([IDLE, IDLE, IDLE, IDLE, IDLE, IDLE, IDLE, IDLE, IDLE, BLINK], 12);
-  spr(n, p.x, p.y - lift, { flipX: p.flip, w: 2, h: 2 });
+  else if (abs(p.vx) > 0.3) pose = anim(RUNNING, abs(p.vx) > WALK + 0.2 ? 4 : 6);   // legs go faster when running
+  else pose = anim(["idle", "idle", "idle", "idle", "idle", "idle", "idle", "idle", "idle", "blink"], 12);
+  // His collision box is only 13 pixels tall, but his head goes higher.
+  // Under a low ceiling he ducks, so his head never pokes into the rock.
+  if (p.onGround && mode !== "died" && (solidAt(p.x + 4, p.y - 4) || solidAt(p.x + 11, p.y - 4))) pose = "duck";
+  drawMrHat(pose, p.x, p.y - lift, p.flip);
+}
+
+// Draw Mr. Hat in a pose from POSES (PART 1), built from parts like a paper
+// doll: body, then head, then the eye whites or teeth, then the propeller.
+// x, y is the top-left of his 16x16 collision area; the head sits above it.
+function drawMrHat(name, x, y, flip = false) {
+  const ps = POSES[name];
+  if (ps.flip) flip = !flip;
+  const hx = flip ? -ps.hx : ps.hx;               // a head leaning forward leans the other way
+  const headY = y - (ps.tall ? 16 : 8) + ps.hy;
+  spr(ps.body, x, ps.tall ? y : y + 8, { w: 2, h: ps.tall ? 2 : 1, flipX: flip });
+  spr(ps.head, x + hx, headY, { w: 2, h: 2, flipX: flip });
+  if (ps.face) spr(ps.face, x + hx + 4, headY + 9, { flipX: flip });
+  if (ps.spin) spr(PROPELLER[flr(frame() / ps.spin) % 4], x + hx + 4, headY - 6);
 }
 `;
