@@ -179,6 +179,34 @@ const HEADER = `// =============================================================
 //   PART 14  each world's scene: its sky, hills, weather and light
 `;
 
+// Coin Hop's sheets came with pictures this game never draws: Coin Hop's far
+// mountains and trees (sprite 96 and up), cartoon clouds on world sheets whose
+// painted skies don't use them, and a few spare pieces. Clearing them leaves
+// those sprites empty, ready for your own art, and the SPRITES tab easier to read.
+// For each sheet: [first, last + 1] ranges of sprites to clear.
+// (Found by playing every screen and level and noting every sprite drawn.)
+const UNUSED_SPRITES = {
+  0: [[42, 44], [49, 50], [97, 99], [100, 109], [112, 115], [116, 124], [128, 138], [144, 148],
+      [149, 151], [152, 154], [204, 206], [220, 222], [237, 240], [253, 256]],
+  1: [[64, 73], [80, 86], [97, 99], [112, 115], [128, 132], [144, 148], [204, 206], [220, 222], [237, 240], [253, 256]],
+  2: [[64, 73], [80, 86], [112, 116], [128, 132], [144, 148], [204, 206], [220, 222], [237, 240], [253, 256]],
+  3: [[64, 65], [66, 73], [81, 86], [96, 100], [112, 116], [128, 132], [144, 148], [204, 206], [220, 222], [237, 240], [253, 256]],
+  4: [[64, 73], [80, 86], [204, 206], [220, 222], [237, 240], [253, 256]],
+  5: [[64, 73], [80, 86], [96, 100], [112, 116], [128, 132], [144, 148], [204, 206], [220, 222], [237, 240], [253, 256]],
+  6: [[73, 75], [89, 91], [97, 99], [112, 115], [128, 132], [144, 148], [204, 206], [220, 222], [224, 229], [237, 245], [253, 256]],
+};
+
+function clearUnused(cart) {
+  for (const [n, list] of Object.entries(UNUSED_SPRITES)) {
+    const sheet = useSheet(cart, +n);
+    for (const [first, end] of list) {
+      sheet.sprites.fill(0, first * 64, end * 64);
+      sheet.spritePal.fill(0, first, end);
+      sheet.flags.fill(0, first, end);
+    }
+  }
+}
+
 function build() {
   const cart = demoCart();
   cart.name = "mr. hat";
@@ -206,6 +234,7 @@ function build() {
   paintCreaturesA(cart);
   paintCreaturesB(cart);
   addMusic(cart);                  // songs 1-7 (song 0 is Coin Hop's tune: the forest's theme)
+  clearUnused(cart);               // last: wipe the Coin Hop pictures this game never shows
 
   cart.code = HEADER + dataCode() + MAIN + SCENERY_KIT + SCENES_HEADER +
     [FOREST_SCENE, DESERT_SCENE, ICE_SCENE, UNDERGROUND_SCENE, CITY_SCENE, SKY_SCENE].join('') + SCENES_LIST;

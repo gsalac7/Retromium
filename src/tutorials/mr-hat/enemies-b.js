@@ -26,7 +26,7 @@
 //  The cat and worker use 160-173 and the cloud and star reuse the same
 //  numbers on the sky sheet (where there is no cat or worker). The bird
 //  sits at 192-197 because it shares sheets with both groups.
-//  Sprites 204-207 and 220-223 belong to the hero, so nothing goes there.
+//  Sprites 204-207 and 220-223 are left empty, free for new art.
 //
 //  COLOURS: THE HARD PART
 //  Each 8x8 sprite can use ONE palette of 4 slots, and slot 0 is
