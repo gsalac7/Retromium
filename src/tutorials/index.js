@@ -12,6 +12,7 @@ import { lesson as burrow } from './burrow.js';
 import { lesson as lanternVale } from './lantern-vale.js';
 import { lesson as starwell } from './starwell/index.js';
 import { lesson as mrHat } from './mr-hat/index.js';
+import { lesson as elyria } from './elyria/index.js';
 import { BASICS } from './basics.js';
 import { ART_SOUND } from './art-sound.js';
 import { TIPS } from './tips.js';
@@ -144,7 +145,8 @@ print("SCORE " + score, 2, 2, 5);`],
       ['Burrow', 'A* pathfinding and enemy moods'],
       ['Lantern Vale', 'detailed pixel art: shading, dithering, lighting'],
       ['Starwell', 'a long story RPG: cutscenes, a party, story flags'],
-      ['Mr. Hat\'s Great Adventure', 'how a whole game fits together: a world map, 30 levels, lives']]],
+      ['Mr. Hat\'s Great Adventure', 'how a whole game fits together: a world map, 30 levels, lives'],
+      ['Elyria', 'a top-down sword adventure starter: characters made of stacked sprites']]],
     ['h2', 'Editor tips'],
     ['ul', [
       '<b>Ctrl/Cmd+Enter</b> runs, <b>Esc</b> stops (when the editor isn\'t focused).',
@@ -164,7 +166,7 @@ export const SECTIONS = [
   { title: 'ART AND SOUND: SPRITES, SFX, MUSIC', lessons: ART_SOUND },
   { title: 'UNDER THE HOOD: MATH, GRAPHICS, PHYSICS', lessons: UNDER_THE_HOOD },
   { title: 'TUTORIAL GAMES', about: 'Small games, each with a step-by-step lesson in LEARN.', lessons: [gettingStarted, shmup, platformer, adventure, rpg] },
-  { title: 'DEMO GAMES', about: 'Bigger, finished games to play and pull apart.', lessons: [bricklight, tetrabyte, runner, burrow, lanternVale, starwell, mrHat] },
+  { title: 'DEMO GAMES', about: 'Bigger, finished games to play and pull apart.', lessons: [bricklight, tetrabyte, runner, burrow, lanternVale, starwell, mrHat, elyria] },
 ];
 
 // Every lesson, in order. Lessons without build() are reading only.

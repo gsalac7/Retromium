@@ -1,13 +1,13 @@
 # Retromium
 
-A retro fantasy console for learning to make games. Code, sprites, the map and music live in one place. You make games for it the way people did on 80s and 90s hardware: a tiny screen, a fixed set of colors and a 4-channel sound chip. Lessons, a step-by-step build-along project and 12 example games teach you as you go.
+A retro fantasy console for learning to make games. Code, sprites, the map and music live in one place. You make games for it the way people did on 80s and 90s hardware: a tiny screen, a fixed set of colors and a 4-channel sound chip. Lessons, a step-by-step build-along project and 13 example games teach you as you go.
 
 ![Retromium: the code editor with a hint for spr(), and the Coin Hop demo running on the handheld](docs/screenshots/code.png)
 
 | | |
 |---|---|
 | ![The LEARN tab with the Star Catcher build-along project](docs/screenshots/learn.png) | ![Mr. Hat's Great Adventure running next to its lesson](docs/screenshots/mr-hat.png) |
-| **LEARN**: lessons, tips, challenges and a build-along project | **Mr. Hat's Great Adventure**, one of 12 games to play and read |
+| **LEARN**: lessons, tips, challenges and a build-along project | **Mr. Hat's Great Adventure**, one of 13 games to play and read |
 | ![The sprite editor with the animation preview](docs/screenshots/sprites.png) | ![The map editor with the screen preview](docs/screenshots/map.png) |
 | **SPRITES**: pixel editor, palettes, animation preview | **MAP**: tile painter with a real-size screen preview |
 | ![The DAW-style music editor with a piano roll](docs/screenshots/music.png) | ![Lantern Vale's title screen: a dithered dusk sky over a forest and a lake](docs/screenshots/lantern-vale.png) |
@@ -72,6 +72,7 @@ Then come playable carts, each with a step-by-step walkthrough:
 | Lantern Vale | Art showcase | detailed art within the limits: characters built from several palettes, 3-color shading, dithering, lighting with `pget`/`pset`, a painted parallax sky, palette cycling |
 | Starwell | Story RPG | a long story told chapter by chapter (Chapter 1 so far): areas stored as text and written into the map with `mset()`, people and monsters drawn by code from text pictures, cutscenes written as generator scripts, story flags that change the town, a party that follows you, shops, an inn, gear, side quests, a stone-pushing puzzle, a dark cave lit by a lantern, battles where speed decides a visible turn order, weak spots that knock foes back, status effects, and a boss with phases |
 | Mr. Hat's Great Adventure | Platformer | Coin Hop grown into a full game: a cartoon hero in a propeller beanie built from parts like a paper doll (heads, bodies and an eye layer drawn on top, for more colors than one sprite allows), a title screen and how-to-play guide, a world map you walk across (a breadth-first search finds the roads), 30 levels in six worlds stored as text and copied into the map with `mset()`, running, dash jumps, lives and game over, a pause menu, saved progress, a theme for every world plus jingles, fourteen cute creatures that each move their own way (chasing dogs, pouncing cats, birds, rain clouds, shooting stars, workers in hard hats), and worlds painted in code with Lantern Vale's tricks: dithered skies, layered hills, light and shadow, weather and palette cycling |
+| Elyria | Top-down adventure (starter) | the art for a sword adventure: a copper-haired heroine with a sword in 10 poses (walking four ways and swinging), made of three stacked sprites with their own palettes so she has 9 colors, a goblin made the same way with two, and a meadow of grass tiles that hide their grid, with tall grass, flowers, bushes, rocks and paths. Walk, swing at goblins, sort characters by their feet so they overlap the right way |
 
 Every demo game uses sound effects from the SFX tab, saves its high score with `save()`/`load()`, and reports values and hitboxes to the debugger.
 
@@ -202,7 +203,7 @@ Key ideas, in the order worth reading them:
 - [x] Syntax highlighting and Vim mode in the code editor
 - [x] Publish a game as a single standalone HTML file
 - [x] Export a game as a web folder of editable files (code, PNG sprites, map, music)
-- [x] Tutorial carts with built-in lessons (12 games, plus Basics, Tips, Art & Sound and Under the Hood tracks)
+- [x] Tutorial carts with built-in lessons (13 games, plus Basics, Tips, Art & Sound and Under the Hood tracks)
 - [x] Themes, readable app-wide fonts, gamepads, fullscreen
 - [x] Carts as PNG "cartridge labels" with the data hidden inside
 - [x] Bigger sprite selections (2×2, 4×4) in the sprite editor
