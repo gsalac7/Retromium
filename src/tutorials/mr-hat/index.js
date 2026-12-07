@@ -5,7 +5,7 @@
 //  a pause menu, a title screen and a how-to-play guide.
 //
 //  The cart is built from Coin Hop (src/demo-cart.js) and then changed:
-//    hero.js         the cuter Mr. Hat: every pose, the lives icon, the title portrait
+//    hero.js         Mr. Hat, built from parts: heads, bodies, eyes, propeller, portrait
 //    enemies-a.js    the forest, desert and ice creatures
 //    enemies-b.js    the underground, city and sky creatures
 //    overworld.js    the world map's tiles, layout and level spots
@@ -22,7 +22,7 @@
 
 import { demoCart } from '../../demo-cart.js';
 import { useSheet } from '../../cart.js';
-import { paintHero, HERO_COPY, DASH } from './hero.js';
+import { paintHero, HERO_COPY, poseCode } from './hero.js';
 import { CREATURES_A, paintCreaturesA } from './enemies-a.js';
 import { CREATURES_B, paintCreaturesB } from './enemies-b.js';
 import {
@@ -133,8 +133,8 @@ const SPOT_OPEN = ${SPOT_OPEN}, SPOT_DONE = ${SPOT_DONE}, SPOT_LOCKED = ${SPOT_L
 const WORLD_MAP_W = ${width};       // the world map's width, in tiles
 const MAP_BG = ${OVERWORLD_BG};
 const MAP_PALS = ${json(OVERWORLD_PALS)};
-const DASH = ${json(DASH)};          // Mr. Hat's dash jump pictures
 
+${poseCode()}
 // Music: which song plays where (open the MUSIC tab to see them), and the
 // short jingles, played on single channels with play().
 const WORLD_SONGS = ${json(WORLD_SONGS)};
@@ -270,10 +270,15 @@ export const lesson = {
     ['p', 'Losing a life is its own mode, "died": Mr. Hat hops up and falls off the screen while a sad jingle plays, then <code>lives</code> goes down by one. At zero it\'s GAME OVER: back to the map with 5 lives, keeping your progress. Every 50 coins gives a life back.'],
     ['p', 'The jingles (in <code>JINGLES</code>) are short tunes played with <code>play()</code>, one line of notes per channel. The song has to stop first, because they use the same channels: <code>music()</code> with no number stops it. Retromium can\'t pause a song, so after a pause the world\'s theme starts again from the top.'],
 
-    ['h2', '7. Six sheets, one hero'],
-    ['p', 'Each world\'s ground, scenery and creatures live on their own sprite sheet, swapped in with <code>bank()</code>. Mr. Hat\'s poses that sit above sprite 63 are copied onto every sheet so he looks the same everywhere. The forest plays on sheet 6, a copy of sheet 0, because sheet 0 keeps the title picture and the world map\'s tiles.'],
+    ['h2', '7. A hero made of parts'],
+    ['p', 'Mr. Hat is 16 pixels wide and 24 tall, built like a paper doll. <code>drawMrHat()</code> draws a body, then a head on top of it, then a small layer with the whites of his eyes and his teeth, then his propeller. Why the extra layer? An 8×8 sprite can only use the 4 colors of one palette, and one of those is see-through. A face needs outline, skin, rosy red and white: one color too many. So the white is a second sprite, in a palette that has white, laid over the face. Old consoles used the same trick.'],
+    ['p', 'Parts also save sprites: six heads and fifteen bodies make 23 poses, listed in <code>POSES</code>. Each pose says which body and head to use, how far to move the head (<code>hy: 1</code> makes it bob down while he runs) and how fast the propeller turns. His collision box is still the old 8×13 one, so his head sits above it; under a low ceiling he ducks instead of poking his head into the rock.'],
+    ['tip', 'In <code>POSES</code>, change <code>idle</code> to <code>head: 10</code> (the happy head) and <code>face: 21</code> (just the teeth), then RUN: Mr. Hat grins while he waits. Set every <code>spin</code> to 1 and the propeller never stops whirring.'],
 
-    ['h2', '8. Painting the worlds'],
+    ['h2', '8. Six sheets, one hero'],
+    ['p', 'Each world\'s ground, scenery and creatures live on their own sprite sheet, swapped in with <code>bank()</code>. Mr. Hat\'s parts that sit above sprite 63 are copied onto every sheet so he looks the same everywhere. The forest plays on sheet 6, a copy of sheet 0, because sheet 0 keeps the title picture and the world map\'s tiles.'],
+
+    ['h2', '9. Painting the worlds'],
     ['p', 'The sprites are the actors; the world behind them is painted in code, with the tricks from Lantern Vale. PART 13 is a small painting kit and PART 14 has one <b>scene</b> per world. A scene has up to four parts, and <code>drawLevel()</code> calls each at the right moment: <code>back()</code> paints the sky and far hills before anything else, <code>light()</code> adds light and shadow after the map, <code>front()</code> draws weather in front of everything, and <code>cycle()</code> changes palette colors on a timer.'],
     ['table', [
       ['Trick', 'How it works'],
