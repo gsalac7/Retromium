@@ -693,7 +693,8 @@ function paintFrame(sheet, n, rows, pals, key) {
 /** Paint the forest, desert and ice creatures onto sheets 6, 2 and 1. */
 export function paintCreaturesA(cart) {
   for (const n of CREATURE_SHEETS) {
-    // wipe the old creatures first, so nothing half-old is left behind.
+    // Clear the sprites these creatures use first: the sheets come from Coin Hop,
+    // and its own creatures sit there, so no stray pixels of theirs are left behind.
     // Flags stay 0: creatures are pictures, not map tiles.
     const sheet = useSheet(cart, n);
     for (const [from, to] of OWNED) {

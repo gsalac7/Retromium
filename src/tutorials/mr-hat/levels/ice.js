@@ -3,7 +3,7 @@
 // ---------------------------------------------------------------------
 //  Frosty Peaks (ice, sheet 1). Creatures: i ice cream (hops), b bear (walks),
 //  n snowman (slides to and fro on the ice, speeding up and slowing down).
-//  Each level is 18 rows of letters, as wide as you like up to 128.
+//  Each level is 18 rows of letters, 20 to 128 tiles wide.
 //  Letters:  . empty   = ground   # block   o coin   G goal flag
 //            C checkpoint (one per level, about halfway)
 //            and the creature letters above, standing on the tile below the letter
@@ -13,9 +13,9 @@
 
 export default [
   {
-    // Level 1 is Coin Hop's level, as it was.
-    // Level 3, ice: bounce from pillar to pillar, each one higher, over a pit; stomp the bear;
-    // then ground pound by the cliff and bounce straight off it to reach the flag on top.
+    // Level 11, ice: hop an ice cream, then bounce from pillar to pillar, each one higher, over
+    // a pit; stomp the bear; then ground pound by the cliff and bounce straight off it to reach
+    // the top, where one more ice cream stands before the flag.
     name: 'Bounce up the cliffs',
     rows: [
       '................................................................',
@@ -39,7 +39,7 @@ export default [
     ],
   },
   {
-    // Level 2: the ground pound bounce. Jump, press down, and press A as you land to spring
+    // Level 12, ice: the ground pound bounce. Jump, press down, and press A as you land to spring
     // up a wall too tall to jump. First over safe ground, then a taller wall that needs a double jump
     // on top of the spring, then the same from little islands in a pit. Coins in a column mark each spot.
     name: 'Pound and spring',
@@ -65,7 +65,7 @@ export default [
     ],
   },
   {
-    // Level 3: snowmen slide to and fro, speeding up and slowing down. Watch one from a bridge
+    // Level 13, ice: snowmen slide to and fro, speeding up and slowing down. Watch one from a bridge
     // (drop on it for the coins), then time a stomp on an island, then two on a long field, and
     // one guarding the foot of a wall you must spring up.
     name: 'Snowmen on the slide',
@@ -91,7 +91,7 @@ export default [
     ],
   },
   {
-    // Level 4: bears pace little ledges. First over safe ground, then one bear per ledge over a
+    // Level 14, ice: bears pace little ledges. First over safe ground, then one bear per ledge over a
     // long pit (land on them to stomp them), then pound a bear and spring off its ledge up a wall,
     // and down two more bear ledges to the flag.
     name: 'Bears on the ledges',
@@ -117,7 +117,7 @@ export default [
     ],
   },
   {
-    // Level 5, the last ice level: everything at once. An ice cream, a wall to spring up, bear
+    // Level 15, the last ice level: everything at once. An ice cream, a wall to spring up, bear
     // ledges, snowmen on the field and on an island, the tallest wall, and pillars to bounce up.
     name: 'Frosty summit',
     rows: [

@@ -2,7 +2,7 @@
 //  mr-hat/levels/forest.js: the levels of Leafy Woods
 // ---------------------------------------------------------------------
 //  Leafy Woods (forest, sheet 6). Creatures: g dog (chases you), f flower (stays put), t turtle (slow walker).
-//  Each level is 18 rows of letters, as wide as you like up to 128.
+//  Each level is 18 rows of letters, 20 to 128 tiles wide.
 //  Letters:  . empty   = ground   # block   o coin   G goal flag
 //            C checkpoint (one per level, about halfway)
 //            and the creature letters above, standing on the tile below the letter
@@ -12,9 +12,9 @@
 
 export default [
   {
-    // Level 1 is Coin Hop's level, as it was.
-    // Level 1, forest: run, jump and collect. Low blocks to hop on, a shallow trench you can
-    // climb out of, a shelf too high for one jump (try a double jump), then one pit that needs it.
+    // Level 1, forest (the same as Coin Hop's first level): run, jump and collect. Low blocks
+    // to hop on, a shallow trench you can climb out of, a shelf too high for one jump (try a
+    // double jump), then a wide pit: double jump over it, or take a running jump.
     name: 'Walk, jump and double jump',
     rows: [
       '................................................................',

@@ -39,8 +39,9 @@ const DASH_SPEED = 3.0;    // the dash jump: press B (X) in the air to shoot for
 const DASH_TIME = 12;      // ...for this many frames, nearly flat. Once per jump.
 
 const START_LIVES = 5;     // lives at the start, and again after a GAME OVER
+const MAX_LIVES = 9;       // extra lives from coins stop here
 const COINS_FOR_LIFE = 50; // every 50 coins gives an extra life
-const LEVEL_H = 18;        // every level is one screen tall; widths differ (up to 128 tiles)
+const LEVEL_H = 18;        // every level is one screen tall; widths differ (20 to 128 tiles)
 
 // =============================================================
 //  PART 3: PICTURES (16x16 blocks of sprites)
@@ -61,37 +62,30 @@ const COIN = 3;
 // =============================================================
 //  PART 4: WORLDS
 // =============================================================
-// Each world is its own sprite sheet: bank() swaps in its ground, scenery
-// and creatures, and setpal() repaints the palettes they use.
-// sheet: which sprite sheet (the forest plays on sheet 6, a copy of sheet 0 with its
-// creatures added, because sheet 0 keeps the title picture and the world map). sky, far: colors behind the level.
+// Each world has its own sprite sheet (WORLD_SHEETS, in PART 1): bank() swaps in
+// its ground, scenery and creatures, and setpal() repaints the palettes they use.
+// sky, far: colors behind the level. drift: how fast the clouds drift (1 if missing).
+// pals: the world's colors (the forest has none: it keeps the colors it started with).
 // ledges: rows of floating blocks become platforms (see buildLedges).
 const WORLDS = [
-  { name: "LEAFY WOODS", sheet: 6, sky: 21, far: 3 },
-  { name: "SUNNY SANDS", sheet: 2, sky: 21, far: 10,
+  { name: "LEAFY WOODS", sky: 21, far: 3 },
+  { name: "SUNNY SANDS", sky: 21, far: 10,
     pals: { 0: [13, 28, 26], 4: [29, 11, 10], 6: [17, 15, 14], 7: [12, 7, 26] } },
-  { name: "FROSTY PEAKS", sheet: 1, sky: 20, far: 3,
+  { name: "FROSTY PEAKS", sky: 20, far: 3,
     pals: { 0: [5, 21, 18], 4: [5, 20, 19], 6: [5, 25, 22], 7: [28, 27, 22] } },
-  { name: "DEEP CAVES", sheet: 3, sky: 22, far: 0, drift: 0.3, ledges: true,
+  { name: "DEEP CAVES", sky: 22, far: 0, drift: 0.3, ledges: true,
     pals: { 0: [2, 1, 0], 4: [23, 22, 0], 6: [21, 20, 19], 7: [12, 27, 26] } },
-  { name: "BIG CITY", sheet: 5, sky: 18, far: 1, ledges: true,
+  { name: "BIG CITY", sky: 18, far: 1, ledges: true,
     pals: { 0: [4, 3, 1], 4: [13, 2, 1], 6: [9, 7, 6], 7: [13, 15, 14] } },
-  { name: "CLOUD KINGDOM", sheet: 4, sky: 19, far: 19, ledges: true,
+  { name: "CLOUD KINGDOM", sky: 19, far: 19, ledges: true,
     pals: { 0: [5, 25, 24], 4: [13, 12, 11], 6: [17, 16, 15], 7: [28, 27, 26] } },
 ];
 
 // =============================================================
 //  PART 4b: CREATURES
 // =============================================================
-// Which letter in a level stands for which creature. Their pictures (CREATURES,
-// in PART 1) are on the sheets of the worlds they live in.
-const LETTERS = {
-  g: "dog", f: "flower", t: "turtle",            // the forest
-  k: "cactus", s: "scorpion", p: "spider",       // the desert
-  i: "icecream", b: "bear", n: "snowman",        // the ice
-  m: "cat", w: "worker",                         // the underground and the city
-  r: "bird", l: "cloud", z: "star",              // the city and the sky
-};
+// Which letter in a level stands for which creature is LETTERS, in PART 1,
+// next to the creatures' pictures (CREATURES).
 
 // How each creature moves. The moves are written in moveCritter() (PART 10b).
 //   walk    back and forth, turning at walls and edges
@@ -165,10 +159,14 @@ function init() {
   forestPals = {};
   for (const pal of [0, 4, 6, 7]) forestPals[pal] = [1, 2, 3].map((slot) => getpal(pal, slot));
   findRoads();
-  // load() gets back what save() kept, even after the game was closed
+  // load() gets back what save() kept, even after the game was closed. A save
+  // from an older version, or a broken one, could hold anything, so only trust
+  // it if both numbers make sense: otherwise start from the first level.
   const saved = load("mrhat", null);
-  progress = saved ? saved.progress : 0;
-  at = saved ? saved.at : 0;
+  const good = saved && Number.isInteger(saved.progress) && Number.isInteger(saved.at) &&
+    saved.at >= 0 && saved.at <= saved.progress && saved.progress <= LEVELS.length && saved.at < LEVELS.length;
+  progress = good ? saved.progress : 0;
+  at = good ? saved.at : 0;
   lives = START_LIVES;
   coins = 0;
   toTitle();
@@ -307,7 +305,7 @@ const PAGES = [
   { title: "STAY ALIVE", lines: [
       "JUMP ON CREATURES' HEADS.",
       "DON'T FALL DOWN A PIT!",
-      "TOUCH A BLUE FLAG: IF YOU",
+      "TOUCH A RED FLAG: IF YOU",
       "FALL, YOU START FROM THERE.",
     ], pics: [[FLAG, 56, 98, 5], [FLAG, 88, 98, 2]] },
   { title: "THE WORLD MAP", lines: [
@@ -386,7 +384,7 @@ function findRoads() {
           const path = [[nx, ny]];            // walk back to where we started
           let step = came[key];
           while (step !== "start") { path.unshift(step); step = came[step[0] + "," + step[1]]; }
-          const [fx, fy] = path[1] || path[0];   // the first step off the spot says the direction
+          const [fx, fy] = path[1];             // the first step off the spot says the direction
           const dir = DIRS.find(([, ddx, ddy]) => ddx === fx - sx && ddy === fy - sy)[0];
           found.push({ to, dir, path: path.slice(1) });
         } else queue.push([nx, ny]);          // keep spreading along the road
@@ -451,10 +449,9 @@ function drawMap() {
     rect(30, 56, 100, 30, 8);
     centre("GAME OVER", 62, 8, 2);
     centre("BACK TO " + START_LIVES + " LIVES", 76, 4);
-  } else if (!walk) {
-    const open = at <= progress;
+  } else if (!walk) {                         // Mr. Hat only ever stands on a level that's open
     rectfill(0, 134, 160, 10, 0);
-    centre(open ? "{A} PLAY LEVEL " + label(at) : "LOCKED", 136, open ? 12 : 2);
+    centre("{A} PLAY LEVEL " + label(at), 136, 12);
   }
 }
 
@@ -475,7 +472,7 @@ function drawLives(x, y) {
 // room for a few levels, so the game keeps just one level in the map at a
 // time: startLevel() copies the letters into the top rows with mset().
 // Letters:  . empty   = ground   # block   o coin   G goal flag
-//           C checkpoint   and the creatures' letters (LETTERS, PART 4b)
+//           C checkpoint   and the creatures' letters (LETTERS, PART 1)
 const TILE_OF = { ".": 0, "=": 4, "#": 5, "o": COIN };
 
 // The level's tiles, treating everything outside it as empty.
@@ -506,8 +503,9 @@ function startLevel(n) {
     }
   }
   // load the world: its sheet of pictures and its colors
-  bank(world.sheet, 4, 5);        // the ground and blocks
-  bank(world.sheet, 64, 255);     // scenery and creatures (sprites 0-63, Mr. Hat and coins, stay)
+  const sheet = WORLD_SHEETS[L.world];
+  bank(sheet, 4, 5);              // the ground and blocks
+  bank(sheet, 64, 255);           // scenery and creatures (sprites 0-63, Mr. Hat and coins, stay)
   const pals = world.pals || forestPals;
   for (const pal in pals) pals[pal].forEach((c, i) => setpal(+pal, i + 1, c));
   if (world.ledges) buildLedges();
@@ -634,14 +632,21 @@ function updatePlay() {
   else p.vx *= 0.7;   // friction
 
   // --- jump, double jump ---
-  if (btnp("a") && p.pound === 0) {
-    if (p.onGround || p.air < COYOTE) jump();
+  // A press that comes a little too early isn't lost: p.buffer remembers it for 4 frames,
+  // and land() jumps (or bounces) if it's still there when Mr. Hat touches down.
+  if (btnp("a")) {
+    if (p.pound > 0) p.buffer = 4;               // mid-pound: keep it for the landing (a big bounce)
+    else if (p.onGround || p.air < COYOTE) jump();
+    // Falling, and at this speed the feet reach the ground within those 4 frames? Then the
+    // press is meant for a bounce, not a double jump. (A fall only speeds up, so in 4 frames
+    // it covers at least vy * 4 pixels.)
+    else if (p.vy > 0 && hits(p.x, p.y + p.vy * 4 + 1)) p.buffer = 4;
     else if (!p.doubleUsed) {
       p.vy = -DOUBLE_JUMP; p.doubleUsed = true; p.spin = true; p.spinT = 0; p.launch = false;
+      p.dash = 0;                                // a double jump ends a dash, so it gets its lift
       sound(1, "G5", 0.15, 0.5, { duty: 2, slide: 12 });
-    } else p.buffer = 4;
+    } else p.buffer = 4;                         // no jumps left: maybe the ground is close
   }
-  if (p.buffer > 0) p.buffer--;
 
   // --- dash jump: B in the air shoots Mr. Hat forward (once per jump) ---
   if (btnp("b") && !p.onGround && !p.dashUsed && p.pound === 0) {
@@ -690,6 +695,7 @@ function updatePlay() {
   if (p.squash > 0) p.squash--;
   p.spinT++;
   if (wasInAir && p.onGround && fallSpeed > 0) land(fallSpeed);
+  if (p.buffer > 0 && p.pound === 0) p.buffer--;   // a pound keeps its press until it hits the ground
 
   if (p.y > 150) { die(); return; }   // fell down a pit
 
@@ -703,7 +709,7 @@ function updatePlay() {
       mset(tx, ty, 0);
       score++;
       coins++;
-      if (coins % COINS_FOR_LIFE === 0) { lives = min(lives + 1, 9); oneUp(); }
+      if (coins % COINS_FOR_LIFE === 0) { lives = min(lives + 1, MAX_LIVES); oneUp(); }
       else play(1, "B5 E6 -", { bpm: 480, duty: 1, vol: 0.4 });
     }
   }
@@ -738,7 +744,7 @@ function oneUp() {
 function newCritter(kind, x, y) {
   const how = HOW[kind];
   return { kind, x, y, home: x, homeY: y, floor: y, vx: how.speed ?? 0.4, vy: 0,
-           wait: 20 + (x % 30), squash: 0, state: "", timer: 0, alive: true, gone: 0 };
+           wait: 20 + (x % 30), squash: 0, state: "", timer: 0, alive: true, gone: 0, angry: false };
 }
 
 // Is there a wall just ahead of this creature, or a drop with no floor? Then it turns round.
@@ -747,6 +753,13 @@ function blocked(c) {
   const ahead = c.vx > 0 ? c.x + art.w * 8 : c.x - 1;
   const feet = c.y + art.h * 8;
   return solidAt(ahead, feet - 4) || !solidAt(ahead, feet + 1);
+}
+
+// Is there a wall just ahead of this creature, at its head or its feet? (For leaps.)
+function wallAhead(c) {
+  const art = CREATURES[c.kind];
+  const ahead = c.vx > 0 ? c.x + art.w * 8 : c.x - 1;
+  return solidAt(ahead, c.y + 4) || solidAt(ahead, c.y + art.h * 8 - 4);
 }
 
 // Move one creature. Returns true if it hurt Mr. Hat.
@@ -794,7 +807,9 @@ function moveCritter(c) {
       if (--c.timer === 0) { c.state = "leap"; c.vx = sgn(dx) * 1.4; c.vy = -3; }
     } else {                                       // in the air
       c.vy = min(c.vy + 0.2, MAX_FALL);
-      if (!blocked(c) || c.vy < 0) c.x += c.vx;
+      // Going up, only a wall stops it. Coming down, a missing floor ahead stops it too,
+      // so it drops straight down (into the pit, if it leapt over one).
+      if (c.vy < 0 ? !wallAhead(c) : !blocked(c)) c.x += c.vx;
       c.y += c.vy;
       if (c.vy > 0 && solidAt(c.x + 8, c.y + art.h * 8)) {   // landed on its feet
         c.y = flr((c.y + art.h * 8) / 8) * 8 - art.h * 8;
@@ -915,25 +930,17 @@ function updateClear() {
 //  PART 12: DRAWING A LEVEL
 // =============================================================
 function drawLevel() {
-  const world = WORLDS[LEVELS[current].world];
-  cls(world.sky);
+  const scene = SCENES[LEVELS[current].world];
+  if (scene.cycle) scene.cycle();    // palette cycling (PART 14)
 
-  // far mountains: a quarter of the camera's speed (parallax)
-  camera(camX / 4, 0);
-  for (let i = 0; i < 12; i++) spr(96, i * 30 - 10, 88 + (i % 3) * 5, { w: 4, h: 4 });
+  // the painted sky and far scenery, in screen space (PART 13 and 14)
   camera();
-  rectfill(0, 120, 160, 24, world.far);
-
-  // clouds: a third of the camera's speed, drifting left on their own
-  const drift = frame() / 30 * (world.drift ?? 1);
-  for (const c of CLOUDS) {
-    let x = (c.x - camX / 3 - drift) % 320;
-    if (x < -32) x += 320;
-    spr(c.n, x, c.y, { w: c.w, h: c.h });
-  }
+  viewX = 0;
+  scene.back(camX);
 
   // trees, repeated every 512 pixels, skipped over pits
   camera(camX, 0);
+  viewX = flr(camX);
   for (let rep = 0; rep < lw * 8; rep += 512) {
     for (const tr of TREES) {
       const x = tr.x + rep;
@@ -945,6 +952,7 @@ function drawLevel() {
   }
 
   map(0, 0, 0, 0, lw, LEVEL_H);
+  if (scene.light) scene.light(camX);   // shading and glows: after the map, before the characters
   if (goal) spr(FLAG, goal.x, goal.y, { w: 2, h: 2 });
   if (check) spr(FLAG, check.x, check.y, { w: 2, h: 2, pal: check.reached ? 2 : 5 });
 
@@ -953,8 +961,12 @@ function drawLevel() {
 
   drawHero();
 
-  // the top bar, in screen space
+  // weather and sparkles, in front of everything, in screen space
   camera();
+  viewX = 0;
+  if (scene.front) scene.front(camX);
+
+  // the top bar, in screen space
   rectfill(0, 0, 160, 10, 0);
   spr(COIN, 2, 1);
   print(score + "/" + total, 13, 3, 13);
@@ -984,7 +996,6 @@ function drawCritter(c) {
     if (c.gone <= 0) return;
     c.gone--;
     n = f.stomped;
-    if (n === undefined) return;
   }
   else if (how.move === "hop") n = c.squash > 0 ? f.squash : c.vy < 0 ? f.stretch : f.stand;
   else if (how.move === "pounce") n = c.state === "leap" ? f.leap : c.state === "crouch" ? f.crouch : f.sit;

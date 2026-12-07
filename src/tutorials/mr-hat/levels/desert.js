@@ -2,7 +2,7 @@
 //  mr-hat/levels/desert.js: the levels of Sunny Sands
 // ---------------------------------------------------------------------
 //  Sunny Sands (desert, sheet 2). Creatures: k bouncy cactus, s scorpion, p spider (dangles on a thread).
-//  Each level is 18 rows of letters, as wide as you like up to 128.
+//  Each level is 18 rows of letters, 20 to 128 tiles wide.
 //  Letters:  . empty   = ground   # block   o coin   G goal flag
 //            C checkpoint (one per level, about halfway)
 //            and the creature letters above, standing on the tile below the letter
@@ -12,9 +12,9 @@
 
 export default [
   {
-    // Level 1 is Coin Hop's level, as it was.
-    // Level 2, desert: stomp creatures. A cactus to land on, a wall for the double jump, a coin
-    // line that says "ground pound the scorpion here", then hop a pit and bounce up to a ledge.
+    // Level 6, desert: stomp creatures. A cactus to land on, a wall for the double jump, a coin
+    // line that says "ground pound the scorpion here", then hop a pit, bounce up to a ledge,
+    // and get past a dangling spider by the flag.
     name: 'Stomp and pound',
     rows: [
       '................................................................',
@@ -38,7 +38,7 @@ export default [
     ],
   },
   {
-    // Level 2, desert: ground pound bounces. Jump, press DOWN to pound, then press A
+    // Level 7, desert: ground pound bounces. Jump, press DOWN to pound, then press A
     // just as you land to bounce up high (and double jump at the top for more).
     // A tall column of coins by a wall marks the spot. Safe walls first, then ledges between pits.
     name: 'Bounce up high',
@@ -64,7 +64,7 @@ export default [
     ],
   },
   {
-    // Level 3, desert: dangling spiders. Walking under one is safe; jumping into one is not.
+    // Level 8, desert: dangling spiders. Walking under one is safe; jumping into one is not.
     // Watch it climb, then jump while it is up: over a bump, over pits, off a step
     // past two spiders, with scorpions in between.
     name: 'Spider drop',
@@ -90,7 +90,7 @@ export default [
     ],
   },
   {
-    // Level 4, desert: dash past danger. Dash over wide pits with a scorpion where you land,
+    // Level 9, desert: dash past danger. Dash over wide pits with a scorpion where you land,
     // a cactus on a tiny island, and spiders swinging through the dash line.
     name: 'Dash past danger',
     rows: [
@@ -115,7 +115,7 @@ export default [
     ],
   },
   {
-    // Level 5, desert: the finale. A leap under a spider, a pound bounce up a tall wall,
+    // Level 10, desert: the finale. A leap under a spider, a pound bounce up a tall wall,
     // a scorpion and a cactus, a bounce onto a ledge where a spider guards the edge,
     // a long run and dash off the top, and a last spider pit.
     name: 'Sunbake finale',

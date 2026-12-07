@@ -2,7 +2,7 @@
 //  mr-hat/levels/city.js: the levels of Big City
 // ---------------------------------------------------------------------
 //  Big City (city, sheet 5). Creatures: w construction worker (only a ground pound beats him), m cat (pounces), r bird (flies in waves). Rows of # become ledges.
-//  Each level is 18 rows of letters, as wide as you like up to 128.
+//  Each level is 18 rows of letters, 20 to 128 tiles wide.
 //  Letters:  . empty   = ground   # block   o coin   G goal flag
 //            C checkpoint (one per level, about halfway)
 //            and the creature letters above, standing on the tile below the letter
@@ -12,8 +12,7 @@
 
 export default [
   {
-    // Level 1 is Coin Hop's level, as it was.
-    // Level 5, city: rooftop to rooftop. A gap that needs a double jump, a tower nine tiles
+    // Level 21, city: rooftop to rooftop. A gap that needs a double jump, a tower nine tiles
     // tall (pound bounce, then double jump at the top), and a long leap from its roof.
     name: 'Rooftops',
     rows: [

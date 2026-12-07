@@ -76,7 +76,6 @@ export const SPOT_OPEN = 243;   // a level you can play now
 export const SPOT_DONE = 228;   // a level you've beaten
 export const SPOT_LOCKED = 244; // a level further along the road
 export const PATH_TILES = [164, 165, 166, 180, 181, 182];
-export const WORLD_NAMES = ['LEAFY WOODS', 'SUNNY SANDS', 'FROSTY PEAKS', 'DEEP CAVES', 'BIG CITY', 'CLOUD KINGDOM'];
 
 // Pictures bigger than one tile are drawn whole here, then cut into 8x8 tiles.
 // at: the sprite numbers of the pieces, row by row.
@@ -284,7 +283,7 @@ export const OVERWORLD_LEGEND = {
 
 // ---- The map: rows 18-35 of the MAP, 124 tiles wide ----
 // Every road piece joins the one before it, so Mr. Hat can follow the road
-// from START through each spot in turn. Only the road ('-', '|', 1-4) is walkable.
+// from the first spot through each spot in turn. Only the road ('-', '|', 1-4) is walkable.
 export const OVERWORLD_ROWS = [
   'gTtggTtTtggTtTtggggggsnnns~nKssssnsKsKnnswI,wwIIwww,,wwI,wIIwwxRxxxxxxRx*xRx*xxx==^=^===^=^^^=^^^=^===().........()()....().',
   'gYyTtYyYyTtYyYygTtgTt~snsK~sksssss~kskssIwiwIwiiwwIIwwwi,wiiIwxxxRx*RxxRRxxxxxxx=^h=H===H=HHH=hHH=H^=^()..........()....()..',
@@ -316,7 +315,6 @@ export const SPOTS = [
   [83, 30], [86, 27], [90, 24], [93, 28], [97, 25],
   [103, 28], [106, 24], [110, 27], [113, 30], [117, 27],
 ];
-export const START = [2, 29]; // where Mr. Hat stands before level 1
 
 /** Paint the overworld's tiles into sheet 0 and its map into MAP rows 18-35. */
 export function paintOverworld(cart) {
