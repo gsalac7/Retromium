@@ -423,6 +423,8 @@ body.running .led { background: #ff4d5e; box-shadow: 0 0 8px #ff4d5e; }
 }
 .lesson h1 { font-family: var(--pixel); font-size-adjust: var(--pixel-adjust); font-size: 16px; line-height: 1.5; color: var(--accent); margin: 18px 0 10px; }
 .lesson h2 { font-family: var(--pixel); font-size-adjust: var(--pixel-adjust); font-size: 11px; color: var(--accent-2); margin: 26px 0 8px; }
+.lesson h3 { font-size: 1.05em; color: var(--ink); margin: 18px 0 4px; }
+.lesson h3 code { color: var(--accent); }
 .lesson p { margin: 8px 0; max-width: 72ch; }
 .lesson ul { margin: 8px 0; padding-left: 22px; max-width: 72ch; }
 .lesson li { margin: 4px 0; }

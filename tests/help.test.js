@@ -143,6 +143,15 @@ console.log(`✓ ${figs} lesson pictures are well-formed and ${tries} runnable e
   console.log(`✓ docs/api.md explains all ${Object.keys(API_DOCS).length} API names`);
 }
 
+// the LEARN tab's API reference lesson is made from docs/api.md: check nobody forgot to rebuild it
+{
+  const { readFileSync } = await import('node:fs');
+  const { lessonFile } = await import('../tools/make-api-lesson.mjs');
+  const made = readFileSync(new URL('../src/tutorials/api-reference.js', import.meta.url), 'utf8');
+  assert.equal(made, lessonFile(), 'docs/api.md changed: run  npm run api-lesson  to update the LEARN lesson');
+  console.log('✓ the LEARN API reference matches docs/api.md');
+}
+
 // the build-along: each step's answer passes, and the code from the step before doesn't (so every step needs work)
 {
   let prev = STAR_CATCHER.start;

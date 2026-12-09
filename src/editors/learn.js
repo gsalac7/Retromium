@@ -50,6 +50,7 @@ function renderBlock([type, content], index) {
   switch (type) {
     case 'h1': return `<h1>${content}</h1>`;
     case 'h2': return `<h2 id="sec-${index}">${content}</h2>`;
+    case 'h3': return `<h3>${content}</h3>`;
     case 'p': return `<p>${content}</p>`;
     case 'tip': return `<div class="tip">${content}</div>`;
     case 'ul': return `<ul>${content.map((li) => `<li>${li}</li>`).join('')}</ul>`;
