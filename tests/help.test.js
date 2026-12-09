@@ -132,6 +132,17 @@ console.log(`✓ ${figs} lesson pictures are well-formed and ${tries} runnable e
   console.log(`✓ all ${names.length} API names have code hints`);
 }
 
+// docs/api.md, the beginner's reference, has a heading for every API name (so it can't fall behind)
+{
+  const { readFileSync } = await import('node:fs');
+  const headings = readFileSync(new URL('../docs/api.md', import.meta.url), 'utf8')
+    .split('\n').filter((l) => l.startsWith('### '));
+  const missing = Object.keys(API_DOCS).filter((n) =>
+    !headings.some((h) => h.includes('`' + n + '(') || h.includes('`' + n + '`')));
+  assert.deepEqual(missing, [], `docs/api.md has no "### " heading for: ${missing.join(', ')}`);
+  console.log(`✓ docs/api.md explains all ${Object.keys(API_DOCS).length} API names`);
+}
+
 // the build-along: each step's answer passes, and the code from the step before doesn't (so every step needs work)
 {
   let prev = STAR_CATCHER.start;
