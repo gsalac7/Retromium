@@ -132,6 +132,26 @@ console.log(`✓ ${figs} lesson pictures are well-formed and ${tries} runnable e
   console.log(`✓ all ${names.length} API names have code hints`);
 }
 
+// docs/api.md, the beginner's reference, has a heading for every API name (so it can't fall behind)
+{
+  const { readFileSync } = await import('node:fs');
+  const headings = readFileSync(new URL('../docs/api.md', import.meta.url), 'utf8')
+    .split('\n').filter((l) => l.startsWith('### '));
+  const missing = Object.keys(API_DOCS).filter((n) =>
+    !headings.some((h) => h.includes('`' + n + '(') || h.includes('`' + n + '`')));
+  assert.deepEqual(missing, [], `docs/api.md has no "### " heading for: ${missing.join(', ')}`);
+  console.log(`✓ docs/api.md explains all ${Object.keys(API_DOCS).length} API names`);
+}
+
+// the LEARN tab's API reference lesson is made from docs/api.md: check nobody forgot to rebuild it
+{
+  const { readFileSync } = await import('node:fs');
+  const { lessonFile } = await import('../tools/make-api-lesson.mjs');
+  const made = readFileSync(new URL('../src/tutorials/api-reference.js', import.meta.url), 'utf8');
+  assert.equal(made, lessonFile(), 'docs/api.md changed: run  npm run api-lesson  to update the LEARN lesson');
+  console.log('✓ the LEARN API reference matches docs/api.md');
+}
+
 // the build-along: each step's answer passes, and the code from the step before doesn't (so every step needs work)
 {
   let prev = STAR_CATCHER.start;
