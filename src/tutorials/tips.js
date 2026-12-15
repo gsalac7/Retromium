@@ -18,7 +18,7 @@ export const TIPS = [
       '<b>Get something on screen first.</b> A gray box that moves is a better start than a perfect sprite that doesn\'t. Make it work, then make it pretty.',
       '<b>Read the red error.</b> It gives the line number, and the <b>💡</b> hint under it usually says what went wrong (a typo, a missing bracket, a name that doesn\'t exist yet).',
       '<b>Don\'t start from a blank page.</b> Load a tutorial cart from LEARN, find the part that does what you want, and borrow it.',
-      '<b>Save often</b>, and keep a copy of your cart (FILE → Save cart…) before a big change.',
+      '<b>Save often</b>, and keep a copy of your cart (FILE → Download backup…) before a big change.',
     ]],
 
     ['h2', 'Keep update() and draw() separate'],

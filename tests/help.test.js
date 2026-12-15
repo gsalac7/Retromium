@@ -10,6 +10,10 @@ import { Runtime } from '../src/console/runtime.js';
 import { gradeChallenge } from '../src/help/checker.js';
 import { ALL_CHALLENGES } from '../src/tutorials/challenges.js';
 import { LESSONS } from '../src/tutorials/index.js';
+import { BASICS } from '../src/tutorials/basics.js';
+import { ART_SOUND } from '../src/tutorials/art-sound.js';
+import { UNDER_THE_HOOD } from '../src/tutorials/under-the-hood.js';
+import { TIPS } from '../src/tutorials/tips.js';
 import { API_DOCS } from '../src/help/api-docs.js';
 import { STAR_CATCHER } from '../src/tutorials/build-along.js';
 
@@ -79,11 +83,24 @@ const SOLUTIONS = {
   counter: (s) => s.replace('// 1. starts = load(...)', 'starts = load("starts", 0);')
     .replace('// 2. add 1', 'starts += 1;').replace('// 3. save(...)', 'save("starts", starts);'),
 };
+assert.deepEqual(LESSONS.filter(l => l.build).map(l => l.id), ['start']);
+assert.equal(LESSONS.at(-1).id, 'build-stars');
+assert.deepEqual(LESSONS.flatMap(l => l.doc.filter(([type]) => type === 'challenge').map(([, task]) => task.id)),
+  ALL_CHALLENGES.map(c => c.id));
 const ids = new Set();
 for (const c of ALL_CHALLENGES) {
   assert.ok(!ids.has(c.id), `duplicate challenge id ${c.id}`);
   ids.add(c.id);
   assert.ok(LESSONS.find((l) => l.id === c.lesson), `challenge ${c.id} belongs to a missing lesson`);
+  // Check the actual worked lines a learner can reveal under Hint.
+  const lines = c.solution.split('\n').filter(line => line && !line.startsWith('//'));
+  const worked = c.id === 'five-boxes'
+    ? c.starter.replace(/for \(.*\) \{/, c.solution)
+    : c.id === 'title'
+      ? c.starter.replace(/\/\/ press [^\n]+/g, () => lines.shift())
+      : c.starter.replace(/\/\/[^\n]+(?:\n *\/\/[^\n]+)*/, c.solution);
+  const checked = gradeChallenge(c, worked);
+  assert.ok(checked.pass, `${c.id} hint: ${checked.message}`);
   const starter = gradeChallenge(c, c.starter);
   assert.equal(starter.pass, false, `starter code already solves "${c.id}"`);
   assert.ok(!starter.error, `starter code for "${c.id}" crashes: ${starter.message}`);
@@ -103,7 +120,7 @@ console.log(`✓ ${ALL_CHALLENGES.length} challenges: starters fail, answers pas
 
 // every lesson picture is a proper grid, and every runnable example at least compiles
 let figs = 0, tries = 0;
-for (const lesson of LESSONS) {
+for (const lesson of [...LESSONS, ...BASICS, ...ART_SOUND, ...TIPS, ...UNDER_THE_HOOD]) {
   for (const [type, content] of lesson.doc) {
     if (type === 'pixels') {
       for (const it of content.items) {
@@ -145,4 +162,29 @@ console.log(`✓ ${figs} lesson pictures are well-formed and ${tries} runnable e
   console.log(`✓ build along: all ${STAR_CATCHER.steps.length} Star Catcher steps check out`);
 }
 
+
+
+// Exercise the same parser and line positions used by CodeMirror in the browser.
+import { EditorState, javascriptLanguage } from '../vendor/codemirror.js';
+import { landmarks, explainLine, diagnose } from '../src/help/line-guide.js';
+{
+  const code = '// function init() {}\nfunction draw() {\n  spr(1, 20, 40);\n  prnit("hello");\n}';
+  const tree = javascriptLanguage.parser.parse(code);
+  const { doc } = EditorState.create({ doc: code });
+  const points = landmarks(tree, code);
+  assert.deepEqual(points, { draw: doc.line(2).from });
+  assert.equal(explainLine(tree, doc, doc.line(2).from, points)[0], 'Draw the screen');
+  assert.match(explainLine(tree, doc, doc.line(3).from, points)[2], /sprite = 1.*across = 20.*down = 40/);
+  const message = 'ReferenceError: prnit is not defined';
+  const issue = diagnose(tree, doc, message, 4, explainError(message, code, ['print']));
+  assert.equal(issue.fix.insert, 'print');
+  assert.equal(code.slice(issue.fix.from, issue.fix.to), 'prnit');
+  assert.equal(diagnose(tree, doc, message, 2, issue.tip).fix, null);
+  assert.match(bracketReport('/* two\nlines */\nfunction init() {'), /line 3/);
+  const bad = 'function draw() {\n  cls(1);';
+  const error = 'SyntaxError: Unexpected end of input';
+  assert.equal(diagnose(javascriptLanguage.parser.parse(bad), EditorState.create({doc: bad}).doc,
+    error, null, explainError(error, bad)).line, 1);
+  console.log('✓ Code guide, jump targets and error locations');
+}
 console.log('\nall help tests passed');

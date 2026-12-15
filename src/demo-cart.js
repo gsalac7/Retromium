@@ -602,27 +602,16 @@ function paint(cart, n, rows, pals) {
 
 const COIN = 3, GRASS = 4, BRICK = 5;
 
-const DEMO_CODE = `// ============================================
-//  COIN HOP: a tiny Retromium demo cart
-// ============================================
-// Every Retromium game has 3 special functions:
-//   init()   runs once when the cart starts
-//   update() runs 60 times a second (game logic)
-//   draw()   runs after update (puts pixels on screen)
-//
-// Controls: arrows to move, Z to jump.
-//   Z in the air        a second jump (a double jump)
-//   DOWN in the air     a ground pound: stop, then slam down
-//   Z as you land       a bounce, higher than a jump (after a ground pound: much higher!)
-// Reach the flag at the end of each level to go on to the next world.
-// Touch the blue flag halfway: it turns red, and a fall sends you back there, not to the start.
-// Try changing the numbers below, then press RUN again!
+const DEMO_CODE = `// COIN HOP
+// Move with the arrows. Press Z to jump.
+// Try changing JUMP from 3.8 to 4.5, then press Run.
+// A bigger number makes the hero jump higher.
 
-// Speeds are in pixels per frame, and there are 60 frames a second.
-// A jump that starts at speed v, slowed by gravity g each frame, rises about v*v / (2*g) pixels.
+// Movement speeds are in pixels per frame.
+// The game takes 60 steps (frames) each second.
 const GRAVITY = 0.2;       // added to the fall speed every frame
 const MAX_FALL = 4;        // falls never get faster than this
-const JUMP = 3.8;          // a jump: about 4 tiles high
+const JUMP = 3.8;          // the first jump
 const DOUBLE_JUMP = 3.2;   // the second jump, in the air: about 3 tiles more
 const BOUNCE = 4.6;        // jump just as you land: about 6 tiles high
 const POUND_BOUNCE = 5.4;  // jump just as a ground pound lands: about 9 tiles high
@@ -886,6 +875,9 @@ function land(speed) {
   if (p.buffer > 0) jump();   // Z was pressed just before touching down: bounce anyway
 }
 
+// Z in the air jumps again. Down slams you back to the ground.
+// Press Z as you land to bounce. Reach the flag to finish the level.
+// The blue flag halfway through saves your position if you fall.
 function update() {
   if (clear > 0) {            // "LEVEL CLEAR!": wait, then go on to the next level
     if (level < LEVELS.length - 1 && --clear === 0) { level++; startLevel(); }

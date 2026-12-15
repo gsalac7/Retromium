@@ -428,7 +428,7 @@ const STAR_CATCHER = {
         if (!(h.peek('score') > before)) return 'I dropped a star into the basket, but the score didn\'t go up.';
         return true;
       },
-      'Look at the <b>"One object per thing, one list per kind"</b> tip in TIPS AND TRICKS → Programming tips: it\'s the same loop.'),
+      'Each star has its own x and y. Use <code>for (const s of stars)</code> to visit each star. Inside the loop, move it by changing <code>s.y</code>.'),
 
     step('Watch out for rocks',
       'A game needs danger. Add a second list, <code>rocks</code>, and <code>let lives;</code> starting at 3. When the timer drops something, make it a rock one time in four: <code>if (rnd(1) < 0.25) rocks.push(...)</code>, otherwise a star. Rocks fall a bit faster (<code>r.y += 2</code>), and catching one does <code>lives -= 1</code>. Draw them as gray (color 2) squares, and show the lives in the corner.',
@@ -506,21 +506,21 @@ const STAR_CATCHER = {
         if (!(h.rt.juice.shakeFrames > 0)) return 'Sparks work! Now a rock hit should shake the screen: add shake(3) where lives go down.';
         return true;
       },
-      'Put <code>burst(...)</code> right after <code>score += 1;</code>, and <code>shake(3);</code> right after <code>lives -= 1;</code>. Learn more in BASICS → Animation and game feel.'),
+      'Put <code>burst(...)</code> right after <code>score += 1;</code>, and <code>shake(3);</code> right after <code>lives -= 1;</code>. The sparks show a catch. The shake tells the player they lost a life.'),
   ],
-  finish: 'You made a whole game: a player, things to catch, danger, a game over screen, sound, a saved high score and some juice. Put it in your cart to keep it, then make it yours. Ideas: make it speed up as the score grows, add a golden star worth 5, draw the basket as a sprite, or add music.',
+  finish: 'You made a complete game in one code editor! Put it in a new cart to keep editing in Code. Choose File → Download backup to download a backup, or Publish to make a playable page.',
 };
 
 export const BUILD_ALONG = [{
   id: 'build-stars',
-  title: 'Build: Star Catcher',
+  title: 'Build Star Catcher',
   genre: 'Build along',
   level: '11 steps',
   summary: 'Make a whole game yourself, one checked step at a time: move, catch, dodge, game over, sound, a high score and juice.',
   doc: [
-    ['h1', 'Build along: Star Catcher'],
-    ['p', 'In this project you write a complete game yourself, in <b>11 small steps</b>. Each step explains one idea and what to add. Type it into the editor below, press <b>▶ RUN</b> to try it, then <b>✓ CHECK</b>. When a step passes, <b>NEXT STEP</b> opens the next one, and your code carries on from where you left it.'],
-    ['tip', 'Stuck? <b>💡 HINT</b> gives a clue, and <b>SHOW ANSWER</b> fills in that step\'s code (you can always read it and carry on). Your code is kept, so you can stop and come back later.'],
+    ['h1', 'Build Star Catcher'],
+    ['p', 'Catch falling stars in a basket and dodge rocks. Each step adds one piece to the same game. Run it to see your change, then press <b>Check my code</b> to unlock the next step.'],
+    ['tip', 'Your work stays here between visits. Use Hint for a clue or Show answer to see a working version. At the end you can put the game in My Games.'],
     ['build', STAR_CATCHER],
   ],
 }];

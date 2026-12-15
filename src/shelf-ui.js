@@ -2,7 +2,7 @@
 //  shelf-ui.js: the MY GAMES window and the New cart template picker
 // =====================================================================
 
-import { dialog, panel } from './ui.js';
+import { dialog, panel, copyText, toast } from './ui.js';
 import { TEMPLATES } from './templates.js';
 import { Harness } from './help/checker.js';
 import { MASTER_PALETTE } from './console/specs.js';
@@ -66,71 +66,122 @@ export function pickTemplate() {
   });
 }
 
-/**
- * The MY GAMES window.
- * onOpen(entry): open a game from the shelf. onNew(): start a new one.
- */
-//   builtIn: [{ title, lessons }]: the games that come with Retromium, by LEARN section.
-//   Clicking one calls onBuiltIn(lesson), which inserts its cart like LEARN's LOAD button.
-export async function showShelf({ shelf, currentId, onOpen, onNew, builtIn = [], onBuiltIn = () => {} }) {
-  const games = await shelf.list();
-  const card = (g) => {
-    const now = g.id === currentId;
-    return `<div class="shelf-card${now ? ' current' : ''}" data-id="${esc(g.id)}" role="button" tabindex="0" title="${now ? 'This game is open now' : 'Open this game'}">
-      <span class="shelf-thumb">${g.thumb ? `<img src="${g.thumb}" alt="">` : '<i>no picture yet</i>'}</span>
-      <b>${esc(g.name)}</b>
-      <span class="shelf-about">${now ? '<em>OPEN NOW</em>' : `edited ${ago(g.updated)}`}</span>
-      <span class="shelf-actions">
-        <button class="pixel-btn small" data-copy title="Make a copy to try something without changing this one">COPY</button>
-        ${now ? '' : '<button class="pixel-btn small danger" data-del title="Delete this game">DELETE</button>'}
-      </span>
-    </div>`;
-  };
-  const { el, close } = panel({
-    className: 'shelf-dialog',
-    html: `<h2>MY GAMES</h2>
-      <p>Every game you make is kept here by itself: no saving needed. Click one to open it.</p>
-      <div class="shelf-grid">
-        <button class="shelf-card new" data-new><span class="shelf-thumb"><span class="shelf-plus">+</span></span><b>NEW GAME</b><span class="shelf-about">start from a template</span></button>
-        ${games.map(card).join('')}
-      </div>
-      <details class="fold shelf-builtin">
-        <summary>BUILT-IN GAMES <span class="fold-note">(${builtIn.reduce((n, s) => n + s.lessons.length, 0)} to play and pull apart)</span></summary>
-        ${builtIn.map((s) => `<h3>${esc(s.title)}</h3>
-          <div class="shelf-list">${s.lessons.map((l) => `<button class="pixel-btn small" data-lesson="${esc(l.id)}" title="${esc(l.summary || '')}">${esc(l.title.toUpperCase())}${l.genre ? `<span>${esc(l.genre)}</span>` : ''}</button>`).join('')}</div>`).join('')}
-      </details>
-      <p class="dim shelf-note">Games here live in this browser${globalThis.navigator?.userAgent?.includes('Electron') ? ' (this app)' : ''}. To keep a copy somewhere else, use FILE → Save cart.</p>
-      <div class="dialog-actions"><button class="pixel-btn" data-close>CLOSE</button></div>`,
+function libraryPanel(title, content, section = '') {
+  const previous = document.activeElement;
+  const view = panel({
+    className: 'library ' + section,
+    html: `<header><h2>${title}</h2><button data-close aria-label="Close">✕</button></header>${content}`,
+    onClose: () => previous?.focus(),
   });
-  el.addEventListener('click', async (e) => {
-    if (e.target.closest('[data-new]')) { close(); onNew(); return; }
-    const lessonBtn = e.target.closest('[data-lesson]');
-    if (lessonBtn) {
-      close();
-      onBuiltIn(builtIn.flatMap((s) => s.lessons).find((l) => l.id === lessonBtn.dataset.lesson));
-      return;
-    }
-    const box = e.target.closest('[data-id]');
-    if (!box) return;
-    const game = games.find((g) => g.id === box.dataset.id);
-    if (e.target.closest('[data-copy]')) {
-      close();
-      onOpen({ ...game, id: null, name: `${game.name} copy` });
-      return;
-    }
-    if (e.target.closest('[data-del]')) {
-      close();
+  view.el.setAttribute('aria-label', title);
+  view.el.querySelector('[data-close]').focus();
+  view.el.addEventListener('keydown', e => {
+    if (e.key !== 'Tab') return;
+    const items = [...view.el.querySelectorAll('button:enabled, input, summary')].filter(n => n.getClientRects().length);
+    if (e.target !== (e.shiftKey ? items.at(0) : items.at(-1))) return;
+    e.preventDefault();
+    (e.shiftKey ? items.at(-1) : items.at(0)).focus();
+  });
+  return view;
+}
+
+export async function showShelf(options) {
+  const { shelf, current, saveState, onOpen, onNew, onImport, onKeep, onBackup, onShare, builtIn, onBuiltIn } = options;
+  const games = [current];
+  let unavailable = !!shelf.memory;
+  try {
+    games.push(...(await shelf.list()).filter(g => g.id !== current.id));
+  } catch { unavailable = true; }
+
+  const saved = saveState === 'saved';
+  const card = (g, i) => `
+    <article data-id="${esc(g.id)}" aria-label="${esc(g.name)}">
+      <img src="${esc(g.thumb || '')}" alt="">
+      <div class="game-title">
+        <small>${i ? 'Saved ' + ago(g.updated) : saved ? 'Open now · Saved here' : 'Open now'}</small>
+        <strong>${esc(g.name)}</strong>
+        <div><button data-copy>Make a copy</button>${i ? '<button data-del>Delete</button>' : ''}</div>
+      </div>
+      <div class="game-tools">
+        ${i ? '<button class="primary" data-open>Open</button>' : saved
+          ? '<button class="primary" data-close>Continue</button>'
+          : '<button class="primary" data-keep>Save to My Games</button>'}
+        <button data-backup>↓ Backup</button><button data-share>Share ↗</button>
+      </div>
+    </article>`;
+  const { el, close } = libraryPanel('MY GAMES', `
+    <div class="library-intro">
+      ${unavailable || saveState === 'error'
+        ? '<p role="alert">Browser storage is unavailable. Download a backup before leaving.</p>'
+        : '<p><b>Edits save automatically in this browser.</b> Clearing site data can erase them.</p>'}
+      <p>Choose <b>Backup</b> to download one file with your code, art and sound. Keep it somewhere safe.</p>
+    </div>
+    <nav><button data-new>＋ New game</button><button data-import>↑ Open backup</button>
+      <span>Opens a separate copy from a JSON or cartridge PNG file.</span></nav>
+    ${card(current, 0)}
+    <h3>Other saved games · ${games.length - 1}</h3>
+    ${games.length > 1 ? games.slice(1).map((g,i) => card(g,i+1)).join('') :
+      `<p class="empty">${unavailable ? 'Could not load saved games.' : saved ? 'Your only saved game is open above.' : 'Choose Save to My Games to keep the open game here.'}</p>`}
+    <details><summary>Tutorial games</summary>
+      <p>Start again with a fresh copy.</p>
+      ${builtIn.flatMap(s => s.lessons).map(l => `<button data-lesson="${esc(l.id)}">${esc(l.title)}</button>`).join('')}
+    </details>`);
+  el.addEventListener('click', async e => {
+    const btn = e.target.closest('button');
+    if (!btn || btn.hasAttribute('data-close')) return;
+    const game = games.find(g => g.id === btn.closest('[data-id]')?.dataset.id);
+    if (btn.matches('[data-backup]')) return onBackup(game);
+    if (btn.matches('[data-share]')) return onShare(game);
+    close();
+    if (btn.matches('[data-new]')) return onNew();
+    if (btn.matches('[data-import]')) return onImport();
+    if (btn.matches('[data-keep]')) return onKeep();
+    if (btn.matches('[data-lesson]')) return onBuiltIn(builtIn.flatMap(s => s.lessons).find(l => l.id === btn.dataset.lesson));
+    if (btn.matches('[data-open]')) return onOpen(game);
+    if (btn.matches('[data-copy]')) return onOpen({ ...game, id: null, name: game.name.slice(0,19) + ' copy' });
+    if (btn.matches('[data-del]')) {
       const ok = await dialog({
         title: 'DELETE THIS GAME?',
-        body: `<b>${esc(game.name)}</b> will be gone for good. Use FILE → Save cart first if you might want it back.`,
+        body: `This permanently removes <b>${esc(game.name)}</b> from this browser. To keep a backup first, cancel and choose Backup.`,
         confirm: 'DELETE', cartName: game.name,
       });
-      if (ok) await shelf.remove(game.id);
-      showShelf({ shelf, currentId, onOpen, onNew });
-      return;
+      if (ok) {
+        try { await shelf.remove(game.id); }
+        catch { toast('Could not delete this game.', 'error'); }
+      }
+      showShelf(options);
     }
-    close();
-    if (game.id !== currentId) onOpen(game);
   });
-  el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('.shelf-card[data-id]')) e.target.click(); });
+}
+
+export async function showShare(name, makeLink, publish, onCopy) {
+  const { el } = libraryPanel('SHARE GAME', `
+    <p>Share a copy of <strong>${esc(name)}</strong>. Later edits stay with you until you share again.</p>
+    <section><h3>Send a link</h3>
+      <p>Anyone with the link can play and edit their own copy in Retromium. The link contains the game, including its code. Nothing is uploaded.</p>
+      <div class="link-row"><input aria-label="Share link" readonly placeholder="Making link…"><button class="primary" data-copy-link disabled>Copy link</button></div>
+      <small role="status">Paste the link into a message.</small>
+    </section>
+    <section><h3>Send a playable file</h3>
+      <p>Send the downloaded HTML file to a friend. They can double-click it to play offline without the editor.</p>
+      <button data-html>↓ Download playable game</button>
+    </section>`, 'share-game');
+  el.querySelector('[data-html]').onclick = publish;
+  const status = el.querySelector('[role=status]');
+  const field = el.querySelector('input');
+  const button = el.querySelector('[data-copy-link]');
+  try {
+    field.value = await makeLink();
+    field.onclick = () => field.select();
+    button.disabled = false;
+    button.onclick = async () => {
+      if (await copyText(field.value, field)) {
+        status.textContent = 'Copied! Paste the link into a message.';
+        onCopy();
+      } else status.textContent = 'Select the link and use your device’s Copy command.';
+    };
+  } catch {
+    field.closest('.link-row').remove();
+    status.textContent = 'Could not make a link. Download the playable game below instead.';
+  }
 }

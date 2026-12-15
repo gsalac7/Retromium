@@ -57,8 +57,8 @@ export class SfxEditor {
     this.playing = null;
     this.build();
     store.on((kind, info) => {
-      if (kind === 'load') this.index = 0;
-      if (kind === 'restore' && info.kind === 'sfx') { this.index = info.focus.sfx ?? this.index; this.render(); }
+      if (kind === 'load') { this.index = 0; this.choosePreset(null); }
+      if (kind === 'restore' && info.kind === 'sfx') { this.index = info.focus.sfx ?? this.index; this.choosePreset(null); this.render(); }
     });
   }
 
@@ -68,7 +68,11 @@ export class SfxEditor {
 
   build() {
     this.root.innerHTML = `
-      <div class="sfx-list" data-out="list"></div>
+      <aside class="fx-bank">
+        <div class="panel-title">EFFECTS</div>
+        <div class="sfx-list" data-out="list"></div>
+        <span class="hint">● Has sound</span>
+      </aside>
       <div class="sfx-main">
         <div class="music-bar">
           <span class="music-label">SFX</span>
@@ -76,10 +80,7 @@ export class SfxEditor {
           <span class="music-value" data-out="num"></span>
           <button class="pixel-btn small" data-act="next" title="Next effect (])">&gt;</button>
           <button class="pixel-btn small run" data-act="play" title="Play (Space)">▶ PLAY</button>
-          <span class="music-label">SPEED</span>
-          <input type="number" class="music-input" data-in="speed" min="1" max="60" title="Frames per step: bigger = slower">
-          <span class="music-label">LENGTH</span>
-          <input type="number" class="music-input" data-in="len" min="1" max="${SFX_STEPS}" title="How many steps play">
+          <code data-out="code"></code>
           <span class="music-spacer"></span>
           <button class="pixel-btn small" data-act="copy" title="Copy effect (Ctrl+C)">COPY</button>
           <button class="pixel-btn small" data-act="paste" title="Paste effect (Ctrl+V)">PASTE</button>
@@ -87,20 +88,36 @@ export class SfxEditor {
           <button class="pixel-btn small" data-act="redo" title="Redo (Ctrl+Shift+Z)">REDO</button>
           <button class="pixel-btn small danger" data-act="clear" title="Clear this effect">CLEAR</button>
         </div>
+        <div class="music-bar fx-timing">
+          <label>Frames per step
+          <input type="number" class="music-input" data-in="speed" min="1" max="60" title="Higher values play more slowly"></label>
+          <label>Steps
+          <input type="number" class="music-input" data-in="len" min="1" max="${SFX_STEPS}" title="How many steps play"></label>
+          <strong data-out="duration"></strong>
+          <span class="hint" data-out="state"></span>
+        </div>
         <div class="music-bar">
           <span class="music-label">SOUND</span>
           <div class="seg" data-out="inst">${SFX_INSTRUMENTS.map((n, i) => `<button class="pixel-btn small" data-inst="${i}">${n}</button>`).join('')}</div>
         </div>
-        <div class="panel-title small">PITCH <span class="dim" data-out="hover"></span></div>
-        <canvas class="sfx-canvas framed pixelated" data-out="pitch" width="${SFX_STEPS * COL_W}" height="${SFX_PITCHES * PITCH_H}"></canvas>
-        <div class="panel-title small">VOLUME</div>
-        <canvas class="sfx-canvas framed pixelated" data-out="vol" width="${SFX_STEPS * COL_W}" height="${16 * VOL_H}"></canvas>
-        <div class="music-bar">
-          <span class="music-label">PRESETS</span>
-          ${Object.keys(SFX_PRESETS).map((k) => `<button class="pixel-btn small" data-preset="${k}">${k}</button>`).join('')}
+        <div class="fx-pitch">
+          <div class="panel-title small">PITCH <span class="dim" data-out="hover"></span></div>
+          <div class="fx-ruler">${Array.from({ length: SFX_STEPS / 4 }, (_, i) => `<span>${i * 4 + 1}</span>`).join('')}</div>
+          <canvas class="sfx-canvas framed pixelated" data-out="pitch" width="${SFX_STEPS * COL_W}" height="${SFX_PITCHES * PITCH_H}"></canvas>
         </div>
-        <p class="hint">Drag on PITCH to draw the tune and on VOLUME to shape how loud each step is (right-drag on VOLUME = silence).
-          Gray steps are past the LENGTH and don't play. In code: <code data-out="code">sfx(0)</code></p>
+        <div class="fx-volume">
+          <div class="panel-title small">VOLUME <span class="dim" data-out="level"></span></div>
+          <canvas class="sfx-canvas framed pixelated" data-out="vol" width="${SFX_STEPS * COL_W}" height="${16 * VOL_H}"></canvas>
+        </div>
+        <p class="hint">Drag to draw. Right-drag volume to mute steps. Shaded steps are outside the effect.</p>
+        <div class="fx-presets">
+          <div class="panel-title small">PRESETS</div>
+          <span class="hint">Listen first, then apply to this slot.</span>
+          <div class="music-bar">
+            ${Object.keys(SFX_PRESETS).map((k) => `<button class="pixel-btn small" data-preset="${k}" aria-pressed="false" title="Listen to ${k}">▶ ${k}</button>`).join('')}
+            <button class="pixel-btn small run" data-act="apply" disabled>Apply</button>
+          </div>
+        </div>
       </div>`;
     this.out = {};
     for (const el of this.root.querySelectorAll('[data-out]')) this.out[el.dataset.out] = el;
@@ -112,7 +129,15 @@ export class SfxEditor {
       if (!t) return;
       if (t.dataset.slot) { this.select(+t.dataset.slot); return; }
       if (t.dataset.inst) { this.edit(() => { this.fx.inst = +t.dataset.inst; }); this.play(); return; }
-      if (t.dataset.preset) { this.edit(() => { this.store.cart.sfx[this.index] = presetSfx(t.dataset.preset); }); this.play(); return; }
+      if (t.dataset.preset) {
+        cancelAnimationFrame(this.playing);
+        this.playSecs = 0;
+        this.renderPitch();
+        this.sound.init();
+        this.sound.playSfx(presetSfx(t.dataset.preset));
+        this.choosePreset(t.dataset.preset);
+        return;
+      }
       const act = t.dataset.act;
       if (act) this.action(act);
     });
@@ -126,9 +151,20 @@ export class SfxEditor {
     this.drawable(this.out.vol, 16, VOL_H, 'vol');
   }
 
+  // Auditioning a preset must never overwrite the cart.
+  choosePreset(name) {
+    this.preset = name;
+    const apply = this.root.querySelector('[data-act=apply]');
+    apply.disabled = !name;
+    apply.textContent = name ? `Apply to ${String(this.index).padStart(2, '0')}` : 'Apply';
+    for (const button of this.root.querySelectorAll('[data-preset]')) {
+      button.setAttribute('aria-pressed', button.classList.toggle('active', button.dataset.preset === name));
+    }
+  }
+
   // Make a canvas paintable: drag sets the value of each step under the pointer.
   drawable(canvas, levels, cell, key) {
-    let last = null, erase = false;
+    let last = null, erase = false, firstSound = false;
     const at = (e) => {
       const r = canvas.getBoundingClientRect();
       const x = ((e.clientX - r.left) / r.width) * canvas.width;
@@ -145,6 +181,8 @@ export class SfxEditor {
       const n = Math.abs(p.step - from.step);
       for (let i = 0; i <= n; i++) {
         const s = from.step + Math.sign(p.step - from.step) * i;
+        // Give the first pitch stroke in a silent slot a playable volume.
+        if (firstSound && s < this.fx.len) this.fx.vol[s] = 10;
         this.fx[key][s] = Math.round(n ? from.value + (v - from.value) * (i / n) : v);
       }
       last = { step: p.step, value: v };
@@ -154,16 +192,22 @@ export class SfxEditor {
     canvas.addEventListener('pointerdown', (e) => {
       canvas.setPointerCapture(e.pointerId);
       this.snapshot();
+      firstSound = key === 'pitch' && !this.fx.vol.some((v, i) => v && i < this.fx.len);
       erase = e.button === 2 && key === 'vol';
       last = null;
       paint(at(e));
     });
     canvas.addEventListener('pointermove', (e) => {
       const p = at(e);
-      if (key === 'pitch') this.out.hover.textContent = `step ${p.step} · ${noteName(p.value)}`;
+      const output = key === 'pitch' ? this.out.hover : this.out.level;
+      output.textContent = `Step ${p.step + 1} · ${key === 'pitch' ? noteName(p.value) : p.value + '/15'}`;
       if (last) paint(p);
     });
-    canvas.addEventListener('pointerleave', () => { this.out.hover.textContent = ''; });
+    canvas.addEventListener('pointerleave', () => { this.out.hover.textContent = this.out.level.textContent = ''; });
+    canvas.addEventListener('pointercancel', () => {
+      if (last) this.store.changed('sfx');
+      last = null;
+    });
     canvas.addEventListener('pointerup', () => {
       if (!last) return;
       last = null;
@@ -186,6 +230,12 @@ export class SfxEditor {
 
   select(i) {
     this.index = (i + SFX_COUNT) % SFX_COUNT;
+    this.choosePreset(null);
+    cancelAnimationFrame(this.playing);
+    this.playSecs = 0;
+    const list = this.out.list, slot = list.children[this.index];
+    const offset = slot.getBoundingClientRect().top - list.getBoundingClientRect().top;
+    if (offset < 0 || offset + slot.offsetHeight > list.clientHeight) list.scrollTop += offset;
     this.render();
   }
 
@@ -194,7 +244,14 @@ export class SfxEditor {
       case 'prev': this.select(this.index - 1); break;
       case 'next': this.select(this.index + 1); break;
       case 'play': this.play(); break;
-      case 'copy': this.clip = JSON.stringify(this.fx); break;
+      case 'copy': this.clip = JSON.stringify(this.fx); this.render(); break;
+      case 'apply':
+        if (this.preset) {
+          this.edit(() => { this.store.cart.sfx[this.index] = presetSfx(this.preset); });
+          this.choosePreset(null);
+          this.play();
+        }
+        break;
       case 'paste': if (this.clip) this.edit(() => { this.store.cart.sfx[this.index] = JSON.parse(this.clip); }); break;
       case 'clear': this.edit(() => { this.store.cart.sfx[this.index] = newSfx(); }); break;
       case 'undo': this.store.history?.undo('sfx'); break;
@@ -231,14 +288,18 @@ export class SfxEditor {
 
   render() {
     const fx = this.fx;
+    const silent = !fx.vol.some((v, i) => v && i < fx.len);
+    this.out.state.textContent = silent ? 'Silent · draw pitch or try a preset' : 'Space to play';
+    this.out.duration.textContent = `${(fx.len * fx.speed / 60).toFixed(2)} s`;
+    this.root.querySelector('[data-act=paste]').disabled = !this.clip;
     this.out.num.textContent = String(this.index).padStart(2, '0');
     this.out.code.textContent = `sfx(${this.index})`;
     this.root.querySelector('[data-in=speed]').value = fx.speed;
     this.root.querySelector('[data-in=len]').value = fx.len;
-    for (const b of this.out.inst.children) b.classList.toggle('active', +b.dataset.inst === fx.inst);
+    for (const b of this.out.inst.children) b.setAttribute('aria-pressed', b.classList.toggle('active', +b.dataset.inst === fx.inst));
     this.store.cart.sfx.forEach((f, i) => {
       const el = this.out.list.children[i];
-      el.classList.toggle('active', i === this.index);
+      el.setAttribute('aria-pressed', el.classList.toggle('active', i === this.index));
       el.classList.toggle('used', f.vol.some((v, s) => v > 0 && s < f.len));
     });
     this.renderPitch();
@@ -257,9 +318,11 @@ export class SfxEditor {
   grid(ctx, w, h, len, c) {
     ctx.fillStyle = c.bg;
     ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = 'rgba(128,128,160,0.12)';
-    for (let s = 0; s <= SFX_STEPS; s += 4) ctx.fillRect(s * COL_W, 0, 1, h);
-    ctx.fillStyle = 'rgba(128,128,128,0.35)';
+    for (let s = 0; s < SFX_STEPS; s++) {
+      ctx.fillStyle = s % 4 ? 'rgba(128,128,160,0.13)' : 'rgba(128,128,160,0.38)';
+      ctx.fillRect(s * COL_W, 0, 1, h);
+    }
+    ctx.fillStyle = 'rgba(128,128,160,0.19)';
     ctx.fillRect(len * COL_W, 0, w - len * COL_W, h);
   }
 

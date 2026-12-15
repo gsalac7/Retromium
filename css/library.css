@@ -1,0 +1,79 @@
+/* Browser saves, portable backups and sharing */
+.project-bar #save-status {
+  display: block; opacity: 1; width: auto; font: 600 12px/1.4 system-ui, sans-serif;
+  white-space: nowrap; color: var(--dim);
+}
+#save-status[data-state=saved] { color: var(--good); }
+#save-status[data-state=error], .library [role=alert] { color: var(--accent); }
+#file-menu .menu-list {
+  z-index: 42; padding: 7px; max-height: calc(100dvh - 148px); overflow: auto;
+  border-radius: 10px; box-shadow: 0 12px 35px #08061759, 0 4px 0 var(--line);
+}
+#file-menu .menu-list button:not([hidden]) {
+  display: flex; align-items: center; gap: 12px; flex-shrink: 0; padding: 9px;
+  font: 650 14px/1.35 system-ui, sans-serif; border-radius: 5px;
+}
+#file-menu button i {
+  display: grid; place-items: center; width: 32px; height: 32px; flex: none;
+  font: bold 20px system-ui; color: var(--accent); background: var(--wash); border-radius: 5px;
+}
+#file-menu [data-file=keep] i { color: var(--good); }
+#file-menu small { display: block; font: 400 12px/1.4 system-ui; color: var(--dim); margin-top: 2px; }
+#file-menu [data-file=shelf], #file-menu [data-more] { border-top: 1px solid var(--edge); margin-top: 5px; }
+#file-menu .menu-list [data-more] { justify-content: center; font-size: 13px; color: var(--dim); }
+#file-menu .menu-list button:is(:hover,:focus-visible) { background: var(--panel-2); color: var(--accent); outline: 1px solid var(--edge); outline-offset: -1px; }
+.dialog.wide.library {
+  text-align: left; min-width: 0; width: min(740px,94vw); max-width: 94vw; padding: clamp(14px,2vw,24px);
+  max-height: 90dvh; font: 14px/1.5 system-ui,sans-serif; border: 1px solid var(--edge); border-radius: 12px;
+  overscroll-behavior: contain; overflow-wrap: anywhere;
+}
+.library :is(header,nav,article,.game-tools,.link-row) { display: flex; gap: 8px; align-items: center; }
+.library header { justify-content: space-between; margin-bottom: 12px; }
+.library header h2 { margin: 0; font-size: 15px; }
+.library p { margin: 0; line-height: 1.5; }
+.library button {
+  cursor: pointer; border: 1px solid var(--edge); background: var(--panel-2); padding: 8px 12px;
+  font: 650 13px/1.4 system-ui,sans-serif; color: var(--ink); border-radius: 6px; white-space: nowrap;
+}
+.library button.primary { background: #91e49a; color: #112b21; border-color: transparent; }
+.library button:hover { border-color: var(--accent); background: var(--accent); color: var(--line); }
+.library nav { margin: 16px 0; flex-wrap: wrap; }
+.library nav span { flex: 1 1 200px; color: var(--dim); font-size: 13px; margin-inline-start: 5px; }
+.library article, .library section {
+  border: 1px solid var(--edge); background: var(--bg); border-radius: 9px; padding: 14px; margin-top: 9px;
+  gap: 14px; flex-wrap: wrap;
+}
+.library article:first-of-type { background: var(--wash); border-color: color-mix(in srgb,var(--accent) 45%,var(--panel)); }
+.library img { width: 88px; aspect-ratio: 10/9; image-rendering: pixelated; border-radius: 5px; }
+.game-title { flex: 1 1 138px; min-width: 0; }
+.game-title small, .library h3 { font: 600 12px/1.5 var(--caption); color: var(--dim); }
+.game-title strong { display: block; font-size: 18px; margin: 2px 0; }
+.game-title button { padding: 3px 0; margin-right: 14px; color: var(--dim); font-size: 12px; background: none; border: none; }
+.game-title button:hover { color: var(--accent); background: none; text-decoration: underline; }
+.library article:first-of-type small, .library section h3 { color: var(--accent); }
+.library h3 { margin: 22px 0 6px; text-transform: uppercase; letter-spacing: .08em; }
+.library .empty { color: var(--dim); font-size: 13px; }
+.library details { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--edge); }
+.library summary { cursor: pointer; font-weight: 600; }
+.library details p { margin: 8px 0; }
+.dialog.library.share-game { width: min(500px,94vw); }
+.library section { margin-top: 14px; padding: 18px; }
+.library section h3 { margin-top: 0; }
+.library section p { margin-bottom: 12px; }
+.library .link-row input { min-width: 0; flex: 1; font: 13px var(--caption); padding: 9px; background: var(--panel); color: var(--ink); border: 1px solid var(--edge); border-radius: 5px; }
+.library section small { display: block; color: var(--dim); margin-top: 8px; }
+@media (max-width: 690px) {
+  .library .game-tools { width: 100%; flex-wrap: wrap; }
+  .game-tools button { flex: 1; padding-inline: 8px; }
+  .library img { width: 64px; }
+  .library article { gap: 10px; padding: 10px; }
+  .library nav span { flex-basis: 100%; margin: 0; }
+  .project-bar #save-status { font-size: 11px; }
+  #file-menu .menu-list { position: fixed; top: 15dvh; left: 5vw; width: 90vw; max-height: 80dvh; }
+}
+.toasts { pointer-events: none; max-width: min(400px, calc(100vw - 32px)); }
+.toasts .toast { font: 500 14px/1.45 system-ui, sans-serif; border-radius: 7px; overflow-wrap: anywhere; }
+@media (max-width: 690px) {
+  .toasts .toast:not(:last-child):not(.error) { display: none; }
+  .toasts .toast { font-size: 13px; }
+}

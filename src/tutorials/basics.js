@@ -842,8 +842,8 @@ if (score > best) {
     ['h2', 'Saving your cart (your work)'],
     ['ul', [
       'Your game <b>saves itself</b> as you work, and goes in <b>MY GAMES</b> (the button at the top). Every game you make waits there with a picture of it: click one to carry on. Nothing is lost when you switch.',
-      '<b>FILE → Save cart</b> downloads a <code>.rcart.json</code> file: a backup you can keep or send to someone who has Retromium.',
-      '<b>FILE → Save as cartridge picture</b> downloads a PNG that looks like a game cartridge, with a picture of your game on the label. The whole game is hidden inside the image file! Open it with FILE → Open cart, or just drag it onto the page.',
+      '<b>FILE → Download backup</b> downloads a <code>.rcart.json</code> file: a backup you can keep or send to someone who has Retromium.',
+      '<b>FILE → More formats → Save as cartridge picture</b> downloads a PNG that looks like a game cartridge, with a picture of your game on the label. The whole game is hidden inside the image file! Open it with FILE → Open backup, or just drag it onto the page.',
     ]],
     ['tip', 'How can a picture hold a game? A PNG file is made of labelled chunks, and image viewers skip chunks they don\'t recognise. Retromium adds one more chunk containing your compressed cart. Some websites strip extra chunks when you upload, so share the file itself.'],
 

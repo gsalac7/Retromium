@@ -420,7 +420,7 @@ export class Runtime {
     g.camera(0, 0);
     g.cls(22);
     g.rectfill(0, 0, SCREEN_W, 11, 7);
-    g.print('CART CRASHED' + (line ? `  LINE ${line}` : ''), 4, 3, 5);
+    g.print('GAME STOPPED' + (line ? `  LINE ${line}` : ''), 4, 3, 5);
     const msg = wrap(message, 38).slice(0, 6);
     msg.forEach((l, i) => g.print(l, 4, 18 + i * 7, 25));
     if (hint) wrap(hint, 38).slice(0, 13 - msg.length).forEach((l, i) => g.print(l, 4, 25 + (msg.length + i) * 7, 12));

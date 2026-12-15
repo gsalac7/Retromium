@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { Gfx } from '../src/console/gfx.js';
 import { Input, BUTTONS } from '../src/console/input.js';
 import { Runtime } from '../src/console/runtime.js';
-import { LESSONS } from '../src/tutorials/index.js';
+import { LESSONS } from './cart-fixtures.js';
 
 globalThis.requestAnimationFrame = () => 0;
 globalThis.cancelAnimationFrame = () => {};

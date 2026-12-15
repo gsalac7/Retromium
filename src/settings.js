@@ -12,20 +12,20 @@ const CODE_KEYS = ['code-bg', 'code-ink', 'gutter-ink', 'gutter-line', 'active-l
 export const THEMES = {
   midnight: {
     label: 'Midnight', base: 'dark',
-    bg: '#15121f', panel: '#221d33', 'panel-2': '#2c2642', 'panel-3': '#3a3358', ink: '#e8e3f5', dim: '#8a83a3', line: '#0d0b14',
+    bg: '#15121f', panel: '#221d33', 'panel-2': '#2c2642', 'panel-3': '#3a3358', ink: '#e8e3f5', dim: '#aba4c5', line: '#0d0b14',
     accent: '#f7c23a', 'accent-2': '#4fb0e8', dots: 'rgba(255,255,255,0.04)',
-    'code-bg': '#0f0d17', 'code-ink': '#d4f2c4', 'gutter-ink': '#4a4462', 'gutter-line': '#1d1a2b', 'active-line': 'rgba(255,255,255,0.04)',
+    'code-bg': '#0f0d17', 'code-ink': '#d4f2c4', 'gutter-ink': '#827b9e', 'gutter-line': '#1d1a2b', 'active-line': 'rgba(255,255,255,0.04)',
     selection: '#3a3358', 'error-line': 'rgba(232,72,77,0.28)', 'search-match': 'rgba(247,194,58,0.3)',
-    'syn-keyword': '#ff9a8a', 'syn-string': '#c4f08a', 'syn-number': '#f7c23a', 'syn-comment': '#6e6888',
+    'syn-keyword': '#ff9a8a', 'syn-string': '#c4f08a', 'syn-number': '#f7c23a', 'syn-comment': '#a099bd',
     'syn-function': '#4fb0e8', 'syn-def': '#fff2a0', 'syn-property': '#a8e4f8', 'syn-punct': '#9a97a8',
   },
   paper: {
     label: 'Paper', base: 'light',
-    bg: '#ece5d6', panel: '#fbf7ef', 'panel-2': '#e4dccb', 'panel-3': '#d3c9b4', ink: '#2a2438', dim: '#766d8a', line: '#3b3450',
+    bg: '#ece5d6', panel: '#fbf7ef', 'panel-2': '#e4dccb', 'panel-3': '#d3c9b4', ink: '#2a2438', dim: '#675e78', line: '#3b3450',
     accent: '#c9861a', 'accent-2': '#1f6fb0', dots: 'rgba(59,52,80,0.06)',
-    'code-bg': '#fffdf8', 'code-ink': '#2a2438', 'gutter-ink': '#b3aac2', 'gutter-line': '#ece5d6', 'active-line': 'rgba(59,52,80,0.05)',
+    'code-bg': '#fffdf8', 'code-ink': '#2a2438', 'gutter-ink': '#80778f', 'gutter-line': '#ece5d6', 'active-line': 'rgba(59,52,80,0.05)',
     selection: '#f3dca8', 'error-line': 'rgba(232,72,77,0.18)', 'search-match': 'rgba(201,134,26,0.3)',
-    'syn-keyword': '#a3283a', 'syn-string': '#2c7a3c', 'syn-number': '#b05a10', 'syn-comment': '#9a91ad',
+    'syn-keyword': '#a3283a', 'syn-string': '#2c7a3c', 'syn-number': '#b05a10', 'syn-comment': '#716583',
     'syn-function': '#1f6fb0', 'syn-def': '#6a3a9a', 'syn-property': '#123a5a', 'syn-punct': '#5d5a6e',
   },
   phosphor: {
@@ -77,7 +77,7 @@ export const FONTS = {
 };
 
 const KEY = 'retromium.settings';
-const DEFAULTS = { theme: 'midnight', editorScheme: 'match', font: 'vt323', fontSize: 20, uiFont: true, filter: 'none' };
+const DEFAULTS = { theme: 'midnight', editorScheme: 'match', font: 'jetbrains', fontSize: 14, uiFont: false, filter: 'none' };
 
 // Screen filters: how the handheld's screen looks (see gfx.js setFilter and the CSS).
 export const FILTERS = {

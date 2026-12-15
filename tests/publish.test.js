@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { bundleEngine, playerHtml, ENGINE_FILES } from '../src/publish.js';
-import { LESSONS } from '../src/tutorials/index.js';
+import { LESSONS } from './cart-fixtures.js';
 import { emptyCart, useSheet } from '../src/cart.js';
 
 globalThis.requestAnimationFrame = () => 0;

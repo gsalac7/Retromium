@@ -47,7 +47,7 @@ export function closestName(word, candidates) {
 
 /** Count brackets that were opened but never closed (ignoring strings and comments). */
 export function bracketReport(code) {
-  const src = String(code).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '').replace(/(["'`])(?:\\.|(?!\1)[^\\\n])*\1/g, '""');
+  const src = String(code).replace(/\/\*[\s\S]*?\*\//g, comment => comment.replace(/[^\n]/g, ' ')).replace(/\/\/.*$/gm, '').replace(/(["'`])(?:\\.|(?!\1)[^\\\n])*\1/g, '""');
   const pairs = { '(': ')', '[': ']', '{': '}' };
   const stack = [];
   const lines = src.split('\n');
@@ -101,11 +101,14 @@ export function explainError(message, code = '', apiNames = []) {
     const near = closestName(name, known);
     return `"${m[1]}" isn't a function, so you can't call it with ( ).` + (near ? ` Did you mean "${near}"?` : ' Check the spelling, or whether it\'s a number or list rather than a function.');
   }
+  if (/Missing initializer in const declaration/.test(msg)) {
+    return 'A const needs a starting value. For example, const SPEED = 2 gives SPEED the value 2.';
+  }
   if (/Assignment to constant variable/.test(msg)) {
     return 'You changed a value made with "const". Use "let" instead of "const" for values that change.';
   }
   if ((m = /Identifier '(\w+)' has already been declared/.exec(msg))) {
-    return `"${m[1]}" is created twice with let/const/function. Remove the second "let" (just write "${m[1]} = ..." to change it).`;
+    return `"${m[1]}" is created twice with let/const/function. Give the second one a different name. If you meant to change an existing let variable, write "${m[1]} = ..." without let.`;
   }
   if (/Unexpected end of input|missing \) after argument list|Unexpected token '?[)\]}]'?/.test(msg)) {
     return bracketReport(code) || 'A bracket ( ) [ ] { } is missing or extra. Check the line above the one shown, too.';

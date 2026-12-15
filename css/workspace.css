@@ -1,0 +1,334 @@
+/* Retromium workspace. Use the console's theme and shell colors, including
+   when the editor uses a different syntax palette from the surrounding UI. */
+:root {
+  --edge: color-mix(in srgb, var(--ink) 17%, var(--panel));
+  --wash: color-mix(in srgb, var(--accent) 11%, var(--panel));
+  --caption: 'IBM Plex Mono', monospace;
+  --inset: clamp(10px, 1.2vw, 22px);
+}
+:root.ui-font { --caption: var(--mono); }
+button:focus-visible, summary:focus-visible, input:focus-visible {
+  outline: 2px solid var(--accent-2);
+  outline-offset: 2px;
+}
+* { scrollbar-color: var(--panel-3) transparent; scrollbar-width: thin; }
+.pixel-btn { border-radius: 5px; }
+.pixel-btn.active:not(:disabled):hover:not([data-tab]) { background: var(--accent); color: var(--line); }
+.pixel-btn.run:hover:not(:disabled) { background: #95dd75; color: #122116; }
+.pixel-btn.run { background: #91e49a; }
+:root .pixel-btn.run { color: #112b21; }
+:root .topbar, .project-bar, .source-bar, .extras, .ref-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.topbar, .project-bar {
+  flex: none;
+  padding: 0 var(--inset);
+  border-bottom: 1px solid var(--edge);
+}
+.topbar { min-height: 58px; justify-content: space-between; }
+.logo { letter-spacing: 0; white-space: nowrap; }
+.tabs { gap: 3px; align-self: stretch; }
+:root .tabs button, :root .prefs button, :root .project-bar button.pixel-btn:not(.run),
+:root .source-bar button, :root .extras button {
+  border: 1px solid transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--dim);
+}
+:root .tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding-inline: clamp(9px, 1.3vw, 24px);
+  border-radius: 0;
+  font-size: 10px;
+}
+.tabs svg { width: 19px; height: 19px; fill: currentColor; shape-rendering: crispEdges; }
+:root .tabs button.active {
+  color: var(--accent);
+  background: var(--wash);
+  box-shadow: inset 0 -3px var(--accent);
+}
+:root .tabs button:not(.active):hover, :root .prefs button:hover,
+:root .project-bar button.pixel-btn:not(.run):hover, :root .source-bar button:hover,
+:root .extras button:hover, :root .extras button.active {
+  background: var(--panel-2);
+  color: var(--ink);
+}
+:root .prefs button, :root .project-bar .pixel-btn, :root .source-bar button,
+:root .extras button, .extras .volume, .shell-picker, .pad-status, .cart-info label {
+  font: 600 12px/1.3 var(--caption);
+  font-size-adjust: none;
+  letter-spacing: .025em;
+}
+:root .prefs #btn-awards { color: var(--accent); }
+.project-bar { min-height: 47px; background: var(--bg); flex-wrap: wrap; }
+.cart-info { margin: 0 auto 0 0; }
+#cart-name {
+  border: 1px solid var(--edge);
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--ink);
+  width: clamp(140px, 19vw, 280px);
+  padding: 2px 9px;
+}
+#cart-name:hover { border-color: var(--accent); }
+:root .project-bar .pixel-btn { padding: 6px 12px; }
+:root .project-bar #btn-publish { color: #112b21; }
+:root #preview-toggle[aria-expanded=true], :root .source-bar button[aria-expanded=true],
+:root #btn-vim.active { background: var(--wash); color: var(--accent); border-color: var(--edge); }
+.menu-list { width: min(370px, 90vw); border: 1px solid var(--edge); border-radius: 6px; padding: 5px; }
+.layout { padding: var(--inset); }
+.splitter::after { height: 40px; margin: auto; background: var(--dim); opacity: .38; }
+.preview-off :is(#split-main,.device-area), .preview-only :is(#split-main,.workbench) { display: none; }
+body:is(.preview-only,.preview-off) .layout { grid-template-columns: minmax(0,1fr); }
+
+/* Code and the searchable function guide */
+.source, .cheatsheet, .lesson, .log {
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+}
+.source {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  overflow: hidden;
+}
+.source-bar { min-height: 46px; padding: 0 11px 0 16px; border-bottom: 1px solid var(--edge); }
+.source-bar span { margin-right: auto; font: 14px var(--caption); }
+.source-bar span::before {
+  content: 'JS';
+  display: inline-block;
+  color: #211b26;
+  background: #ffda68;
+  font: bold 12px var(--caption);
+  padding: 3px 2px 1px 4px;
+  margin-right: 9px;
+  border-radius: 2px;
+}
+:root .source-bar button { padding: 6px 9px; }
+.code-wrap { min-height: 0; border: none; box-shadow: none; }
+#panel-code { position: relative; overflow: hidden; }
+.cheatsheet {
+  width: clamp(264px, 19.5vw, 335px);
+  max-width: 50%;
+  padding: 0 15px 14px;
+  overflow-wrap: anywhere;
+  line-height: 1.32;
+}
+.ref-tools {
+  position: sticky;
+  top: 0;
+  background: var(--panel);
+  min-height: 46px;
+  border-bottom: 1px solid var(--edge);
+}
+.ref-tools input, .ref-tools button {
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  padding: 4px;
+}
+.ref-tools input { width: 100%; min-width: 0; font: 13px var(--caption); }
+.ref-tools input::placeholder { color: var(--dim); }
+.ref-tools button { cursor: pointer; font: 22px/1 var(--caption); color: var(--dim); }
+.ref-tools button:hover { color: var(--accent); }
+.cheatsheet details { border-bottom: 1px solid var(--edge); }
+.cheatsheet summary {
+  padding: 14px 0;
+  cursor: pointer;
+  font: 9px/1.5 var(--pixel);
+  font-size-adjust: var(--pixel-adjust);
+  color: var(--dim);
+}
+.cheatsheet details[open] summary, .cheatsheet summary:hover { color: var(--accent-2); }
+.cheatsheet p { padding-bottom: 14px; font: 13px/1.65 var(--caption); }
+.cheatsheet code { font: inherit; font-size-adjust: none; }
+.cheatsheet [role=status] { padding-top: 16px; color: var(--dim); }
+.lesson { line-height: 1.42; }
+.lesson-card, .lesson-section, .lesson-search input { border-radius: 6px; border-width: 1px; }
+.lesson-card { padding: 10px; }
+.lesson-card.active { background: var(--wash); box-shadow: inset 3px 0 var(--accent); }
+.lesson-bar { flex-wrap: wrap; }
+.lesson h2 { line-height: 1.65; }
+.framed { border-width: 2px; box-shadow: 0 0 0 1px var(--edge); }
+
+/* Controls follow the screen width, never the other way around. */
+.device-area {
+  width: calc(160px * var(--scale) + 116px);
+  gap: 14px;
+  padding: 0 8px 2px;
+}
+.device, .device-bar, .extras, .shell-picker, .debug-panel { flex: none; }
+.device-bar {
+  width: 100%;
+  min-height: 46px;
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  padding: 6px;
+  border-radius: 9px;
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 1fr 1fr;
+  gap: 5px;
+}
+.device-bar button.pixel-btn {
+  padding: 9px 3px;
+  font-size: 9px;
+  border: 1px solid var(--line);
+}
+#btn-live::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: currentColor; margin-right: 6px; }
+:root #btn-live.active { background: var(--panel-2); color: var(--accent); }
+.device { margin-bottom: 6px; }
+.extras { width: 100%; justify-content: space-between; flex-wrap: wrap; gap: 4px; }
+.extras .volume { margin: 0; }
+.extras .volume input { width: clamp(60px,7vw,110px); }
+.pad-status { opacity: 1; }
+:root .extras #btn-debug { border-color: var(--edge); padding: 6px 9px; }
+:root .extras #btn-debug.active { color: var(--accent); }
+.shell-picker { gap: 10px; }
+.log { min-height: 65px; padding: 10px 14px; }
+.log:empty::before { content: 'Console output will appear here'; color: var(--dim); }
+@media (max-height: 850px) {
+  .device-area { gap: 9px; }
+  .device { zoom: .85; }
+  .device { margin-bottom: 8px; }
+  .layout { padding-block: 10px; }
+}
+@media (max-width: 1399px) {
+  #split-code { display: none; }
+  .cheatsheet {
+    position: absolute;
+    right: 0;
+    top: 46px;
+    bottom: 0;
+    max-width: 100%;
+    z-index: 5;
+    box-shadow: -8px 6px 24px #0004;
+  }
+  :root .tabs button { padding-inline: 8px; gap: 5px; font-size: 9px; }
+  .logo { font-size: 13px; }
+  .prefs { gap: 0; }
+  .prefs .pixel-btn { padding-inline: 6px; }
+}
+@media (max-width: 1050px) {
+  .topbar { padding-top: 5px; }
+  .tabs { order: 3; width: 100%; }
+  .tabs button { flex: 1; }
+  :root .topbar { gap: 4px; }
+  :root .tabs button { min-height: 40px; }
+}
+@media (max-width: 900px) {
+  .preview-only .device-area { justify-self: center; width: min(100%, 436px) !important; }
+  .device-area { --scale: 2; }
+  .device { zoom: 1; }
+  #split-learn { display: none; }
+  .lesson-list { max-width: 35%; }
+  .cart-actions { gap: 0; }
+  :root .project-bar .pixel-btn { padding-inline: 7px; }
+  #save-status { display: none; }
+}
+@media (max-width: 680px) {
+  .project-bar { padding-block: 5px; gap: 3px; }
+  .cart-actions { order: 3; width: 100%; justify-content: space-between; }
+  .menu-list { position: fixed; top: 165px; left: 5vw; max-height: calc(100dvh - 180px); overflow: auto; }
+  :root .tabs button { flex-direction: column; padding-inline: 0; font-size: 7px; gap: 6px; }
+  .logo { font-size: 11px; }
+  .source-bar { padding-inline: 7px; gap: 3px; }
+  .source-bar span { font-size: 12px; }
+  .device-bar button.pixel-btn { font-size: 8px; }
+  .pad-status:not(.on) { display: none; }
+  .lesson-list { width: 100% !important; max-width: none; max-height: 28%; }
+  #panel-learn { flex-direction: column; gap: 8px; }
+  .lesson { padding-inline: 12px; }
+  .lesson-bar { margin-inline: -12px; padding: 8px 12px; }
+  .lesson-bar .bar-btns { flex-wrap: wrap; flex-shrink: 1; }
+}
+
+/* Keep the working canvases and their tool palettes together. */
+.workbench { container-type: inline-size; }
+#panel-map, #panel-sprites {
+  padding: 2px;
+  justify-content: safe center;
+  gap: clamp(12px, 1.5cqw, 24px);
+}
+:is(#panel-map,#panel-sprites) > .col {
+  min-width: 0;
+  flex: none;
+  width: min(100%, 256px);
+}
+#panel-map > .col:first-child { width: min(640px, 100cqw - 285px); }
+#panel-sprites > .col:nth-child(2) { width: min(384px, 100cqw - 540px); }
+#panel-sprites > .col.narrow { width: 222px; }
+#map-canvas, #sheet-canvas { max-width: 100%; height: auto; flex: none; }
+#panel-map .hint { max-width: 70ch; }
+.tool-group, .tool-row, .layer-row { row-gap: 6px; }
+.insp-section, .daw-transport, .daw-arrange, .sfx-slot {
+  border-radius: 6px;
+  border-width: 1px;
+}
+.insp-section, .daw-transport { background: var(--panel); border-color: var(--edge); padding: 11px; }
+:root .sfx-slot.active { border-color: var(--accent); background: var(--wash); }
+@container (max-width: 795px) {
+  #panel-sprites, #panel-map { flex-wrap: wrap; align-content: start; }
+  #panel-sprites > .col:nth-child(2) { width: min(100%, 384px); }
+  #panel-map > .col:first-child { width: min(100%, 640px); }
+  .daw-body { min-height: 485px; }
+  .music-panel.daw { overflow: auto; }
+}
+@container (max-width: 640px) {
+  .daw-body { flex-direction: column; flex: none; }
+  .daw-center { flex: none; min-height: 510px; }
+  .daw-inspector { width: 100%; overflow: visible; overflow-wrap: anywhere; }
+  .daw-transport { flex: none; }
+  .sfx-panel { flex-direction: column; }
+  .sfx-list { grid-template-columns: repeat(8,1fr); max-height: 70px; }
+  .sfx-main { flex: none; overflow: visible; }
+  .sfx-slot { min-height: 28px; }
+  .lesson-list { max-width: 40%; }
+}
+@media (max-width: 680px) {
+  .lesson-list { max-width: 100%; }
+
+}
+@media (min-width: 901px) and (max-height: 950px) {
+  .device-area { gap: 9px; }
+  .log { min-height: 42px; padding-block: 7px; }
+}
+@media (min-width: 901px) and (max-height: 790px) {
+  .device { zoom: .82; }
+}
+
+.seg { flex-wrap: wrap; }
+@container (max-width: 640px) {
+  .daw-body, .daw-center, .daw-inspector, .insp-section { min-width: 0; max-width: 100%; }
+  .daw-center { overflow: auto; }
+}
+@media (max-width: 450px) {
+  .device { zoom: .82; }
+}
+@media (max-width: 380px) {
+  .device { zoom: .73; }
+}
+@media (max-width: 345px) {
+  .device { zoom: .66; }
+}
+
+/* Paper uses dark ink for text on the light toolbar and mint buttons. */
+:root[data-theme=light] .pixel-btn.run { color: #112b21; }
+:root[data-theme=light] :is(.tabs,.prefs,.source-bar,.extras) .pixel-btn { box-shadow: none; }
+:root[data-theme=light] .tabs .pixel-btn.active {
+  color: #794809;
+  box-shadow: inset 0 -3px var(--accent);
+}
+:root[data-theme=light] :is(#preview-toggle[aria-expanded=true], #btn-vim.active,
+  #reference-toggle[aria-expanded=true], #btn-live.active, #btn-awards,
+  .cheatsheet code, .lesson h1, .panel-title) { color: #854e09; }
+:root[data-theme=light] .logo { filter: brightness(.72); }

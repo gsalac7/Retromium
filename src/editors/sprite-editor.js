@@ -110,7 +110,8 @@ export class SpriteEditor {
       const b = document.createElement('button');
       b.className = 'color-slot';
       b.title = s === 0 ? 'Color 0: transparent' : `Color ${s} (key ${s + 1})`;
-      b.innerHTML = `<span>${s}</span>`;
+      b.innerHTML = `<span>${s === 0 ? 'Erase' : s}</span>`;
+      b.setAttribute('aria-label', s === 0 ? 'Erase (key 1)' : b.title);
       b.addEventListener('click', () => { this.color = s; this.render(); });
       colors.append(b);
       return b;
@@ -175,6 +176,11 @@ export class SpriteEditor {
       e.preventDefault();
       edit.setPointerCapture(e.pointerId);
       const { x, y } = this.cellFromEvent(e);
+      if (e.altKey) {
+        this.color = this.getPx(x, y);
+        this.render();
+        return;
+      }
       const c = e.button === 2 ? 0 : this.color;
       this.snapshot();
       if (this.tool === 'fill') { this.flood(x, y, c); this.commit(); return; }
@@ -292,6 +298,7 @@ export class SpriteEditor {
         S: this.span, px: this.readBlock(),
         pal: sprites.map((n) => this.cart.spritePal[n]), flags: sprites.map((n) => this.cart.flags[n]), size: this.size,
       };
+      this.render();
     } else if (act === 'paste' && this.clipboard) {
       this.snapshot();
       const cb = this.clipboard;
@@ -319,6 +326,7 @@ export class SpriteEditor {
 
   // Change one slot of the current palette to a master color.
   recolor(masterIndex) {
+    this.snapshot();
     this.cart.palettes[this.pal * 4 + this.color] = masterIndex;
     this.commit();
   }
@@ -373,7 +381,28 @@ export class SpriteEditor {
       + (S > 1 ? ` · ${S * 8}×${S * 8}` : '')
       + (this.cur === 0 && S === 1 ? ' (empty tile in the map)' : '');
     const bank = this.store.bank, cart = this.store.cart;
-    if (this.els.sheetNum) this.els.sheetNum.textContent = bank ? String(bank) : '';
+    if (this.els.sheetNum) this.els.sheetNum.textContent = String(bank);
+    const hints = {
+      pen: 'Drag to paint pixels.',
+      line: 'Drag between two points.',
+      rect: 'Drag to outline a box.',
+      fill: 'Click a patch of one color to fill it.',
+    };
+    this.els.tip.textContent = this.color === 0 ? 'Erase with the selected tool.' : hints[this.tool];
+    this.els.paletteTip.textContent = this.color === 0
+      ? 'Slot 0 is transparent in sprites.'
+      : `Pick a new color for P${p}, slot ${this.color}.`;
+    this.els.call.textContent = `spr(${this.cur}, x, y${S > 1 ? `, {w: ${S}, h: ${S}}` : ''})`;
+    const sample = this.els.sample.getContext('2d');
+    sample.clearRect(0, 0, 64, 64);
+    const scale = 64 / this.span;
+    for (let y = 0; y < this.span; y++) for (let x = 0; x < this.span; x++) {
+      const slot = this.getPx(x, y);
+      if (!slot) continue;
+      sample.fillStyle = this.slotColor(this.cart.spritePal[this.spriteAt(x, y)], slot);
+      sample.fillRect(x * scale, y * scale, scale, scale);
+    }
+    this.els.tools.querySelector('[data-act=paste]').disabled = !this.clipboard;
     this.sheetEls.forEach((el, s) => {
       el.classList.toggle('active', s === bank);
       el.classList.toggle('empty', s > 0 && !sheetInUse(sheetOf(cart, s)));
@@ -384,6 +413,7 @@ export class SpriteEditor {
       el.style.background = s === 0 ? '' : this.slotColor(p, s);
       el.classList.toggle('transparent', s === 0);
       el.classList.toggle('active', s === this.color);
+      el.setAttribute('aria-pressed', s === this.color);
     });
     this.palRows.forEach(({ row, swatches }, pi) => {
       row.classList.toggle('active', pi === p);
@@ -396,8 +426,8 @@ export class SpriteEditor {
     this.masterEls.forEach((el, i) => el.classList.toggle('selected', i === masterIndex));
     const f = this.cart.flags[this.cur];
     this.flagEls.forEach((el, bit) => el.classList.toggle('on', ((f >> bit) & 1) === 1));
-    for (const b of this.els.tools.querySelectorAll('[data-tool]')) b.classList.toggle('active', b.dataset.tool === this.tool);
-    for (const b of this.els.tools.querySelectorAll('[data-size]')) b.classList.toggle('active', +b.dataset.size === this.size);
+    for (const b of this.els.tools.querySelectorAll('[data-tool]')) b.setAttribute('aria-pressed', b.classList.toggle('active', b.dataset.tool === this.tool));
+    for (const b of this.els.tools.querySelectorAll('[data-size]')) b.setAttribute('aria-pressed', b.classList.toggle('active', +b.dataset.size === this.size));
   }
 
   renderEdit() {

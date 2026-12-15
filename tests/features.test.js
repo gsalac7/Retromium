@@ -10,7 +10,7 @@ import { Input } from '../src/console/input.js';
 import { Runtime } from '../src/console/runtime.js';
 import { SFX_COUNT, BANK_COUNT } from '../src/console/specs.js';
 import { encodeCart, decodeCart, shareLink, linkedCartText, isPublicPage, PUBLIC_URL } from '../src/share.js';
-import { LESSONS as SHARE_LESSONS } from '../src/tutorials/index.js';
+import { LESSONS as SHARE_LESSONS } from './cart-fixtures.js';
 import { Harness } from '../src/help/checker.js';
 import { build as buildThicket } from '../src/tutorials/thicket.js';
 import { TEMPLATES } from '../src/templates.js';
@@ -118,7 +118,7 @@ globalThis.cancelAnimationFrame = () => {};
   assert.equal(pat[cellIndex(5, 2, 0)], NOTE_OFF);
   assert.equal(pat[cellIndex(5, 2, 8)], 45);
   // every demo song survives a read -> write round trip unchanged
-  for (const lesson of (await import('../src/tutorials/index.js')).LESSONS.filter((l) => l.build)) {
+  for (const lesson of (await import('./cart-fixtures.js')).LESSONS.filter((l) => l.build)) {
     const c = lesson.build();
     for (let p = 0; p < 32; p++) {
       for (let ch = 0; ch < 4; ch++) {
