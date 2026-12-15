@@ -26,7 +26,8 @@ function draw() {
   cls(0);
   rectfill(x, 60, 8, 8, 8);
 }`,
-    hint: 'Copy the "right" line and change two things: the button name, and <code>+=</code> to <code>-=</code>.',
+    hint: 'Put a new line below the right arrow instruction. Subtracting one from x moves the square one pixel left.',
+    solution: `if (btn("left")) x -= 1;`,
     check(h) {
       h.frames(1);
       const start = h.box(RED);
@@ -50,7 +51,8 @@ function draw() {
   rectfill(0, 120, 160, 24, 15);   // the ground
   // draw the sun here
 }`,
-    hint: '<code>circfill(x, y, radius, color)</code>. The top-right means a big x (over 80) and a small y (under 72), like <code>circfill(130, 25, 10, 12)</code>.',
+    hint: 'Replace the comment below the ground. A large x moves right and a small y stays near the top. Use 12 for yellow.',
+    solution: `circfill(130, 25, 10, 12);`,
     check(h) {
       h.frames(2);
       const sun = h.box(YELLOW);
@@ -72,7 +74,8 @@ function draw() {
     rectfill(10 + i * 20, 60, 12, 12, 16);
   }
 }`,
-    hint: 'The loop runs while <code>i &lt; 1</code>, so only once. How many times should it run?',
+    hint: 'Change just the 1 in the loop. A counter starting at zero needs the values 0, 1, 2, 3 and 4 to draw five boxes.',
+    solution: `for (let i = 0; i < 5; i++) {`,
     check(h) {
       h.frames(2);
       const n = h.blobs(GREEN).length;
@@ -101,7 +104,13 @@ function draw() {
   rectfill(0, GROUND + 8, 160, 24, 15);
   rectfill(76, y, 8, 8, 8);
 }`,
-    hint: '<code>vy += 0.2;</code> then <code>y += vy;</code> then <code>if (y &gt; GROUND) { y = GROUND; vy = 0; }</code>',
+    hint: 'Replace the three comments inside update(). Build up speed first, move second and stop at the floor last.',
+    solution: `vy += 0.2;
+y += vy;
+if (y >= GROUND) {
+  y = GROUND;
+  vy = 0;
+}`,
     check(h) {
       h.frames(1);
       const y0 = h.box(RED)?.y;
@@ -149,7 +158,11 @@ function draw() {
   rectfill(p.x, p.y, p.w, p.h, 20);
   print("SCORE " + score, 2, 2, 5);
 }`,
-    hint: '<code>if (overlap(p, coin)) { score += 1; coin.x = rnd(150); coin.y = rnd(130); }</code>',
+    hint: 'Inside update(), check for contact after moving the player. The coin starts at x = 110. Subtract its position from 130 to alternate between 20 and 110. That keeps it away from the player after each catch.',
+    solution: `if (overlap(p, coin)) {
+  score++;
+  coin.x = 130 - coin.x;
+}`,
     check(h) {
       h.frames(2);
       if (h.peek('score') !== 0) return 'score should start at 0.';
@@ -188,7 +201,11 @@ function draw() {
   if (state === "title") print("PRESS {A} TO START", 48, 70, 5);
   if (state === "play") print("PLAYING!", 64, 70, 16);
 }`,
-    hint: 'Use <code>btnp</code> (pressed this frame): <code>if (btnp("a")) state = "play";</code>',
+    hint: 'Replace each comment with one line. The first button changes the title to play. The other brings the title back.',
+    solution: `if (btnp("a")) state = "play";
+
+// In the second block:
+if (btnp("b")) state = "title";`,
     check(h) {
       h.frames(5);
       if (h.peek('state') !== 'title') return 'The game should start with state = "title".';
@@ -220,7 +237,10 @@ function draw() {
   cls(0);
   print("STARTED " + starts + " TIMES", 32, 70, 5);
 }`,
-    hint: '<code>starts = load("starts", 0) + 1;</code> then <code>save("starts", starts);</code>',
+    hint: 'Replace the comments inside init(). Read the old count before adding one or every run will start from zero.',
+    solution: `starts = load("starts", 0);
+starts += 1;
+save("starts", starts);`,
     check(h) {
       if (h.peek('starts') !== 1) return `After the first start, starts should be 1 (it's ${JSON.stringify(h.peek('starts'))}).`;
       h.reboot();

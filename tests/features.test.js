@@ -10,14 +10,13 @@ import { Input } from '../src/console/input.js';
 import { Runtime } from '../src/console/runtime.js';
 import { SFX_COUNT, BANK_COUNT } from '../src/console/specs.js';
 import { encodeCart, decodeCart, shareLink, linkedCartText, isPublicPage, PUBLIC_URL } from '../src/share.js';
-import { LESSONS as SHARE_LESSONS } from '../src/tutorials/index.js';
+import { LESSONS as SHARE_LESSONS } from './cart-fixtures.js';
 import { Harness } from '../src/help/checker.js';
 import { TEMPLATES } from '../src/templates.js';
 import { Shelf, newShelfId, ago } from '../src/shelf.js';
 import { planSwap } from '../src/hot-reload.js';
 import { BASICS } from '../src/tutorials/basics.js';
 import { CartStore } from '../src/store.js';
-import { exampleShelves } from '../src/shelf-ui.js';
 import { SECTIONS } from '../src/tutorials/index.js';
 import { History } from '../src/history.js';
 
@@ -119,7 +118,7 @@ globalThis.cancelAnimationFrame = () => {};
   assert.equal(pat[cellIndex(5, 2, 0)], NOTE_OFF);
   assert.equal(pat[cellIndex(5, 2, 8)], 45);
   // every demo song survives a read -> write round trip unchanged
-  for (const lesson of (await import('../src/tutorials/index.js')).LESSONS.filter((l) => l.build)) {
+  for (const lesson of (await import('./cart-fixtures.js')).LESSONS.filter((l) => l.build)) {
     const c = lesson.build();
     for (let p = 0; p < 32; p++) {
       for (let ch = 0; ch < 4; ch++) {
@@ -856,16 +855,12 @@ globalThis.cancelAnimationFrame = () => {};
   console.log('✓ sprite banks: saved in the cart, bank() swaps sheets, live edits reach the right sheet');
 }
 
-// ---------- EXAMPLES: every game that comes with Retromium, one click to play ----------
+// My Games offers the course cart only. Archived carts still get rendering coverage.
 {
-  const shelves = exampleShelves(SECTIONS);
-  const shown = shelves.flatMap((s) => s.lessons.map((l) => l.id));
-  const games = SHARE_LESSONS.filter((l) => l.build).map((l) => l.id);
-  assert.deepEqual(shown, games, 'every game with a cart is in the EXAMPLES window, once, in LEARN order');
-  for (const s of shelves) assert.ok(s.about, `${s.title}: needs a one-line "about" for the EXAMPLES window`);
-  for (const id of shown) assert.ok(SHARE_LESSONS.find((l) => l.id === id).genre, `${id}: needs a genre for its card`);
-  // each card's picture is the game after 90 frames: it must get that far without crashing
-  for (const l of SHARE_LESSONS.filter((x) => x.build)) {
+  const shown = SECTIONS.flatMap(s => s.lessons.filter(l => l.build));
+  assert.deepEqual(shown.map(l => l.title), ['Remix Coin Hop']);
+  const games = SHARE_LESSONS.filter(l => l.build);
+  for (const l of games) {
     const cart = l.build();
     const h = new Harness(cart, cart.code);
     h.boot();
@@ -873,7 +868,7 @@ globalThis.cancelAnimationFrame = () => {};
     assert.ok(h.gfx.fb.some((c) => c !== h.gfx.fb[0]), `${l.id}: its picture would be one flat colour`);
     h.dispose?.();
   }
-  console.log(`✓ examples window: ${shown.length} games in ${shelves.length} groups, each with a picture`);
+  console.log(`✓ only the tutorial game appears in My Games and all ${games.length} carts render`);
 }
 
 console.log('\nall feature tests passed');

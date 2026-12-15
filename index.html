@@ -7,6 +7,11 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect x='3' y='1' width='10' height='14' rx='1' fill='%2339ad9f'/%3E%3Crect x='4' y='2' width='8' height='6' fill='%232b2a3a'/%3E%3Crect x='5' y='3' width='6' height='4' fill='%23a8e4f8'/%3E%3Crect x='5' y='10' width='3' height='1' fill='%2322212e'/%3E%3Crect x='6' y='9' width='1' height='3' fill='%2322212e'/%3E%3Crect x='10' y='10' width='2' height='2' fill='%23c23b6e'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="fonts/fonts.css">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/workspace.css">
+  <link rel="stylesheet" href="css/editors.css">
+  <link rel="stylesheet" href="css/learn.css">
+  <link rel="stylesheet" href="css/library.css">
+  <link rel="stylesheet" href="css/code.css">
   <script>
     // Apply the saved theme before anything draws (avoids a flash of the wrong colors).
     document.documentElement.dataset.theme = localStorage.getItem('retromium.theme')
@@ -18,61 +23,84 @@
     <div class="logo" aria-label="Retromium">
       <span>R</span><span>E</span><span>T</span><span>R</span><span>O</span><span>M</span><span>I</span><span>U</span><span>M</span>
     </div>
-    <nav class="tabs">
-      <button class="pixel-btn" data-tab="learn">LEARN</button>
-      <button class="pixel-btn" data-tab="code">CODE</button>
-      <button class="pixel-btn" data-tab="sprites">SPRITES</button>
-      <button class="pixel-btn" data-tab="map">MAP</button>
-      <button class="pixel-btn" data-tab="music">MUSIC</button>
-      <button class="pixel-btn" data-tab="sfx">SFX</button>
+    <nav class="tabs" aria-label="Editors">
+      <button class="pixel-btn" data-tab="learn" aria-controls="panel-learn"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="M1 3h5v1h1v9H6v-1H1zM15 3h-5v1H9v9h1v-1h5z"/></svg>LEARN</button>
+      <button class="pixel-btn" data-tab="code" aria-controls="panel-code"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="M4 3h2v2H4v2H2v2h2v2h2v2H4v-2H2V9H0V7h2V5h2zM12 3h-2v2h2v2h2v2h-2v2h-2v2h2v-2h2V9h2V7h-2V5h-2zM8 2h2v4H9v4H8v4H6v-4h1V6h1z"/></svg>CODE</button>
+      <button class="pixel-btn" data-tab="sprites" aria-controls="panel-sprites"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="M3 1h2v2H3zm8 0h2v2h-2zM5 3h6v2h3v2h2v5h-2V9h-1v4H3V9H2v3H0V7h2V5h3zM4 7v2h2V7zm6 0v2h2V7zM2 13h3v2H2zm9 0h3v2h-3z"/></svg>SPRITES</button>
+      <button class="pixel-btn" data-tab="map" aria-controls="panel-map"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="M1 4h2V3h2v10H3v1H1zm5-1h2v1h2v10H8v-1H6zm5 1h2V3h2v10h-2v1h-2z"/></svg>MAP</button>
+      <button class="pixel-btn" data-tab="music" aria-controls="panel-music"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="M5 3h4V2h5v10h-1v1h-3v-1H9v-2h1V9h2V5H9v1H7v8H6v1H3v-1H2v-2h1v-1h2z"/></svg>MUSIC</button>
+      <button class="pixel-btn" data-tab="sfx" aria-controls="panel-sfx"><svg viewBox="0 0 16 16" aria-hidden="true"><path fill-rule="evenodd" d="M1 6h2v4H1zm3-3h2v10H4zm3 2h2v6H7zm3-4h2v14h-2zm3 5h2v4h-2z"/></svg>SFX</button>
     </nav>
     <div class="prefs">
-      <button class="pixel-btn" id="btn-vim" title="Toggle Vim keybindings in the code editor">VIM</button>
       <button class="pixel-btn" id="btn-settings" title="Themes, editor colors and fonts">⚙ SETTINGS</button>
       <button class="pixel-btn" id="btn-awards" title="Achievements: badges for learning milestones">★ <span id="awards-count">0</span></button>
     </div>
+  </header>
+  <div class="project-bar">
     <div class="cart-info">
-      <label for="cart-name">CART</label>
+      <label for="cart-name">GAME</label>
       <input id="cart-name" maxlength="24" spellcheck="false">
-      <span id="save-status"></span>
+      <span id="save-status" role="status"></span>
     </div>
     <div class="cart-actions">
       <button class="pixel-btn" id="btn-history" title="Every change you've made, in every tab: click one to go back to it">HISTORY</button>
-      <button class="pixel-btn" id="btn-examples" title="Every game that comes with Retromium: click one to play it">EXAMPLES</button>
-      <button class="pixel-btn" id="btn-shelf" title="All your games, kept automatically">MY GAMES</button>
+      <button class="pixel-btn" id="btn-shelf" title="Open, back up or share games saved here">MY GAMES</button>
       <div class="menu" id="file-menu">
         <button class="pixel-btn" id="btn-file" aria-haspopup="true" aria-expanded="false">FILE ▾</button>
-        <div class="menu-list" role="menu" hidden>
-          <button role="menuitem" data-file="new">New game…</button>
-          <button role="menuitem" data-file="shelf">My games…</button>
-          <button role="menuitem" data-file="examples">Example games…</button>
-          <button role="menuitem" data-file="open">Open cart…</button>
-          <button role="menuitem" data-file="save">Save cart…</button>
-          <button role="menuitem" data-file="savePng">Save as cartridge picture (.png)…</button>
-          <button role="menuitem" data-file="share">Share link…</button>
-          <button role="menuitem" data-file="webFolder" title="The game as separate files (code, PNG sprites, map, music) you can change with other tools: unzip it and open index.html">Export as web folder (.zip)…</button>
+        <div class="menu-list" role="menu" aria-label="Game files" hidden>
+          <button role="menuitem" data-file="keep"><i aria-hidden="true">✓</i><span>Save to My Games<small>Keep this game in this browser</small></span></button>
+          <button role="menuitem" data-file="save"><i aria-hidden="true">↓</i><span>Download backup<small>One editable file with code, art and sound</small></span></button>
+          <button role="menuitem" data-file="share"><i aria-hidden="true">↗</i><span>Share game<small>Copy a link or get a playable file</small></span></button>
+          <button role="menuitem" data-file="shelf"><i aria-hidden="true">▤</i><span>My Games<small>Return to a game saved here</small></span></button>
+          <button role="menuitem" data-file="open"><i aria-hidden="true">↑</i><span>Open backup<small>Open a JSON or cartridge PNG as a new copy</small></span></button>
+          <button role="menuitem" data-file="new"><i aria-hidden="true">+</i><span>New game<small>Start fresh or pick a template</small></span></button>
+          <button role="menuitem" data-more aria-expanded="false">More formats ▾</button>
+          <button role="menuitem" data-file="savePng" hidden><i aria-hidden="true">▧</i><span>Save as cartridge picture<small>An editable backup inside a PNG</small></span></button>
+          <button role="menuitem" data-file="webFolder" hidden><i aria-hidden="true">⌘</i><span>Export as web folder<small>A ZIP of separate files for other tools</small></span></button>
         </div>
       </div>
       <button class="pixel-btn run" id="btn-publish" title="Download this game as one HTML file anyone can play: no Retromium needed">PUBLISH</button>
       <input type="file" id="file-input" accept=".json,.png,application/json,image/png" hidden>
     </div>
-  </header>
+    <button id="preview-toggle" class="pixel-btn" aria-controls="preview">PREVIEW</button>
+  </div>
 
   <main class="layout">
     <section class="workbench">
 
       <!-- ================= LEARN ================= -->
       <div class="panel" id="panel-learn" hidden>
-        <nav class="lesson-list" id="lesson-list"></nav>
+        <nav class="lesson-list" id="lesson-list" aria-label="Beginner course"></nav>
         <div class="splitter" id="split-learn" title="Drag to make the lesson list wider or narrower · double-click to reset"></div>
-        <article class="lesson" id="lesson"></article>
+        <article class="lesson" id="lesson" aria-label="Current lesson"></article>
       </div>
 
       <!-- ================= CODE ================= -->
       <div class="panel" id="panel-code" hidden>
-        <div class="code-wrap" id="code-editor"></div>
+        <div class="source">
+          <div class="source-bar">
+            <span>JavaScript</span>
+            <button class="pixel-btn" id="btn-vim" title="Toggle Vim keybindings in the code editor">VIM</button>
+            <button class="pixel-btn" id="guide-toggle" aria-controls="line-guide" aria-expanded="true">Line guide</button>
+            <button class="pixel-btn" id="reference-toggle" aria-controls="reference">Reference</button>
+            <button id="code-run" class="pixel-btn run" title="Run the game (Ctrl or Cmd + Enter)">▶ Run</button>
+          </div>
+          <nav class="code-jumps" aria-label="Jump to code">
+            <button data-jump="jump">★ Jump speed</button>
+            <button data-jump="init" title="init() runs once">Set up</button>
+            <button data-jump="update" title="update() runs 60 times a second">Update</button>
+            <button data-jump="draw" title="draw() paints the screen">Draw</button>
+          </nav>
+          <div class="code-wrap" id="code-editor"></div>
+          <section id="line-guide" aria-label="Line guide"></section>
+        </div>
         <div class="splitter" id="split-code" title="Drag to make the cheat sheet wider or narrower · double-click to reset"></div>
-        <aside class="cheatsheet">
+        <aside class="cheatsheet" id="reference" aria-label="Code reference">
+          <div class="ref-tools">
+            <input type="search" placeholder="Find a function…" aria-label="Search code reference">
+            <button type="button" aria-label="Close reference" title="Close reference">×</button>
+          </div>
+          <p role="status" hidden>No matches. Try “draw” or “sound”.</p>
           <h3>GAME LOOP</h3>
           <p><code>init()</code> once at start<br><code>update()</code> 60× a second<br><code>draw()</code> after each update</p>
 
@@ -150,6 +178,7 @@
           <h3>COLORS</h3>
           <div class="color-ref" id="color-ref"></div>
 
+          <h3>KEYBOARD</h3>
           <p class="dim">Ctrl/Cmd+Enter run · Esc stop · Ctrl/Cmd+S save<br>Vim: <code>:w</code> save · <code>:run</code> run</p>
         </aside>
       </div>
@@ -158,6 +187,7 @@
       <div class="panel" id="panel-sprites" hidden>
         <div class="col">
           <div class="panel-title">SPRITE <span id="spr-num"></span></div>
+          <div class="context" id="spr-tip"></div>
           <canvas id="spr-canvas" class="pixelated framed" width="256" height="256"></canvas>
           <div class="color-slots" id="spr-colors"></div>
           <div class="tool-groups" id="spr-tools">
@@ -169,16 +199,16 @@
             </div>
             <div class="tool-group">
               <span class="tool-label">DRAW</span>
-              <button class="pixel-btn small" data-tool="pen" title="Pen: draw pixels one at a time (P)">PEN</button>
-              <button class="pixel-btn small" data-tool="line" title="Line: drag to draw a straight line (L)">LINE</button>
-              <button class="pixel-btn small" data-tool="rect" title="Box: drag to draw a rectangle (R)">BOX</button>
-              <button class="pixel-btn small" data-tool="fill" title="Fill: pour paint into an area of one color (F)">FILL</button>
+              <button class="pixel-btn small" data-tool="pen" title="Pen: draw pixels one at a time (P)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 14l3-1 9-9-2-2-9 9zM9 5l2 2"/></svg>Pen</button>
+              <button class="pixel-btn small" data-tool="line" title="Line: drag to draw a straight line (L)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 14 14 2M1 12h3v3H1zM12 1h3v3h-3z"/></svg>Line</button>
+              <button class="pixel-btn small" data-tool="rect" title="Box: drag to draw a rectangle (R)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12v10H2z"/></svg>Box</button>
+              <button class="pixel-btn small" data-tool="fill" title="Fill: pour paint into an area of one color (F)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 9l6-6 6 6H2l5 5 5-5M3 1l6 6M14 11v3"/></svg>Fill</button>
             </div>
             <div class="tool-group">
-              <span class="tool-label">CHANGE</span>
-              <button class="pixel-btn small" data-act="flipx" title="Mirror left and right, like turning to face the other way (H)">MIRROR</button>
-              <button class="pixel-btn small" data-act="flipy" title="Mirror top and bottom: upside down (V)">UPSIDE DOWN</button>
-              <button class="pixel-btn small" data-act="rotate" title="Turn a quarter turn clockwise">TURN</button>
+              <span class="tool-label">Transform</span>
+              <button class="pixel-btn small" data-act="flipx" title="Mirror left and right, like turning to face the other way (H)">Mirror</button>
+              <button class="pixel-btn small" data-act="flipy" title="Mirror top and bottom: upside down (V)">Flip vertical</button>
+              <button class="pixel-btn small" data-act="rotate" title="Turn a quarter turn clockwise">Rotate</button>
             </div>
             <div class="tool-group">
               <span class="tool-label">MOVE</span>
@@ -196,9 +226,9 @@
               <button class="pixel-btn small danger" data-act="clear" title="Erase this sprite. Changed your mind? UNDO brings it back.">CLEAR</button>
             </div>
           </div>
-          <p class="hint">Left click draws · right click erases · keys 1-4 pick a color.</p>
+          <p class="hint">Right-click to erase. Alt-click to pick a color.</p>
           <details class="fold">
-            <summary>FLAGS <span class="fold-note">for your code, e.g. "this tile is a wall"</span></summary>
+            <summary>FLAGS <span class="fold-note">Mark properties like walls</span></summary>
             <div class="flags" id="spr-flags"></div>
             <p class="hint">Flags are 8 on/off switches on each sprite. They don't change how it looks. Your code asks about them: <code>fget(n, 0)</code> is true if flag 0 is on.</p>
           </details>
@@ -206,7 +236,10 @@
         <div class="col">
           <div class="panel-title">SHEET <span id="spr-sheet-num" class="status" title="The sheet you're drawing on. Change it under MORE SHEETS."></span></div>
           <canvas id="sheet-canvas" class="pixelated framed" width="384" height="384"></canvas>
-          <p class="hint">Click a sprite to draw it. In code, draw sprite n with <code>spr(n, x, y)</code>.</p>
+          <p class="hint">Choose a sprite above to edit it.
+          </p>
+          <div class="asset-sample"><canvas class="pixelated" width="64" height="64" id="spr-sample" aria-label="Sprite preview"></canvas>
+            <div>Draw in your game<code id="spr-call"></code></div></div>
           <details class="fold">
             <summary>MORE SHEETS <span class="fold-note">for big games: new tiles for each area</span></summary>
             <div class="sheet-btns" id="spr-sheets"></div>
@@ -232,8 +265,9 @@
           <div class="panel-title">PALETTES</div>
           <div id="palettes" class="palettes"></div>
           <div class="panel-title small">ALL COLORS</div>
+          <div class="context" id="palette-tip"></div>
           <div id="master" class="master"></div>
-          <p class="hint">Each sprite uses one palette: a set of 4 colors. Click a row to use it for this sprite.<br>To change a color: click it in the row, then click a new one in ALL COLORS.</p>
+          <p class="hint">Choose a palette row to assign it. Changing a color affects every sprite using that palette.</p>
         </div>
       </div>
 
@@ -241,21 +275,26 @@
       <div class="panel" id="panel-map" hidden>
         <div class="col">
           <div class="panel-title">MAP <span id="map-status" class="status"></span></div>
-          <div class="tool-row wide" id="map-tools">
-            <button class="pixel-btn small" data-tool="pen" title="Pen: paint the brush (P)">PEN</button>
-            <button class="pixel-btn small" data-tool="rect" title="Rectangle: drag to fill an area (R)">RECT</button>
-            <button class="pixel-btn small" data-tool="fill" title="Fill: flood a connected area (F)">FILL</button>
-            <button class="pixel-btn small" data-tool="swap" title="Swap: click a tile to change EVERY copy of it on the map to the brush (W)">SWAP</button>
-            <button class="pixel-btn small" data-act="random" title="Random: drag across several tiles on the sheet, and each painted cell gets one of them at random. Great for natural-looking grass, stones and flowers (M)">RANDOM</button>
-            <button class="pixel-btn small" data-tool="select" title="Select a region to copy, cut or delete (S)">SELECT</button>
-            <button class="pixel-btn small" data-act="copy" title="Copy the selection as a stamp (Ctrl+C)">COPY</button>
-            <button class="pixel-btn small" data-act="cut" title="Cut the selection (Ctrl+X)">CUT</button>
-            <button class="pixel-btn small" data-act="delete" title="Erase the selection (Delete)">DEL</button>
-            <button class="pixel-btn small" data-act="undo" title="Undo (Ctrl+Z)">UNDO</button>
-            <button class="pixel-btn small" data-act="redo" title="Redo (Ctrl+Shift+Z)">REDO</button>
-            <span class="tool-label">SHOW</span>
-            <button class="pixel-btn small" data-act="flags" title="Show each tile's sprite flags as colored stripes (G)">FLAGS</button>
-            <button class="pixel-btn small" data-act="screens" title="Show screen borders and screen numbers">SCREENS</button>
+          <div id="map-tools">
+            <div class="tool-group" role="group" aria-label="Map tools">
+              <button class="pixel-btn small" data-tool="pen" title="Pen: paint the brush (P)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 14l3-1 9-9-2-2-9 9zM9 5l2 2"/></svg>Pen</button>
+              <button class="pixel-btn small" data-tool="rect" title="Rectangle: drag to fill an area (R)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h12v10H2z"/></svg>Rect</button>
+              <button class="pixel-btn small" data-tool="fill" title="Fill: flood a connected area (F)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 9l6-6 6 6H2l5 5 5-5M3 1l6 6M14 11v3"/></svg>Fill</button>
+              <button class="pixel-btn small" data-tool="swap" title="Swap: click a tile to change EVERY copy of it on the map to the brush (W)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 5h13l-3-3M15 11H2l3 3"/></svg>Swap</button>
+              <button class="pixel-btn small" data-act="random" title="Random: drag across several tiles on the sheet, and each painted cell gets one of them at random. Great for natural-looking grass, stones and flowers (M)">Random</button>
+              <button class="pixel-btn small" data-tool="select" title="Select a region to copy, cut or delete (S)"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6V2h4m4 0h4v4m0 4v4h-4m-4 0H2v-4"/></svg>Select</button>
+              <button class="pixel-btn small" data-tool="pan" title="Drag to move around the map"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h12M8 2v12M5 5l3-3 3 3M5 11l3 3 3-3M5 5 2 8l3 3M11 5l3 3-3 3"/></svg>Pan</button>
+            </div>
+            <div class="tool-group">
+              <button class="pixel-btn small" data-act="copy" title="Copy the selection as a stamp (Ctrl+C)">COPY</button>
+              <button class="pixel-btn small" data-act="cut" title="Cut the selection (Ctrl+X)">CUT</button>
+              <button class="pixel-btn small" data-act="delete" title="Erase the selection (Delete)">Delete</button>
+              <button class="pixel-btn small" data-act="undo" title="Undo (Ctrl+Z)">UNDO</button>
+              <button class="pixel-btn small" data-act="redo" title="Redo (Ctrl+Shift+Z)">REDO</button>
+              <span class="tool-label">Show</span>
+              <button class="pixel-btn small" data-act="flags" title="Show each tile's sprite flags as colored stripes (G)">FLAGS</button>
+              <button class="pixel-btn small" data-act="screens" title="Show screen borders and screen numbers">SCREENS</button>
+            </div>
           </div>
           <div class="layer-row" id="map-layers">
             <span class="tool-label">LAYER</span>
@@ -263,17 +302,20 @@
             <button class="pixel-btn small" data-layer="top" title="Paint the top layer: things in front of the player, like treetops and roofs (L switches)">TOP</button>
             <span class="layer-hint" id="map-layer-hint"></span>
           </div>
+          <div id="map-tip" class="context"></div>
           <canvas id="map-canvas" class="pixelated framed" width="640" height="384"></canvas>
-          <p class="hint">Left click paints · right click erases · Alt+click picks a tile · drag across the sheet for a multi-tile stamp · SELECT then COPY to stamp part of the map · Esc = single tile · wheel or arrows scroll (Shift = faster) · dashed lines = one screen (20×18 tiles)</p>
+          <p class="hint">Pan with the wheel or arrow keys. Hold Shift to move faster. Dashed lines mark a game screen.</p>
         </div>
         <div class="col">
           <div class="panel-title">TILE <span id="map-tile"></span></div>
+          <div class="asset-sample"><canvas id="brush-sample" class="pixelated" width="48" height="48" aria-label="Selected map brush"></canvas>
+            <div>Pick a tile below or drag across several to make a stamp.</div></div>
           <canvas id="map-sheet" class="pixelated framed" width="256" height="256"></canvas>
           <p class="hint sheet-note" id="map-sheet-note" hidden>These are the tiles of <b>sheet <span data-out="bank"></span></b>, so the map shows them too. In a game, it looks like this after <code data-out="call"></code>. <button class="pixel-btn small" data-act="sheet0" title="Show sheet 0, the one every game starts with">BACK TO SHEET 0</button></p>
-          <p class="hint">Tiles use their sprite's palette.<br>In code: <code>map()</code>, <code>maptop()</code>, <code>mget(x,y)</code>, <code>mset(x,y,n)</code>.</p>
+          <p class="hint">Alt-click the map to pick a tile. Esc resets the stamp.</p>
           <div class="panel-title small">SCREEN PREVIEW</div>
           <canvas id="map-preview" class="pixelated framed" width="160" height="144" title="What the player sees: one screen (20×18 tiles) around the mouse, at the console's real size"></canvas>
-          <p class="hint">One screen around the mouse, as the player sees it. <span id="map-preview-info"></span></p>
+          <p class="hint"><span id="map-preview-info"></span></p>
         </div>
       </div>
       <!-- ================= MUSIC ================= -->
@@ -284,7 +326,13 @@
     <div class="splitter" id="split-main" title="Drag to make the game screen bigger or smaller · double-click to reset"></div>
 
     <!-- ================= THE HANDHELD ================= -->
-    <aside class="device-area">
+    <aside class="device-area" id="preview" aria-label="Game preview">
+      <div class="device-bar">
+        <button class="pixel-btn run" id="btn-run" title="Run (Ctrl/Cmd+Enter)">▶ RUN</button>
+        <button class="pixel-btn" id="btn-stop" disabled title="Stop (Esc)">■ STOP</button>
+        <button class="pixel-btn" id="btn-live" title="LIVE: change code, sprites, the map or sounds while the game runs, and see it straight away. The game keeps going: press RUN to start it fresh.">LIVE</button>
+        <button class="pixel-btn" id="btn-fullscreen" title="Play fullscreen (Esc to exit)">⛶ FULL</button>
+      </div>
       <div class="device">
         <div class="bezel">
           <div class="bezel-top"><span class="led"></span><span>8-BIT COLOR DISPLAY</span></div>
@@ -314,14 +362,10 @@
         <div class="speaker"><span></span><span></span><span></span><span></span><span></span><span></span></div>
       </div>
 
-      <div class="device-bar">
-        <button class="pixel-btn run" id="btn-run" title="Run (Ctrl/Cmd+Enter)">▶ RUN</button>
-        <button class="pixel-btn" id="btn-stop" title="Stop (Esc)">■ STOP</button>
-        <button class="pixel-btn" id="btn-live" title="LIVE: change code, sprites, the map or sounds while the game runs, and see it straight away. The game keeps going: press RUN to start it fresh.">⚡ LIVE</button>
-        <button class="pixel-btn" id="btn-fullscreen" title="Play fullscreen (Esc to exit)">⛶ FULL</button>
+      <div class="extras">
         <label class="volume">VOL <input type="range" id="volume" min="0" max="1" step="0.05" value="0.5"></label>
         <span class="pad-status" id="pad-status" title="Plug in or press a button on a gamepad to connect it">🎮 NO PAD</span>
-        <button class="pixel-btn" id="btn-debug" title="Debugger: pause, step frames, watch variables, see hitboxes">🐞 DEBUG</button>
+        <button class="pixel-btn" id="btn-debug" title="Debugger: pause, step frames, watch variables, see hitboxes">DEBUG</button>
       </div>
       <div class="debug-panel" id="debug-panel" hidden>
         <div class="debug-bar">
@@ -334,7 +378,7 @@
         <p class="hint">Call <code>watch("name", value)</code> in update() to list a value here, and <code>hitbox(x, y, w, h)</code> to outline a collision box.</p>
       </div>
       <div class="shell-picker" id="shell-picker">SHELL</div>
-      <div class="log" id="log"></div>
+      <div class="log" id="log" aria-label="Console output"></div>
     </aside>
   </main>
 

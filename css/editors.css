@@ -1,0 +1,243 @@
+/* The creative editors share controls, type and panel edges. Leave canvas
+   dimensions to the editors so a screen pixel still maps to the same cell. */
+:is(#panel-map,#panel-sprites,#panel-sfx,#panel-music) {
+  --paper: color-mix(in srgb, var(--panel) 94%, var(--bg));
+  --muted: color-mix(in srgb, var(--ink) 32%, var(--dim));
+  --label: 12px/1.4 var(--caption);
+  --key: 600 12px/1.25 var(--caption);
+}
+:is(#panel-map,#panel-sprites,#panel-sfx,#panel-music) .pixel-btn.small,
+.daw-btn {
+  background: var(--panel-2);
+  color: var(--ink);
+  border: 1px solid var(--edge);
+  border-radius: 5px;
+  box-shadow: 0 2px 0 var(--line);
+  font: var(--key);
+  font-size-adjust: none;
+  padding: 6px 9px;
+
+}
+:is(#panel-map,#panel-sprites,#panel-sfx,#panel-music) .pixel-btn.small:not(:disabled):hover,
+.daw-btn:not(:disabled):hover { background: var(--panel-3); border-color: var(--dim); }
+:root :is(#panel-map,#panel-sprites,#panel-sfx,#panel-music) .pixel-btn.small.active,
+.daw-btn.on {
+  background: var(--accent);
+  border-color: transparent;
+  color: #17121e;
+}
+:root #panel-sfx .pixel-btn.run, .daw-btn.play { background: #91e49a; color: #112b21; }
+:root #panel-sfx .pixel-btn.run:hover:not(:disabled), .daw-btn.play:hover { background: #b5ffba; }
+:root .daw-btn.play.on { background: #91e49a; box-shadow: inset 0 0 0 2px #286946; }
+.daw-btn:disabled { opacity: .48; cursor: default; }
+:is(#panel-map,#panel-sprites,#panel-sfx,#panel-music) :is(.hint,.layer-hint,.fold-note,.status,.context,.music-label,.tool-label,.music-check,.pad-status,.music-value,.dim) {
+  font: var(--label);
+  font-size-adjust: none;
+  line-height: 1.5;
+  color: var(--muted);
+}
+:is(#panel-map,#panel-sprites,#panel-sfx,#panel-music) .panel-title {
+  font-size: 10px;
+  line-height: 1.6;
+}
+:is(#panel-map,#panel-sprites,#panel-sfx,#panel-music) .panel-title.small { font-size: 9px; }
+:is(#panel-map,#panel-sprites,#panel-sfx,#panel-music) :is(.music-value,.context) { color: var(--ink); }
+:is(#panel-map,#panel-sprites,#panel-sfx,#panel-music) .framed { border-radius: 4px; }
+:is(#panel-map,#panel-sprites,#panel-sfx) code { font: var(--label); }
+:is(#panel-map,#panel-sprites) .context { min-height: 18px; }
+:is(#panel-map,#panel-sprites) > .col, .fx-bank,.fx-presets,.fx-timing,.sfx-main > .music-bar:first-child {
+  background: var(--paper);
+  border-radius: 9px;
+  border: 1px solid var(--edge);
+  padding: 13px;
+}
+#panel-map, #panel-sprites { gap: 12px; align-items: flex-start; }
+:is(#panel-map,#panel-sprites) > .col { width: min(100%, 284px); gap: 10px; }
+#panel-sprites > .col:nth-child(2) { width: min(412px, 100cqw - 566px); }
+#panel-sprites > .col.narrow { width: 246px; }
+#panel-map > .col:first-child { width: min(668px, 100cqw - 304px); }
+#panel-map > .col:first-child .hint { max-width: none; }
+#panel-map .layer-row { margin: 0; gap: 7px; }
+#map-tools, #spr-tools { display: grid; gap: 8px; }
+#map-tools .tool-group, #spr-tools .tool-group { gap: 5px; }
+#map-tools .tool-group + .tool-group { border-top: 1px solid var(--edge); padding-top: 8px; }
+#map-tools .tool-label { width: auto; margin-left: auto; }
+#spr-tools .tool-group .tool-label { width: 100%; font-size: 11px; }
+#panel-map:has([data-tool=pan].active) #map-canvas { cursor: grab; }
+#spr-tools .tool-group .pixel-btn { flex: auto; padding: 6px; }
+#spr-tools .tool-group:last-child { display: grid; grid-template-columns: repeat(6, 1fr); }
+#spr-tools .tool-group:last-child .tool-label { display: none; }
+#spr-tools .tool-group:last-child button { grid-column: span 2; }
+#spr-tools .tool-group:last-child :is([data-act=undo],[data-act=redo]) { grid-column: span 3; }
+#spr-tools .tool-group:last-child { border-top: 1px solid var(--edge); padding-top: 10px; }
+#spr-tools [data-act=clear], #panel-sfx [data-act=clear], #map-tools [data-act=delete] { color: var(--danger); }
+#spr-tools .tool-group:nth-child(4) .tool-label { width: 46px; }
+#spr-tools .tool-group:nth-child(4) button { font: 17px/1 system-ui; }
+#spr-canvas, #sheet-canvas, #map-sheet, #map-canvas { touch-action: none; }
+#spr-canvas,#map-sheet,#map-preview { max-width: 100%; height: auto; }
+#spr-colors { gap: 8px; }
+#spr-colors button { flex: 1; border-radius: 4px; }
+#spr-colors span {
+  color: white;
+  background: #161428c9;
+  border-radius: 3px;
+  padding: 1px 4px;
+  font: 11px var(--caption);
+}
+#panel-sprites .pal-row { border-radius: 5px; padding: 4px; gap: 5px; }
+#panel-sprites .pal-row.active { background: var(--wash); }
+#panel-sprites .pal-swatch, #panel-sprites .master-swatch {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  border: 1px solid #0005;
+  border-radius: 3px;
+}
+#panel-sprites .selected { outline: 2px solid var(--ink); outline-offset: 1px; }
+#panel-sprites .master { gap: 5px; }
+#panel-sprites details.fold { margin: 0; border-top: 1px solid var(--edge); padding-top: 8px; }
+#panel-sprites details summary { font: var(--key); line-height: 1.6; }
+#panel-sprites .fold-note { display: block; margin-left: 0; }
+#panel-sprites .sheet-btns { flex-wrap: wrap; }
+.asset-sample {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font: var(--label);
+  color: var(--muted);
+}
+.asset-sample canvas {
+  flex: none;
+  border-radius: 4px;
+  background: repeating-conic-gradient(#1b1828 0 25%, #2c2642 0 50%) 0 0 / 16px 16px;
+}
+.asset-sample code { display: block; margin-top: 4px; }
+#panel-map #map-tip { color: var(--accent-2); }
+#panel-map .status { margin-left: 10px; }
+#panel-map .layer-hint { margin-left: 0; }
+#panel-map .tool-group .pixel-btn { padding-inline: 8px; }
+#panel-map #map-preview { width: 100%; }
+
+/* Music transport, arrangement and piano roll */
+#panel-music { gap: 12px; }
+.daw-btn { width: auto; min-width: 34px; height: 34px; }
+.daw-group { gap: 6px; }
+.daw-transport { gap: 10px; }
+.daw-transport .music-spacer { flex: 1 0 0; }
+.daw-lcd { gap: 14px; padding: 5px 12px; border: 1px solid var(--edge); }
+.lcd-cap { font: 10px var(--caption); color: #90ceab; }
+.lcd-big { font-size: 11px; }
+#panel-music .track-name {
+  padding: 0;
+  background: none;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+  font: var(--key);
+}
+.track-head.active { background: color-mix(in srgb, var(--track) 22%, var(--panel)); }
+.track-head:hover { background: var(--panel-3); }
+.track-btn { border: 1px solid var(--edge); border-radius: 4px; width: 23px; height: 21px; font: var(--key); }
+.daw-region-bar { padding-block: 3px; }
+.daw-region-bar .music-label { margin: 0; }
+.daw-select, .music-input { font: var(--label); padding: 5px 6px; border-radius: 4px; border: 1px solid var(--edge); }
+.daw-view, .seg { gap: 4px; }
+.note-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font: var(--label); color: var(--muted); }
+.note-tools strong { color: var(--track); }
+.note-tools span { flex: 1 1 180px; }
+.roll, .daw-arrange { border: 1px solid var(--edge); border-radius: 6px; overflow: hidden; }
+.roll-vel-label { font: 11px var(--caption); }
+#panel-music .insp-section { gap: 9px; }
+#panel-music .insp-section .pixel-btn.small { padding: 5px 7px; }
+#panel-music .music-range { accent-color: var(--accent); }
+#panel-music .music-bar { gap: 6px; }
+#panel-music .wave-canvas { max-width: 100%; }
+#panel-music.daw { overflow: auto; }
+
+/* Effects bank and two aligned 32-step drawing surfaces */
+#panel-sfx { justify-content: safe center; gap: 14px; }
+.fx-bank { display: flex; flex-direction: column; flex: none; gap: 10px; }
+.fx-bank .sfx-list { gap: 5px; grid-template-columns: repeat(2, 50px); }
+.fx-bank .sfx-slot { min-height: 32px; border-color: var(--edge); font: var(--key); }
+.fx-bank .sfx-slot:hover { border-color: var(--accent-2); }
+.fx-bank .sfx-slot.used::after { color: var(--good); }
+#panel-sfx .sfx-main { max-width: 890px; gap: 13px; padding: 0 3px; }
+#panel-sfx .fx-timing { background: none; padding: 0; border: none; gap: 14px; }
+.fx-timing label { font: var(--label); display: flex; align-items: center; gap: 6px; }
+.fx-timing strong { font: var(--key); color: var(--accent-2); }
+#panel-sfx .music-label { margin-left: 0; }
+#panel-sfx .sfx-canvas { display: block; width: 100%; height: clamp(160px, 29vh, 310px); }
+#panel-sfx .fx-volume canvas { height: clamp(72px, 11vh, 125px); }
+#panel-sfx .panel-title.small { margin: 0; line-height: 20px; }
+#panel-sfx .dim { padding-left: 8px; }
+.fx-ruler { display: grid; grid-template-columns: repeat(8, 1fr); color: var(--dim); font: 11px/1.7 var(--caption); }
+#panel-sfx .hint { max-width: none; }
+.fx-presets .music-bar { margin-top: 9px; gap: 6px; }
+#panel-sfx .fx-presets .pixel-btn { padding: 6px 8px; }
+.fx-presets .panel-title { display: inline; margin-right: 10px; }
+#panel-sfx .fx-presets .hint { margin-left: 8px; }
+#panel-sfx .fx-presets [data-act=apply] { margin-left: auto; }
+@container (max-width: 850px) {
+  #panel-sprites,#panel-map { flex-wrap: wrap; align-content: flex-start; }
+  #panel-sprites > .col:nth-child(2) { width: min(412px, 100%); }
+  #panel-map > .col:first-child { width: min(668px, 100%); }
+  .daw-transport .music-spacer { display: none; }
+  #panel-music .daw-inspector { width: 245px; }
+}
+@container (max-width: 700px) {
+  #panel-sfx { flex-direction: column; }
+  #panel-sfx .sfx-main { flex: none; overflow: visible; }
+  .fx-bank { padding: 8px; }
+  .fx-bank .sfx-list { grid-template-columns: repeat(8, 1fr); max-height: none; }
+  .fx-bank .hint { display: none; }
+  #panel-music .daw-body { flex-direction: column; flex: none; }
+  #panel-music .daw-inspector { width: 100%; overflow: visible; }
+  #panel-music .daw-center { flex: none; min-height: 640px; }
+  .daw-heads { width: 150px; }
+  .note-tools span { flex-basis: 100%; order: 3; }
+  .daw-view { margin: 0; }
+}
+
+/* Group drawing tools by their icons and leave more room for the canvas. */
+:is(#map-tools, #spr-tools) [data-tool] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+:is(#map-tools, #spr-tools) svg {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+#spr-tools .tool-group:first-child .tool-label { width: 42px; }
+#spr-tools .tool-group:nth-child(2) .tool-label,
+#spr-tools .tool-group:nth-child(3) .tool-label { display: none; }
+#spr-tools .tool-group [data-tool] { padding-inline: 4px; }
+#panel-sprites > .col:first-child { gap: 8px; }
+#panel-sprites #spr-tools { margin: 0; }
+#panel-sprites #spr-tools .tool-group { gap: 4px; }
+#panel-map .tool-group:first-child button { flex: auto; padding-inline: 6px; }
+#map-tools .tool-group:first-child [data-act=random] { order: 1; }
+#panel-map:has([data-tool=pan].active) #map-canvas:active { cursor: grabbing; }
+#panel-music .daw-region-bar .music-label { white-space: nowrap; }
+#panel-music .track-name { white-space: nowrap; }
+#panel-music .note-tools strong { white-space: nowrap; }
+#panel-music .daw-editor { min-height: 210px; }
+#panel-music .daw-body { min-height: 550px; }
+#panel-music .daw-center { min-height: 550px; }
+#panel-sfx .fx-bank .sfx-slot.active { color: var(--accent); border-color: var(--accent); }
+#panel-sfx .fx-bank .sfx-slot.used::after { margin-left: 4px; }
+#panel-sfx .fx-presets [data-act=apply] { min-width: 100px; }
+:root[data-theme=light] #panel-music :is(.track-name, .note-tools strong, [data-out=trackTitle]) { color: var(--ink) !important; }
+:root[data-theme=light] #panel-sfx .sfx-slot.active { color: #78440a; }
+@container (max-width: 700px) {
+  #panel-map #map-tools .tool-group .tool-label { display: none; }
+  #panel-map #map-tools .tool-group:not(:first-child) button { flex: auto; }
+  #panel-sfx .fx-bank { gap: 6px; }
+  #panel-sfx .fx-bank .sfx-slot { min-height: 28px; padding: 4px 0; }
+}

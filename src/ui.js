@@ -30,7 +30,7 @@ export function dialog({ title, body = '', confirm = 'OK', cancel = 'CANCEL', ca
     };
     const onKey = (e) => {
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(false); }
-      if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); close(true); }
+      if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); close(e.target.dataset.r !== '0'); }
     };
     wrap.addEventListener('click', (e) => {
       const r = e.target.closest('[data-r]')?.dataset.r;
@@ -97,6 +97,7 @@ export function toast(text, kind = 'info') {
   if (!host) {
     host = document.createElement('div');
     host.className = 'toasts';
+    host.setAttribute('role', 'status');
     document.body.append(host);
   }
   const el = document.createElement('div');

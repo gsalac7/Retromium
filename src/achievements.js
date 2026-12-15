@@ -16,7 +16,7 @@ export const ACHIEVEMENTS = [
   { id: 'first-edit', icon: '✎', title: 'Hello, code', how: 'Change some code in the CODE tab and run it.' },
   { id: 'first-example', icon: '⌨', title: 'Tinkerer', how: 'Run an example from a LEARN lesson.' },
   { id: 'first-challenge', icon: '★', title: 'Challenge accepted', how: 'Solve a challenge in LEARN.' },
-  { id: 'all-challenges', icon: '✪', title: 'Star student', how: 'Solve every challenge in BASICS.' },
+  { id: 'all-challenges', icon: '✪', title: 'Star student', how: 'Solve all seven practice challenges.' },
   { id: 'build-along', icon: '⚒', title: 'Built it myself', how: 'Finish a BUILD ALONG project.' },
   // debugging
   { id: 'bug-fixed', icon: '🐞', title: 'Bug squasher', how: 'Fix a crash: run a cart again after it crashed, and have it work.' },
@@ -27,12 +27,12 @@ export const ACHIEVEMENTS = [
   { id: 'first-sfx', icon: '♪', title: 'Sound maker', how: 'Change a sound effect in the SFX tab.' },
   { id: 'first-song', icon: '♫', title: 'Composer', how: 'Add notes to a song in the MUSIC tab.' },
   // games
-  { id: 'tutorial-cart', icon: '⎙', title: 'Cart collector', how: 'Load a tutorial or demo game from LEARN.' },
-  { id: 'five-carts', icon: '⧉', title: 'Game library', how: 'Load 5 different games from LEARN.' },
+  { id: 'tutorial-cart', icon: '⎙', title: 'Cart collector', how: 'Load Coin Hop from Learn or My Games.' },
+  { id: 'five-carts', icon: '⧉', title: 'Game library', how: 'Save five different projects in My Games.' },
   { id: 'saved-progress', icon: '💾', title: 'Save point', how: 'Run a game that uses save() to remember something.' },
   // sharing
-  { id: 'saved-cart', icon: '⬇', title: 'Backed up', how: 'Save a cart to a file (FILE → Save cart, or as a picture).' },
-  { id: 'shared', icon: '🔗', title: 'Show and tell', how: 'Make a share link for your game.' },
+  { id: 'saved-cart', icon: '⬇', title: 'Backed up', how: 'Choose File → Download backup to keep an editable file.' },
+  { id: 'shared', icon: '🔗', title: 'Show and tell', how: 'Choose File → Share game and copy the link.' },
   { id: 'published', icon: '🚀', title: 'Shipped it', how: 'PUBLISH a game as its own web page.' },
 ];
 

@@ -1,171 +1,193 @@
-// The lessons shown in the LEARN tab, in order.
-
-import { demoCart } from '../demo-cart.js';
-import { lesson as shmup } from './shmup.js';
-import { lesson as platformer } from './platformer.js';
-import { lesson as adventure } from './adventure.js';
-import { lesson as rpg } from './rpg.js';
-import { lesson as bricklight } from './bricklight.js';
-import { lesson as tetrabyte } from './tetrabyte.js';
-import { lesson as runner } from './neon-runner.js';
-import { lesson as burrow } from './burrow.js';
-import { lesson as lanternVale } from './lantern-vale.js';
-import { lesson as starwell } from './starwell/index.js';
-import { lesson as mrHat } from './mr-hat/index.js';
-import { BASICS } from './basics.js';
-import { ART_SOUND } from './art-sound.js';
-import { TIPS } from './tips.js';
-import { UNDER_THE_HOOD } from './under-the-hood.js';
+// The beginner course. Keep lesson IDs stable so returning learners retain
+// their challenge solutions and their place in the build-along.
+import { CHALLENGES } from './challenges.js';
 import { BUILD_ALONG } from './build-along.js';
+import { demoCart } from '../demo-cart.js';
 
-const gettingStarted = {
-  id: 'start',
-  title: 'Coin Hop',
-  genre: 'Getting started',
-  level: 'First steps',
-  summary: 'How a Retromium game works: init, update, draw, sprites, map, sound.',
-  build: demoCart,
-  doc: [
-    ['h1', 'Welcome to Retromium'],
-    ['p', 'Retromium is a <b>fantasy console</b>: a pretend handheld from the early 90s, with strict limits just like the real ones. A 160×144 screen, 32 colors, 8×8 sprites and a 4-channel sound chip. The limits are the point: they keep games small enough to finish and give them a recognisable look.'],
-    ['p', 'Everything a game needs lives in one <b>cart</b>: its code, sprites, map and palettes. Your cart saves itself as you work, and every game you make is kept in <b>MY GAMES</b>. <b>FILE → New game</b> starts a new one from a small working template. Use <b>FILE → Save cart</b> to keep a copy somewhere else, and <b>PUBLISH</b> to turn it into a game anyone can play.'],
+function practice(id, title, summary, doc) {
+  return {
+    id, title, summary, genre: 'Practice',
+    doc: [['h1', title], ['p', summary], ...doc, ['h2', 'Your turn'],
+      ...CHALLENGES[id].map(challenge => ['challenge', challenge])],
+  };
+}
 
-    ['h2', 'The three special functions'],
-    ['code', `function init()   { /* runs once when the cart starts */ }
-function update() { /* runs 60 times a second: game logic */ }
-function draw()   { /* runs after update: draw the screen */ }`],
-    ['p', 'This is the <b>game loop</b>. Every game you\'ve ever played does this: read input, update the world a tiny bit, draw it, repeat. Retromium calls <code>update()</code> exactly 60 times per second on every computer, so your game always runs at the same speed.'],
-
-    ['h2', 'Drawing'],
-    ['p', 'The screen is 160 pixels wide and 144 tall. <code>(0, 0)</code> is the top-left corner; x grows to the right, <b>y grows downward</b>. Colors are numbers 0-31 (see the COLORS chart in the cheat sheet).'],
-    ['code', `cls(0);                    // clear to black
-rectfill(10, 10, 40, 20, 8); // a red box
-circfill(80, 72, 12, 12);    // a yellow circle
-print("HELLO", 60, 100, 5);  // white text`],
-    ['p', 'Things drawn later appear <b>on top</b>, so draw the background first and the HUD last.'],
-
-    ['h2', 'Sprites and palettes'],
-    ['p', 'Open the SPRITES tab. A sprite is an 8×8 grid of numbers 0-3. Color 0 is see-through, and 1-3 come from the sprite\'s <b>palette</b>. There are 8 palettes, each 4 colors picked from the 32. Change a palette and every sprite using it changes color.'],
-    ['p', 'Draw sprite number <code>n</code> with <code>spr(n, x, y)</code>. Flip it with <code>spr(n, x, y, { flipX: true })</code>.'],
-    ['p', 'Bigger things are made of several sprites side by side. Coin Hop\'s hero is 16×16: four sprites in a 2×2 block, drawn in one go with <code>spr(32, x, y, { w: 2, h: 2 })</code>. Its run, jump and fall pictures sit in a row on the sheet, and <code>anim()</code> flips through the run ones.'],
-
-    ['h2', 'The map and flags'],
-    ['p', 'The MAP tab is a 128×64 grid of sprite numbers, which is perfect for levels. <code>map()</code> draws it, <code>mget(x, y)</code> reads a tile and <code>mset(x, y, n)</code> changes one. Each sprite also has 8 <b>flags</b> (the colored buttons under the sprite editor). Coin Hop uses flag 0 for "solid" and flag 1 for "coin", and checks them with <code>fget(n, flag)</code>.'],
-
-    ['h2', 'Moves, and levels that teach them'],
-    ['p', 'Coin Hop\'s hero has four moves: a <b>jump</b>, a <b>double jump</b> (press Z again in the air), a <b>ground pound</b> (press DOWN in the air) and a <b>bounce</b> (press Z just as you land, and you fly higher than a jump; after a ground pound, much higher). Each move is a few lines in <code>update()</code> and a number at the top of the code, like <code>DOUBLE_JUMP</code> or <code>POUND_BOUNCE</code>.'],
-    ['p', 'Each move has its own animation: a four-picture somersault, a flip into the ground pound with flickering speed lines, a squash when it lands, and sparks under a bounce. <code>anim()</code> runs on a clock that never stops, so it suits loops like running. A move that must start at its first picture keeps its own timer instead, like <code>SPIN[flr(p.spinT / 4)]</code>: a new picture every 4 frames, counted from the moment you pressed the button.'],
-    ['p', 'How high does a jump go? Gravity takes <code>GRAVITY</code> off the speed every frame, so a jump that starts at speed <code>v</code> rises about <code>v × v ÷ (2 × GRAVITY)</code> pixels: 3.8 × 3.8 ÷ 0.4 ≈ 36, about 4 tiles. Knowing that, a level designer can place a ledge that a jump just can\'t reach, but a bounce can.'],
-    ['p', 'The six levels get harder one step at a time, and each one shows a new move somewhere safe before it asks for it over a pit. Coins often trace the path of the jump you need. That\'s how many great games teach without a single word of instructions.'],
-    ['p', 'Halfway through each level stands a blue <b>checkpoint</b> flag. Touch it and it turns red; after that a fall sends you back to it instead of the start. In the MAP it\'s tile 2: the code finds it in <code>startLevel()</code>, removes it from the map and draws it as a sprite with <code>{ pal: 5 }</code> (blue) or <code>{ pal: 2 }</code> (red). Same picture, different palette.'],
-    ['p', 'All six levels live in the one MAP: two side by side, three rows down, each 64×18 tiles. <code>tile(x, y)</code> in the code adds the level\'s place in the map before calling <code>mget()</code>, and <code>map(mx, my, 0, 0, 64, 18)</code> draws just that level.'],
-
-    ['h2', 'Input and sound'],
-    ['p', '<code>btn("left")</code> is true while a button is held; <code>btnp("a")</code> is true only on the frame it was pressed. Keyboard: arrows, Z = A, X = B, Enter = Start, Shift = Select. Gamepads work too.'],
-    ['code', `sound(0, "C5", 0.1);                 // channel, note, seconds
-play(2, "C3 . E3 . G3 -", { loop: true }); // a little tune`],
-
-    ['h2', 'Your first changes'],
-    ['ul', [
-      'Load this cart, press RUN, and play.',
-      'In the code, change <code>JUMP = 3.8</code> to <code>5</code> and run again. Moon jump!',
-      'Try it <b>while the game is running</b>: with <b>⚡ LIVE</b> switched on (next to RUN), code, sprite, map and sound changes show up in the game straight away, without starting over.',
-      'In SPRITES, recolor palette P2 to make the hero wear green.',
-      'In MAP, paint some extra bricks (sprite #5) and coins (#3), then run.',
-      'Find <code>const START = 0</code> and change it to a later level (up to <b>5</b>, the sky) to jump straight there. Each world is its own sprite sheet, swapped in with <code>bank()</code>.',
-      'Change <code>BOUNCE_WINDOW = 6</code> to <code>20</code> and bounces become easy to time. Change it to <code>2</code> and they need a sharp thumb.',
-      'Then pick a tutorial: <b>Star Lance</b> is the gentlest start.',
-    ]],
-
-    ['h2', 'Music'],
-    ['p', 'Open the MUSIC tab. Coin Hop\'s song is there: four columns (two pulse channels, the wave channel and noise) and 32 rows per <b>pattern</b>. A <b>song</b> is a list of patterns played in order. Click a cell and type notes on your keyboard like a piano (Z to M is the lower octave, Q to I the upper). Press Space to hear the pattern, or Enter for the whole song.'],
-    ['p', 'Listen to how the song is built so it doesn\'t get boring: the main tune (A), then a <b>bridge</b> (B) in a darker key with slower notes and a half-time beat, then the tune again (A\') with a bouncier bass and busier drums. Keeping the melody but changing what\'s under it makes the return feel like coming home.'],
-    ['p', 'In code, <code>music(0)</code> starts song 0 and <code>music()</code> stops it. Sound effects still work while music plays. The effect borrows its channel for a moment, and the music on that channel comes back when it ends.'],
-
-    ['h2', 'Build your first game from scratch'],
-    ['p', 'Ready to write your own? Use <b>FILE → New game</b> and pick <b>BLANK</b>, then build this tiny game one step at a time. Press RUN after each step to see what changed.'],
-    ['p', '<b>Step 1: a square that moves.</b>'],
-    ['code', `let x = 76, y = 68;
+const loop = practice('b-what', 'Move your first square',
+  'Press <b>Run example</b> below, then hold the <b>right arrow</b> on your keyboard or the handheld. The red square moves right.', [
+    ['try', `let x = 10;
 
 function update() {
-  if (btn("left")) x -= 1;
   if (btn("right")) x += 1;
-  if (btn("up")) y -= 1;
-  if (btn("down")) y += 1;
 }
 
 function draw() {
-  cls(1);
-  rectfill(x, y, 8, 8, 12);
+  cls(0);
+  rectfill(x, 60, 8, 8, 8);
 }`],
-    ['p', '<b>Step 2: stay on screen.</b> Add this at the end of <code>update()</code>. <code>clamp</code> keeps a number between a minimum and a maximum:'],
-    ['code', `x = clamp(x, 0, 152);
-y = clamp(y, 0, 136);`],
-    ['p', '<b>Step 3: something to collect.</b> Add these to the top, the end of <code>update()</code>, and <code>draw()</code>:'],
-    ['code', `let coinX = 40, coinY = 40, score = 0;
+    ['p', 'Now try a change. Click in the example. Find <code>x += 1</code> and replace <b>1</b> with <b>2</b>. Run again. Does the square move faster?'],
+    ['h2', 'How the game loop works'],
+    ['p', 'A <b>function</b> is a named set of instructions. The curly braces <code>{ }</code> show which lines belong together. Retromium calls two functions for you, <code>update()</code> and <code>draw()</code>.'],
+    ['p', 'A pixel is one tiny dot on the screen. <code>x</code> counts pixels from the left edge. Adding two instead of one doubles the distance the square moves each time.'],
+    ['pixels', { scale: 6, items: [10, 11, 12].map((x, i) => ({
+      caption: `Frame ${i + 1} · x = ${x}`, bg: '#100e1b', pal: [null, 8],
+      rows: Array.from({ length: 12 }, (_, y) =>
+        y < 2 || y > 9 ? '0'.repeat(23) : '0'.repeat(x) + '11111111' + '0'.repeat(15 - x)),
+    })) }],
+    ['p', 'Retromium repeats these steps 60 times a second. Each trip through the loop makes one picture, called a <b>frame</b>.'],
+    ['ul', [
+      '<b>Read input.</b> <code>btn("right")</code> checks if you are holding Right. You can also press the right side of the handheld’s direction pad.',
+      '<b>Update.</b> <code>let x = 10</code> gives the square a starting position. In <code>update()</code>, <code>x += 1</code> adds one pixel to that position while you hold Right.',
+      '<b>Draw.</b> <code>draw()</code> clears the last frame with <code>cls(0)</code> and draws the square at its new position.',
+    ]],
+    ['tip', 'A line starting with <code>//</code> is a note for you. The computer ignores it. If the square disappears off the edge, run again to bring it back. Subtracting with <code>-=</code> moves it left.'],
+  ]);
 
-// in update():
-if (abs(x - coinX) < 8 && abs(y - coinY) < 8) {
-  score++;
-  coinX = rndi(150);
-  coinY = 10 + rndi(124);
-  sound(0, "E6", 0.1, 0.3);
+const pixels = practice('b-pixels', 'Draw a scene',
+  'Place a circle in the sky. Change <code>32</code> to <code>100</code> in the line starting with <code>circfill</code>. Run again. The circle moves right.', [
+    ['try', `function draw() {
+  cls(18);
+  rectfill(0, 120, 160, 24, 15);
+  circfill(32, 40, 10, 12);
+}`],
+    ['h2', 'Find a pixel'],
+    ['p', 'Each little dot on the screen is a pixel. The screen is 160 pixels wide and 144 tall. The top left is <code>(0, 0)</code>. Increase <b>x</b> to move right. Increase <b>y</b> to move down.'],
+    ['p', 'In <code>circfill(x, y, radius, color)</code>, the first two numbers place the center. The radius controls size. Color 12 is yellow.'],
+    ['p', '<code>rectfill(x, y, width, height, color)</code> draws a rectangle from its top left. The green ground starts at y = 120.'],
+    ['tip', 'Draw the background first. A shape drawn later covers anything underneath it.'],
+  ]);
+
+const loops = practice('b-js', 'Repeat with a loop',
+  'Draw several boxes with one instruction. Change the 3 in the loop to 4 and count the boxes.', [
+    ['try', `function draw() {
+  cls(0);
+  for (let i = 0; i < 3; i++) {
+    rectfill(10 + i * 20, 60, 12, 12, 16);
+  }
+}`],
+    ['h2', 'Read the three parts'],
+    ['pixels', { scale: 6, items: [1, 2, 3].map(n => ({
+      caption: `After pass ${n}`, bg: '#100e1b', pal: [null, 16],
+      rows: Array.from({ length: 8 }, (_, y) =>
+        y < 2 || y > 5 ? '0'.repeat(20) : '00' + '111100'.repeat(n) + '000000'.repeat(3 - n)),
+    })) }],
+    ['ul', ['<code>let i = 0</code> starts a counter at zero.', '<code>i &lt; 3</code> repeats the drawing while the counter is less than three.', '<code>i++</code> adds one after each box.']],
+    ['p', 'The counter takes the values 0, 1 and 2. Multiplying each by 20 and adding 10 puts the boxes at x = 10, 30 and 50.'],
+    ['tip', 'The for loop draws all the boxes in a single frame. The game loop draws that whole frame again and again.'],
+  ]);
+
+const gravity = practice('b-move', 'Make a block fall',
+  'Click Run example. The block falls at a steady speed. Your job is to make it speed up as it falls.', [
+    ['try', `let y = 20, vy = 1;
+const GROUND = 112;
+
+function update() {
+  y += vy;
+  if (y >= GROUND) {
+    y = GROUND;
+    vy = 0;
+  }
 }
 
-// in draw(), after rectfill:
-circfill(coinX + 4, coinY + 4, 3, 13);
-print("SCORE " + score, 2, 2, 5);`],
-    ['p', '<b>Step 4: a deadline.</b> Add <code>let timeLeft = 20 * 60;</code> at the top. In <code>update()</code>, do <code>if (timeLeft > 0) timeLeft--; else return;</code> before the movement. In <code>draw()</code>, show <code>ceil(timeLeft / 60)</code>. You now have a complete game: a goal, a challenge and a score.'],
-    ['p', '<b>Step 5: make it yours.</b> Draw a sprite for the player and use <code>spr(1, x, y)</code> instead of the square. Speed up as the score grows. Add an enemy that chases you. Each small change teaches something new.'],
+function draw() {
+  cls(18);
+  rectfill(0, 120, 160, 24, 15);
+  rectfill(76, y, 8, 8, 8);
+}`],
+    ['h2', 'Position and speed'],
+    ['p', '<code>y</code> is the top of the block. <code>vy</code> is its vertical speed in pixels per frame. The block is eight pixels tall, so its top must stop at 112 for its bottom to meet the floor at 120.'],
+    ['p', 'Add <code>vy += 0.2</code> before <code>y += vy</code>. Each frame adds a little speed. The <code>if</code> checks whether the block reached the ground and stops it there.'],
+  ]);
 
-    ['h2', 'Sharing your game'],
-    ['ul', [
-      '<b>FILE → Save cart</b> downloads a <code>.json</code> file: your whole cart, ready to load again with <b>FILE → Open</b>.',
-      '<b>PUBLISH</b> downloads a single <code>.html</code> file containing the console and your game. Anyone can double-click it to play, offline, with no install. Keyboard and gamepads work, and <b>F</b> toggles fullscreen.',
-    ]],
+const collision = practice('b-collide', 'Collect a coin',
+  'Move the square with the arrow keys. Notice the word that appears when it touches the coin.', [
+    ['try', `let p = { x: 20, y: 60, w: 8, h: 8 };
+let coin = { x: 90, y: 60, w: 6, h: 6 };
 
-    ['h2', 'Make it comfortable'],
-    ['ul', [
-      '<b>⚙ SETTINGS</b> changes the app theme, the code editor\'s colors, the font and the font size.',
-      'The colored dots under the handheld change the <b>shell color</b>. <b>⛶ FULL</b> makes the screen fullscreen.',
-      'Plug in a <b>gamepad</b> and press a button: the indicator under the console lights up, and it works in every game. Press <b>START</b> on it to run your game, just like the RUN button.',
-    ]],
+function update() {
+  if (btn("right")) p.x += 1;
+  if (btn("left")) p.x -= 1;
+}
 
-    ['h2', 'Where to go next'],
-    ['p', 'New to making games? Read the <b>BASICS</b> lessons at the top of the list first: they explain the ideas behind everything here in plain words. Then pick any game below. The demo games are each small enough to read in one sitting.'],
-    ['table', [['Lesson', 'You\'ll learn'],
-      ['Star Lance', 'lists of objects, collisions, juice: the core of all action games'],
-      ['Mossy Peaks', 'tile physics and game feel'],
-      ['Hollow Grove', 'a world of rooms, combat, items'],
-      ['Emberfall', 'scenes, transitions, dialog, data-driven RPG systems'],
-      ['Bricklight', 'velocity, bouncing, levels from text, saving a high score'],
-      ['Tetrabyte', 'grids, rotation, timers'],
-      ['Neon Runner', 'scrolling worlds and procedural generation'],
-      ['Burrow', 'A* pathfinding and enemy moods'],
-      ['Lantern Vale', 'detailed pixel art: shading, dithering, lighting'],
-      ['Starwell', 'a long story RPG: cutscenes, a party, story flags'],
-      ['Mr. Hat\'s Great Adventure', 'how a whole game fits together: a world map, 30 levels, lives']]],
-    ['h2', 'Editor tips'],
-    ['ul', [
-      '<b>Ctrl/Cmd+Enter</b> runs, <b>Esc</b> stops (when the editor isn\'t focused).',
-      'The code editor has <b>Vim keybindings</b> (toggle with the VIM button). <code>:w</code> saves, <code>:run</code> runs.',
-      'When a game crashes, the error appears under the console. Click it to jump to the line.',
-      '<code>log(value)</code> prints anything to that same panel: the easiest way to debug.',
-    ]],
+function draw() {
+  cls(0);
+  rectfill(p.x, p.y, p.w, p.h, 20);
+  rectfill(coin.x, coin.y, coin.w, coin.h, 12);
+  if (overlap(p, coin)) print("GOT IT!", 50, 30, 5);
+}`],
+    ['h2', 'Turn contact into points'],
+    ['p', 'An <b>object</b> groups values under one name. <code>p.x</code> is the player’s horizontal position. <code>w</code> and <code>h</code> are width and height.'],
+    ['p', '<code>overlap(p, coin)</code> is true when the two boxes share at least one pixel. In the challenge, the helper is written out for you. Leave it alone and work inside <code>update()</code>.'],
+    ['tip', 'Use <code>score++</code> to add one point. Move the coin immediately so the player cannot score again on the next frame. If the coin is at 110, move it to 20. Next time, move it back to 110.'],
+  ]);
+
+const states = practice('b-states', 'Start and restart',
+  'Press Z or tap A to leave the title screen. Add a way back so a player can start over.', [
+    ['try', `let state = "title";
+
+function update() {
+  if (btnp("a")) state = "play";
+}
+
+function draw() {
+  cls(0);
+  if (state === "title") print("PRESS {A}", 56, 68, 5);
+  if (state === "play") print("PLAYING!", 56, 68, 16);
+}`],
+    ['h2', 'Remember the current screen'],
+    ['p', 'A <b>state</b> tells the game which rules to use. <code>state === "title"</code> asks a question. <code>state = "play"</code> changes the answer.'],
+    ['p', '<code>btnp("a")</code> is true just when the button goes down. Use it for a single action. Use <code>btn()</code> for continuous actions like walking.'],
+    ['tip', 'On the keyboard, Z is button A and X is button B. The same code works with the handheld buttons.'],
+  ]);
+
+const saves = practice('b-save', 'Remember a score',
+  'Press Z to score a point. Run the example again. The best score stays even though the current score starts at zero.', [
+    ['try', `let score = 0, best = 0;
+
+function init() {
+  best = load("best", 0);
+}
+
+function update() {
+  if (btnp("a")) score++;
+  if (score > best) {
+    best = score;
+    save("best", best);
+  }
+}
+
+function draw() {
+  cls(0);
+  print("SCORE " + score, 50, 54, 5);
+  print("BEST  " + best, 50, 70, 12);
+}`],
+    ['h2', 'Keep a number between runs'],
+    ['p', '<code>init()</code> runs once when the game starts. <code>load("best", 0)</code> looks for a number named best and returns zero the first time. <code>save("best", best)</code> writes the new record.'],
+    ['tip', 'Your code is saved by the editor. Use <code>save()</code> for things the player earns in the game.'],
+  ]);
+
+const coinHop = {
+  id: 'start', title: 'Remix Coin Hop', genre: 'Platformer', level: 'Beginner', build: demoCart,
+  summary: 'Change a jump and redraw a character in a working game.',
+  doc: [
+    ['h1', 'Remix Coin Hop'],
+    ['p', 'Learn to change a working game one small piece at a time. Choose <b>Load Coin Hop</b>, confirm with <b>Insert</b>, then press <b>My game</b> above the handheld. On a phone, open Preview first. Move with the arrows and jump with Z or A.'],
+    ['h2', 'Change the jump'],
+    ['p', 'Open <b>Code</b>. Choose <b>Jump speed</b> to select the number in <code>const JUMP = 3.8</code>. Change 3.8 to 4.5 and run the game again. Can you reach a platform with one jump instead of two?'],
+    ['tip', 'If something breaks, use Undo or History. Change just one number each time so you can tell what made the difference.'],
+    ['h2', 'Redraw the hero'],
+    ['p', 'In <b>Sprites</b>, choose 16×16 and select the first character in the third row of the sheet, sprite 32. Color a few pixels on the hat. Run again and stand still to see your edit.'],
+    ['p', 'The game uses different pictures for running and jumping. When the player moves, the hat may change back. That is how a sequence of sprites creates animation.'],
+    ['h2', 'Find a tile'],
+    ['p', 'In <b>Map</b>, Alt-click a coin to pick its tile. Select Pen and place another coin just above the ground. Run and collect it. The map stores the tile number, so every copy behaves like a coin.'],
+    ['h2', 'Keep your work'],
+    ['p', 'A <b>cart</b> is one game with its code, pictures, map and sounds. Use just the <b>Code</b> tab for all your JavaScript. Retromium saves your edits in <b>My Games</b> in this browser.'],
+    ['p', 'Choose <b>File → Download backup</b> to download an editable backup. Use <b>File → Open backup</b> to bring it back. <b>Publish</b> makes a playable page to share.'],
   ],
 };
 
-// The LEARN tab's list, in sections. Within each section, lessons go from
-// easiest to hardest: Beginner, Beginner+, Intermediate, then Advanced.
 export const SECTIONS = [
-  { title: 'BASICS: START HERE', lessons: BASICS },
-  { title: 'BUILD ALONG', lessons: BUILD_ALONG },
-  { title: 'TIPS AND TRICKS', lessons: TIPS },
-  { title: 'ART AND SOUND: SPRITES, SFX, MUSIC', lessons: ART_SOUND },
-  { title: 'UNDER THE HOOD: MATH, GRAPHICS, PHYSICS', lessons: UNDER_THE_HOOD },
-  { title: 'TUTORIAL GAMES', about: 'Small games, each with a step-by-step lesson in LEARN.', lessons: [gettingStarted, shmup, platformer, adventure, rpg] },
-  { title: 'DEMO GAMES', about: 'Bigger, finished games to play and pull apart.', lessons: [bricklight, tetrabyte, runner, burrow, lanternVale, starwell, mrHat] },
+  { title: 'First steps', lessons: [loop, pixels, loops] },
+  { title: 'Game mechanics', lessons: [gravity, collision, states, saves] },
+  { title: 'Make a game', lessons: [coinHop, ...BUILD_ALONG] },
 ];
-
-// Every lesson, in order. Lessons without build() are reading only.
-export const LESSONS = SECTIONS.flatMap((s) => s.lessons);
+export const LESSONS = SECTIONS.flatMap(section => section.lessons);

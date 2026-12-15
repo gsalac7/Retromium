@@ -191,13 +191,13 @@ export class MusicEditor {
       <div class="daw-transport">
         <div class="daw-group">
           <button class="daw-btn" data-act="to-start" title="Go to the start (Enter)">⏮</button>
-          <button class="daw-btn play" data-act="play" title="Play from the selected region (Space)">▶</button>
-          <button class="daw-btn" data-act="stop" title="Stop (Space)">■</button>
-          <button class="daw-btn" data-act="cycle" title="Cycle: loop the selected region while you edit it">⟳</button>
+          <button class="daw-btn play" data-act="play" title="Play from the selected region (Space)">▶ Play</button>
+          <button class="daw-btn" data-act="stop" title="Stop (Space)">■ Stop</button>
+          <button class="daw-btn" data-act="cycle" title="Cycle: loop the selected region while you edit it">↻ Cycle</button>
         </div>
         <div class="daw-lcd">
           <div><span class="lcd-big" data-out="pos">1 . 1 . 1</span><span class="lcd-cap">BAR · BEAT · 16TH</span></div>
-          <div><input type="number" class="lcd-big lcd-input" data-in="bpm" min="40" max="300" step="1"><span class="lcd-cap">BPM</span></div>
+          <div><input type="number" class="lcd-big lcd-input" aria-label="Tempo in beats per minute" data-in="bpm" min="40" max="300" step="1"><span class="lcd-cap">BPM</span></div>
           <div><span class="lcd-big" data-out="song"></span><span class="lcd-cap">SONG</span></div>
         </div>
         <div class="daw-group">
@@ -220,9 +220,9 @@ export class MusicEditor {
               ${TRACKS.map((t, c) => `
                 <div class="track-head" data-track="${c}" style="--track:${t.color}">
                   <span class="track-color"></span>
-                  <span class="track-name">${t.name}</span>
-                  <button class="track-btn" data-mute="${c}" title="Mute: silence this track while you listen">M</button>
-                  <button class="track-btn" data-solo="${c}" title="Solo: hear only this track (and other soloed ones)">S</button>
+                  <button class="track-name" aria-label="Edit ${t.name}">${t.name}</button>
+                  <button class="track-btn" data-mute="${c}" aria-label="Mute ${t.name}" title="Mute: silence this track while you listen">M</button>
+                  <button class="track-btn" data-solo="${c}" aria-label="Solo ${t.name}" title="Solo: hear only this track (and other soloed ones)">S</button>
                   <span class="track-meter"><span data-meter="${c}"></span></span>
                 </div>`).join('')}
             </div>
@@ -232,23 +232,30 @@ export class MusicEditor {
           <div class="daw-region-bar">
             <span class="music-label">REGION</span><span class="music-value" data-out="slot"></span>
             <button class="pixel-btn small" data-act="region-new" title="Add an empty region after this one">+ NEW</button>
-            <button class="pixel-btn small" data-act="region-dup" title="Repeat this region (linked: same pattern, edits change both)">REPEAT</button>
-            <button class="pixel-btn small" data-act="region-copy" title="Copy this region into a new pattern, so you can change the copy on its own">COPY</button>
+            <button class="pixel-btn small" data-act="region-dup" title="Repeat this region (linked: same pattern, edits change both)">Repeat linked</button>
+            <button class="pixel-btn small" data-act="region-copy" title="Copy this region into a new pattern, so you can change the copy on its own">Copy</button>
             <button class="pixel-btn small" data-act="region-del" title="Remove this region from the song">DELETE</button>
             <span class="music-spacer"></span>
-            <span class="music-label">NEW NOTES</span>
-            <select class="daw-select" data-in="len" title="How long a new note is">${LENGTHS.map(([n, l]) => `<option value="${n}">${l}</option>`).join('')}</select>
+            <label class="music-label daw-group">Note length
+            <select class="daw-select" data-in="len" title="How long a new note is">${LENGTHS.map(([n, l]) => `<option value="${n}">${l}</option>`).join('')}</select></label>
             <div class="seg daw-view">
               <button class="pixel-btn small" data-view="roll" title="Notes as bars: pitch up the side, time across">PIANO ROLL</button>
               <button class="pixel-btn small" data-view="tracker" title="The classic tracker grid: type notes, duty, volume and effects">TRACKER</button>
             </div>
           </div>
 
+          <div class="note-tools">
+            <strong data-out="target"></strong>
+            <span data-out="gesture"></span>
+            <button class="pixel-btn small" data-act="center" title="Scroll to the notes on this track">Find notes</button>
+            <button class="pixel-btn small" data-act="undo">Undo</button>
+            <button class="pixel-btn small" data-act="redo">Redo</button>
+          </div>
           <div class="daw-editor">
             <div class="roll" data-out="roll">
               <canvas class="roll-ruler" data-out="ruler" title="Click to set where typed notes go"></canvas>
               <div class="roll-scroll" data-out="rollScroll"><canvas data-out="grid"></canvas></div>
-              <div class="roll-vel-label">VELOCITY</div>
+              <div class="roll-vel-label">Note volume · drag a bar to adjust</div>
               <canvas class="roll-vel" data-out="vel" title="Drag a bar up or down to change a note's volume"></canvas>
             </div>
             <div class="pattern-grid" data-out="tracker" tabindex="0" hidden></div>
@@ -345,7 +352,18 @@ export class MusicEditor {
     this.setupVelocity();
     this.setupTracker();
     this.setupWave();
-    new ResizeObserver(() => this.draw()).observe(this.out.roll);
+    // When the roll shrinks, keep the same pitches in the middle of the grid.
+    // Ignore zero-height measurements while a different editor is open.
+    let previousHeight = 0;
+    new ResizeObserver(() => {
+      const grid = this.out.rollScroll;
+      if (!grid.clientHeight) return;
+      if (previousHeight && !this.scrollToNotes) {
+        grid.scrollTop += (previousHeight - grid.clientHeight) / 2;
+      }
+      previousHeight = grid.clientHeight;
+      this.draw();
+    }).observe(this.out.rollScroll);
   }
 
   // =====================================================================
@@ -464,6 +482,9 @@ export class MusicEditor {
     const song = this.song;
     const say = (msg) => { this.flash = msg; setTimeout(() => { if (this.flash === msg) { this.flash = null; this.render(); } }, 2500); };
     switch (act) {
+      case 'undo': this.undo(); return;
+      case 'redo': this.redo(); return;
+      case 'center': this.scrollToNotes = true; break;
       case 'song-prev': this.stop(); this.songIndex = (this.songIndex + SONG_COUNT - 1) % SONG_COUNT; this.selectRegion(0); break;
       case 'song-next': this.stop(); this.songIndex = (this.songIndex + 1) % SONG_COUNT; this.selectRegion(0); break;
       case 'pat-prev': case 'pat-next':
@@ -699,7 +720,7 @@ export class MusicEditor {
   // =====================================================================
   //  THE PIANO ROLL
   // =====================================================================
-  stepW() { return Math.max(14, (this.out.rollScroll.clientWidth - KEYS_W) / PATTERN_ROWS); }
+  stepW() { return Math.max(1, (this.out.rollScroll.clientWidth - KEYS_W) / PATTERN_ROWS); }
 
   setupRoll() {
     const cv = this.out.grid;
@@ -725,7 +746,7 @@ export class MusicEditor {
       cv.setPointerCapture(e.pointerId);
       if (hitNote) {
         const endX = KEYS_W + (hitNote.row + hitNote.len) * h.sw;
-        const resize = h.x > endX - 6;
+        const resize = h.x > endX - Math.min(6, h.sw * 0.4);
         this.sel = hitNote.row;
         this.drag = { kind: resize ? 'resize' : 'move', base: notes, note: hitNote, col0: h.col, midi0: h.midi, last: hitNote.midi };
         if (!resize) this.preview(this.ch, hitNote.midi, hitNote.duty, hitNote.vol);
@@ -813,10 +834,13 @@ export class MusicEditor {
       if (isBlack(m)) { ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.fillRect(KEYS_W, y, w - KEYS_W, ROW_H); }
       if (m % 12 === 0) { ctx.fillStyle = 'rgba(255,255,255,0.10)'; ctx.fillRect(KEYS_W, y + ROW_H - 1, w - KEYS_W, 1); }
     }
+    // Use a contrasting grid on paper as well as on the dark themes.
+    const light = bg.startsWith('#') && parseInt(bg.slice(1, 3), 16) > 160;
+    const gridInk = light ? '40,32,65' : '255,255,255';
     // time: 16th lines, brighter beats, brightest bars
     for (let c = 0; c <= PATTERN_ROWS; c++) {
       const x = Math.round(KEYS_W + c * sw);
-      ctx.fillStyle = c % 16 === 0 ? 'rgba(255,255,255,0.28)' : c % ROWS_PER_BEAT === 0 ? 'rgba(255,255,255,0.13)' : 'rgba(255,255,255,0.04)';
+      ctx.fillStyle = `rgba(${gridInk},${c % 16 === 0 ? 0.32 : c % ROWS_PER_BEAT === 0 ? 0.19 : 0.065})`;
       ctx.fillRect(x, 0, 1, h);
     }
     // the insert point
@@ -833,7 +857,7 @@ export class MusicEditor {
       ctx.globalAlpha = 1;
       ctx.fillStyle = 'rgba(0,0,0,0.35)';
       ctx.fillRect(x + nw - 3, y, 3, ROW_H - 2);          // the resize handle
-      if (n.row === this.sel) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.strokeRect(x, y, nw, ROW_H - 2); }
+      if (n.row === this.sel) { ctx.strokeStyle = light ? '#21172c' : '#ffffff'; ctx.lineWidth = 2; ctx.strokeRect(x, y, nw, ROW_H - 2); }
       if (nw > 26) { ctx.fillStyle = '#0d0b14'; ctx.fillText(noteLabel(n.midi), x + 3, y + ROW_H / 2); }
     }
 
@@ -978,6 +1002,8 @@ export class MusicEditor {
       if (k === 'v' && this.clip) { e.preventDefault(); this.snapshot(); this.cart.patterns.set(this.clip, cellIndex(this.pattern, 0, 0)); this.changed(); }
       return;
     }
+    // Enter should activate a focused button, including the track selectors.
+    if (e.code === 'Enter' && e.target.closest?.('button')) return;
     // shared keys
     if (e.code === 'Space') { e.preventDefault(); if (this.play) this.stop(); else this.startPlayback(); this.render(); return; }
     if (e.code === 'Enter') { e.preventDefault(); this.action('to-start'); return; }
@@ -1128,10 +1154,17 @@ export class MusicEditor {
     this.root.querySelectorAll('[data-mute]').forEach((el, c) => el.classList.toggle('on', this.mute[c]));
     this.root.querySelectorAll('[data-solo]').forEach((el, c) => el.classList.toggle('on', this.solo[c]));
 
+    this.root.querySelector('[data-act=stop]').disabled = !this.play;
+    for (const button of this.root.querySelectorAll('[data-mute], [data-solo], [data-act=cycle], [data-act=play]')) {
+      button.setAttribute('aria-pressed', button.classList.contains('on'));
+    }
+
     // region bar
     this.out.slot.textContent = `${this.orderPos + 1} / ${song.order.length}`;
     this.inp.len.value = String(this.noteLen);
-    this.root.querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('active', b.dataset.view === this.view));
+    for (const b of this.root.querySelectorAll('[data-view]')) {
+      b.setAttribute('aria-pressed', b.classList.toggle('active', b.dataset.view === this.view));
+    }
     this.out.roll.hidden = this.view !== 'roll';
     this.out.tracker.hidden = this.view !== 'tracker';
 
@@ -1142,7 +1175,13 @@ export class MusicEditor {
       : uses > 1 ? `Plays <b>${uses}×</b> in this song (∞ linked). Editing it changes every copy. Use <b>COPY</b> to make one you can change on its own.`
         : 'Each region is a <b>pattern</b>: 2 bars for all 4 tracks.';
     const t = TRACKS[this.ch];
-    this.out.trackTitle.textContent = `TRACK: ${t.name}`;
+    this.out.trackTitle.textContent = t.name;
+    this.out.target.textContent = t.name;
+    this.out.target.style.setProperty('--track', t.color);
+    this.out.gesture.textContent = this.view === 'roll'
+      ? 'Click to add. Drag the end to resize. Right-click to erase.'
+      : 'Type Z S X D C for notes. Tab switches tracks.';
+    this.root.querySelector('[data-act=center]').hidden = this.view !== 'roll';
     this.out.trackTitle.style.color = t.color;
     this.out.trackAbout.textContent = t.about;
     this.out.dutyRow.hidden = this.ch > 1;

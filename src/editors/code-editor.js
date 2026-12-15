@@ -12,6 +12,7 @@ import {
   basicSetup, indentWithTab, javascript, HighlightStyle, syntaxHighlighting, indentUnit, tags as t,
   vim, Vim,
 } from '../../vendor/codemirror.js';
+import { CodeGuide } from './code-guide.js';
 import { codeHints } from './code-hints.js';
 
 const VIM_KEY = 'retromium.vim';
@@ -69,7 +70,7 @@ const setErrorLine = StateEffect.define();
 const errorLineField = StateField.define({
   create: () => Decoration.none,
   update(deco, tr) {
-    deco = deco.map(tr.changes);
+    if (tr.docChanged) deco = Decoration.none;
     for (const e of tr.effects) {
       if (!e.is(setErrorLine)) continue;
       if (e.value == null || e.value > tr.state.doc.lines) deco = Decoration.none;
@@ -90,7 +91,7 @@ const boxTheme = EditorView.theme({
   '&:not(.cm-focused) .cm-activeLine': { backgroundColor: 'transparent' },
 });
 const boxes = new Set();   // open editable boxes, so the VIM button can switch them all
-const vimOn = () => globalThis.localStorage?.getItem(VIM_KEY) !== 'off';
+const vimOn = () => globalThis.localStorage?.getItem(VIM_KEY) === 'on';
 
 /**
  * Turn a <textarea> (or a <pre>) into a colored code box.
@@ -124,6 +125,7 @@ export function codeBox(el, { readOnly = false, onRun = null } = {}) {
         javascript(),
         syntaxHighlighting(highlight),
         theme,
+        EditorView.lineWrapping,
         Prec.highest(boxTheme),   // beats the CODE tab's "fill the panel" height: a box is as tall as its code
         EditorView.editorAttributes.of({ class: `code-box ${readOnly ? 'code-box-read' : 'code-box-edit'}` }),
         EditorView.updateListener.of((u) => { if (u.docChanged && !quiet) for (const fn of listeners) fn(); }),
@@ -133,6 +135,7 @@ export function codeBox(el, { readOnly = false, onRun = null } = {}) {
   el.replaceWith(view.dom);
   const box = {
     view, vimPart,
+    destroy() { boxes.delete(box); view.destroy(); },
     get value() { return view.state.doc.toString(); },
     set value(v) {
       quiet = true;   // like a textarea: setting value isn't an "input"
@@ -150,7 +153,7 @@ export class CodeEditor {
   constructor(store, { parent, onRun, onSave }) {
     this.store = store;
     this.vimCompartment = new Compartment();
-    this.vimEnabled = localStorage.getItem(VIM_KEY) !== 'off'; // Vim on by default
+    this.vimEnabled = vimOn();
     this.loading = false;
 
     // :w saves, :run runs the cart (Vim command line)
@@ -168,6 +171,7 @@ export class CodeEditor {
             { key: 'Mod-s', run: () => { onSave(); return true; }, preventDefault: true },
           ])),
           basicSetup,
+          EditorView.lineWrapping,
           keymap.of([indentWithTab]),
           indentUnit.of('  '),
           EditorState.tabSize.of(2),
@@ -177,7 +181,9 @@ export class CodeEditor {
           errorLineField,
           codeHints(),
           EditorView.updateListener.of((u) => {
-            if (!u.docChanged || this.loading) return;
+            if (this.loading) return;
+            if (u.docChanged || u.selectionSet) this.guide?.update(u.docChanged);
+            if (!u.docChanged) return;
             this.store.cart.code = u.state.doc.toString();
             this.store.changed('code');
           }),
@@ -185,6 +191,7 @@ export class CodeEditor {
       }),
     });
 
+    this.guide = new CodeGuide(this, onRun);
     store.on((kind, info) => {
       if (kind === 'load') {
         this.loading = true;
@@ -194,6 +201,7 @@ export class CodeEditor {
           effects: setErrorLine.of(null),
         });
         this.loading = false;
+        this.guide.reset();
       }
       // HISTORY went back (or forward): show that code, with the cursor on the line that changed.
       // It's one normal edit for the editor, so Ctrl+Z inside the code still works afterwards.
@@ -209,6 +217,7 @@ export class CodeEditor {
           scrollIntoView: true,
         });
         this.loading = false;
+        this.guide.reset();
       }
     });
   }

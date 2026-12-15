@@ -9,7 +9,7 @@ import { ENGINE_FILES } from '../src/publish.js';
 import { folderFiles, makeZip, encodePng } from '../src/folder-export.js';
 import { noteName, noteFromName, SHEET_PX } from '../src/folder-format.js';
 import { MASTER_PALETTE } from '../src/console/specs.js';
-import { LESSONS } from '../src/tutorials/index.js';
+import { LESSONS } from './cart-fixtures.js';
 import { useSheet } from '../src/cart.js';
 
 const src = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8');

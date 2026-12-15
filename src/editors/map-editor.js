@@ -133,6 +133,12 @@ export class MapEditor {
         return;
       }
       map.setPointerCapture(e.pointerId);
+      // Pan in tile units without touching the layer or its undo history.
+      if (this.tool === 'pan') {
+        this.hover = null;
+        this.panStart = { x: e.clientX, y: e.clientY, vx: this.vx, vy: this.vy };
+        return;
+      }
       const erase = e.button === 2;
       if (this.tool === 'select') {
         this.drag = { start: p, erase };
@@ -148,6 +154,12 @@ export class MapEditor {
       this.applyDrag(p);
     });
     map.addEventListener('pointermove', (e) => {
+      if (this.panStart) {
+        const start = this.panStart, rect = map.getBoundingClientRect();
+        this.pan(start.vx - this.vx + Math.round((start.x - e.clientX) * VIEW_W / rect.width),
+          start.vy - this.vy + Math.round((start.y - e.clientY) * VIEW_H / rect.height));
+        return;
+      }
       const p = this.tileFromEvent(e);
       const moved = !this.hover || p.x !== this.hover.x || p.y !== this.hover.y;
       this.hover = p;
@@ -185,11 +197,12 @@ export class MapEditor {
       sheetStart = sheetIndexFromEvent(e, sheet);
       if (sheetStart < 0) { sheetStart = null; return; }
       sheet.setPointerCapture(e.pointerId);
-      if (this.tool === 'select') this.tool = 'pen';
+      this.sel = null;
+      if (this.tool === 'select' || this.tool === 'pan') this.tool = 'pen';
       sheetPick(e);
     });
     sheet.addEventListener('pointermove', (e) => { if (sheetStart !== null) sheetPick(e); });
-    sheet.addEventListener('pointerup', () => { sheetStart = null; });
+    sheet.addEventListener('lostpointercapture', () => { sheetStart = null; });
 
     tools?.addEventListener('click', (e) => {
       const b = e.target.closest('button');
@@ -258,10 +271,12 @@ export class MapEditor {
   }
 
   finish() {
+    this.panStart = null;
     if (!this.drag) return;
     const wasSelect = this.tool === 'select';
     this.drag = null;
-    if (!wasSelect) this.store.changed('map');
+    if (wasSelect) { this.render(); return; }
+    this.store.changed('map');
     this.renderMap();
     this.renderStatus();
   }
@@ -362,7 +377,7 @@ export class MapEditor {
     else if (e.key === 'Escape') { this.sel = null; this.setTile(this.tile); this.render(); }
     else if (e.key === '[') { this.setTile((this.tile + 255) % 256); this.render(); }
     else if (e.key === ']') { this.setTile((this.tile + 1) % 256); this.render(); }
-    else if (TOOL_KEYS[k]) { this.tool = TOOL_KEYS[k]; this.render(); }
+    else if (TOOL_KEYS[k]) { this.tool = TOOL_KEYS[k]; if (this.tool !== 'select') this.sel = null; this.render(); }
     else if (k === 'g') this.action('flags');
     else if (k === 'm') this.action('random');
     else if (k === 'l') this.setLayer(this.layer === 'top' ? 'ground' : 'top');
@@ -375,6 +390,17 @@ export class MapEditor {
     renderSheet(this.sheetSurf, this.tiles);
     this.sheetSurf.blitTo(this.sctx, 0, 0, SHEET_SCALE);
     const b = this.brush;
+    // Sample the sheet before drawing its yellow selection border.
+    const sample = this.els.sample.getContext('2d');
+    sample.imageSmoothingEnabled = false;
+    sample.clearRect(0, 0, 48, 48);
+    const side = 48 / Math.max(b.w, b.h);
+    const tileSize = TILE * SHEET_SCALE;
+    b.tiles.forEach((tile, i) => {
+      if (!tile) return;
+      sample.drawImage(this.els.sheet, tile % SHEET_COLS * tileSize, Math.floor(tile / SHEET_COLS) * tileSize,
+        tileSize, tileSize, (i % b.w) * side, Math.floor(i / b.w) * side, side, side);
+    });
     if (b.fromSheet || (b.w === 1 && b.h === 1)) drawSheetSelection(this.sctx, b.tiles[0], SHEET_SCALE, b.w, b.h);
     const bank = this.store.bank;
     this.els.tileNum.textContent = (b.w * b.h > 1 ? `${b.w}×${b.h} STAMP` : pad3(this.tile)) + (bank ? ` · SHEET ${bank}` : '');
@@ -385,18 +411,32 @@ export class MapEditor {
       note.querySelector('[data-out=bank]').textContent = bank;
       note.querySelector('[data-out=call]').textContent = `bank(${bank})`;
     }
+    const hints = {
+      pan: 'Drag to move around the map. Choose Pen to paint again.',
+      pen: 'Drag to paint. Right-drag to erase.',
+      rect: 'Drag to fill a rectangle with the brush.',
+      fill: 'Click to fill connected tiles of the same kind.',
+      swap: 'Replaces every matching tile on this layer.',
+      select: this.sel ? 'Copy or cut, then click the map to stamp.' : 'Drag across the map to select tiles.',
+    };
+    this.els.tip.textContent = hints[this.tool] + (this.random && this.tool !== 'select' && this.tool !== 'pan'
+      ? b.tiles.length > 1 ? ' Tiles vary at random.' : ' Drag across the sheet to pick random tiles.' : '');
     const tools = this.els.tools;
     if (tools) {
       for (const el of tools.querySelectorAll('[data-tool]')) el.classList.toggle('active', el.dataset.tool === this.tool);
       tools.querySelector('[data-act=flags]')?.classList.toggle('active', this.showFlags);
       tools.querySelector('[data-act=screens]')?.classList.toggle('active', this.showScreens);
       tools.querySelector('[data-act=random]')?.classList.toggle('active', this.random);
+      for (const name of ['copy', 'cut', 'delete']) tools.querySelector(`[data-act=${name}]`).disabled = !this.sel;
+      for (const button of tools.querySelectorAll('[data-tool], [data-act=flags], [data-act=screens], [data-act=random]')) {
+        button.setAttribute('aria-pressed', button.classList.contains('active'));
+      }
     }
-    for (const el of this.els.layers?.querySelectorAll('[data-layer]') ?? []) el.classList.toggle('active', el.dataset.layer === this.layer);
+    for (const el of this.els.layers?.querySelectorAll('[data-layer]') ?? []) el.setAttribute('aria-pressed', el.classList.toggle('active', el.dataset.layer === this.layer));
     if (this.els.layerHint) {
       this.els.layerHint.textContent = this.layer === 'top'
-        ? 'TOP: things that cover the player, like treetops and roofs. Drawn by maptop().'
-        : 'GROUND: floors, walls and everything behind the player. Drawn by map().';
+        ? 'In front of the player · maptop()'
+        : 'Behind the player · map()';
     }
     this.renderStatus();
   }
@@ -471,7 +511,7 @@ export class MapEditor {
     }
 
     // hover: ghost of the brush we'd paint
-    if (this.hover && !this.drag && this.tool !== 'select') {
+    if (this.hover && !this.drag && this.tool !== 'select' && this.tool !== 'pan') {
       const b = this.brush;
       const hx = (this.hover.x - this.vx) * cell, hy = (this.hover.y - this.vy) * cell;
       const gw = this.tool === 'pen' ? b.w : 1, gh = this.tool === 'pen' ? b.h : 1;
@@ -524,7 +564,7 @@ export class MapEditor {
   }
 
   renderStatus() {
-    const h = this.hover, r = this.sel;
+    const h = this.tool === 'pan' ? null : this.hover, r = this.sel;
     let at = h ? `X ${h.x} Y ${h.y}  TILE ${pad3(this.get(h.x, h.y))}` : `VIEW ${this.vx},${this.vy}`;
     if (r) at += `  SEL ${r.x1 - r.x0 + 1}×${r.y1 - r.y0 + 1}`;
     this.els.status.textContent = at;
