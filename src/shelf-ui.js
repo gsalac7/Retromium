@@ -7,6 +7,7 @@ import { TEMPLATES } from './templates.js';
 import { Harness } from './help/checker.js';
 import { MASTER_PALETTE } from './console/specs.js';
 import { hexToRGB } from './console/gfx.js';
+import { playLink } from './share.js';
 import { ago } from './shelf.js';
 
 const RGB = MASTER_PALETTE.map(hexToRGB);
@@ -157,7 +158,13 @@ export async function showShelf(options) {
 export async function showShare(name, makeLink, publish, onCopy) {
   const { el } = libraryPanel('SHARE GAME', `
     <p>Share a copy of <strong>${esc(name)}</strong>. Later edits stay with you until you share again.</p>
-    <section><h3>Send a link</h3>
+    <section><h3>Send a play link</h3>
+      <p>Friends open a game page with controls. The link contains the whole game, including the code. Only share games you’re happy to give away.</p>
+      <div class="link-row"><button class="primary" data-play-link disabled>Copy play link</button><a target="_blank" rel="noopener" data-preview>Preview ↗</a></div>
+      <input aria-label="Play link" readonly hidden>
+      <small role="status" data-play-status>Paste it into a message. If a long link gets cut off, use the playable file.</small>
+    </section>
+    <section><h3>Send an editable copy</h3>
       <p>Anyone with the link can play and edit their own copy in Retromium. The link contains the game, including its code. Nothing is uploaded.</p>
       <div class="link-row"><input aria-label="Share link" readonly placeholder="Making link…"><button class="primary" data-copy-link disabled>Copy link</button></div>
       <small role="status">Paste the link into a message.</small>
@@ -167,11 +174,27 @@ export async function showShare(name, makeLink, publish, onCopy) {
       <button data-html>↓ Download playable game</button>
     </section>`, 'share-game');
   el.querySelector('[data-html]').onclick = publish;
-  const status = el.querySelector('[role=status]');
-  const field = el.querySelector('input');
+  const status = el.querySelector('[role=status]:not([data-play-status])');
+  const field = el.querySelector('[aria-label="Share link"]');
+  const play = el.querySelector('[data-play-link]');
+  const playField = el.querySelector('[aria-label="Play link"]');
+  const playStatus = el.querySelector('[data-play-status]');
   const button = el.querySelector('[data-copy-link]');
   try {
     field.value = await makeLink();
+    playField.value = playLink(field.value);
+    el.querySelector('[data-preview]').href = playField.value;
+    play.disabled = false;
+    play.onclick = async () => {
+      if (await copyText(playField.value)) {
+        playStatus.textContent = 'Play link copied. Paste it into a message.';
+        onCopy();
+      } else {
+        playField.hidden = false;
+        playField.select();
+        playStatus.textContent = 'Copy the selected link with your device’s Copy command.';
+      }
+    };
     field.onclick = () => field.select();
     button.disabled = false;
     button.onclick = async () => {
@@ -181,6 +204,7 @@ export async function showShare(name, makeLink, publish, onCopy) {
       } else status.textContent = 'Select the link and use your device’s Copy command.';
     };
   } catch {
+    play.closest('section').remove();
     field.closest('.link-row').remove();
     status.textContent = 'Could not make a link. Download the playable game below instead.';
   }

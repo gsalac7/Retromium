@@ -31,6 +31,10 @@ export function setupWorkspace() {
     const visible = compact.matches ? previewOnly : !(hidden || autoHide);
     document.body.classList.toggle('preview-off', !visible);
     document.body.classList.toggle('preview-only', compact.matches && visible);
+    const inspector = document.querySelector('#variables');
+    const anchor = compact.matches && visible && !document.querySelector('#panel-code').hidden
+      ? document.querySelector('.device') : document.querySelector('#line-guide');
+    if (inspector.nextElementSibling !== anchor) anchor.before(inspector);
     const learning = !document.querySelector('#panel-learn').hidden;
     preview.textContent = compact.matches && visible ? (learning ? 'LESSON' : 'EDIT') : 'PREVIEW';
     preview.setAttribute('aria-expanded', visible);
@@ -55,7 +59,7 @@ export function setupWorkspace() {
     update();
     if (expanded) search.focus();
   };
-  guide.querySelector('button').onclick = () => {
+  guide.querySelector('button[aria-label="Close reference"]').onclick = () => {
     expanded = false;
     update();
     toggle.focus();

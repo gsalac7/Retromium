@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="css/learn.css">
   <link rel="stylesheet" href="css/library.css">
   <link rel="stylesheet" href="css/code.css">
+  <link rel="stylesheet" href="css/studio.css">
   <script>
     // Apply the saved theme before anything draws (avoids a flash of the wrong colors).
     document.documentElement.dataset.theme = localStorage.getItem('retromium.theme')
@@ -50,21 +51,28 @@
         <div class="menu-list" role="menu" aria-label="Game files" hidden>
           <button role="menuitem" data-file="keep"><i aria-hidden="true">✓</i><span>Save to My Games<small>Keep this game in this browser</small></span></button>
           <button role="menuitem" data-file="save"><i aria-hidden="true">↓</i><span>Download backup<small>One editable file with code, art and sound</small></span></button>
-          <button role="menuitem" data-file="share"><i aria-hidden="true">↗</i><span>Share game<small>Copy a link or get a playable file</small></span></button>
+          <button role="menuitem" data-file="playLink"><i aria-hidden="true">↗</i><span>Copy play link<small>Send a game page with controls. Includes code.</small></span></button>
+          <button role="menuitem" data-file="share"><i aria-hidden="true">↗</i><span>Share game<small>Preview, share editable code or download HTML</small></span></button>
           <button role="menuitem" data-file="shelf"><i aria-hidden="true">▤</i><span>My Games<small>Return to a game saved here</small></span></button>
           <button role="menuitem" data-file="open"><i aria-hidden="true">↑</i><span>Open backup<small>Open a JSON or cartridge PNG as a new copy</small></span></button>
           <button role="menuitem" data-file="new"><i aria-hidden="true">+</i><span>New game<small>Start fresh or pick a template</small></span></button>
+          <button role="menuitem" data-file="guide"><i aria-hidden="true">★</i><span>First game guide<small>Learn by changing a tiny game</small></span></button>
           <button role="menuitem" data-more aria-expanded="false">More formats ▾</button>
           <button role="menuitem" data-file="savePng" hidden><i aria-hidden="true">▧</i><span>Save as cartridge picture<small>An editable backup inside a PNG</small></span></button>
           <button role="menuitem" data-file="webFolder" hidden><i aria-hidden="true">⌘</i><span>Export as web folder<small>A ZIP of separate files for other tools</small></span></button>
         </div>
       </div>
+      <button class="pixel-btn" id="quick-play-link" title="Copy a link to play this version. The link includes your code.">↗ Copy play link</button>
       <button class="pixel-btn run" id="btn-publish" title="Download this game as one HTML file anyone can play: no Retromium needed">PUBLISH</button>
       <input type="file" id="file-input" accept=".json,.png,application/json,image/png" hidden>
     </div>
     <button id="preview-toggle" class="pixel-btn" aria-controls="preview">PREVIEW</button>
   </div>
 
+  <aside id="backup-reminder" hidden>
+    <span>Keep a copy outside this browser so you can recover your game if site data is cleared.</span>
+    <button>Download backup</button><button data-later>In an hour</button>
+  </aside>
   <main class="layout">
     <section class="workbench">
 
@@ -80,23 +88,35 @@
         <div class="source">
           <div class="source-bar">
             <span>JavaScript</span>
-            <button class="pixel-btn" id="btn-vim" title="Toggle Vim keybindings in the code editor">VIM</button>
-            <button class="pixel-btn" id="guide-toggle" aria-controls="line-guide" aria-expanded="true">Line guide</button>
+            <button class="pixel-btn" id="manage-files">Files</button>
+            <button class="pixel-btn" id="inspect-toggle" aria-controls="variables" aria-expanded="false">Variables</button>
+            <button class="pixel-btn" id="guide-toggle" title="Select several lines to explain them together" aria-controls="line-guide" aria-expanded="true">Line guide</button>
             <button class="pixel-btn" id="reference-toggle" aria-controls="reference">Reference</button>
             <button id="code-run" class="pixel-btn run" title="Run the game (Ctrl or Cmd + Enter)">▶ Run</button>
           </div>
+          <nav id="file-tabs" aria-label="Open code files" hidden></nav>
           <nav class="code-jumps" aria-label="Jump to code">
             <button data-jump="jump">★ Jump speed</button>
             <button data-jump="init" title="init() runs once">Set up</button>
             <button data-jump="update" title="update() runs 60 times a second">Update</button>
             <button data-jump="draw" title="draw() paints the screen">Draw</button>
           </nav>
+          <section id="first-game" hidden>
+            <div><small></small><strong></strong><p></p></div>
+            <div><button></button><button data-skip>Skip</button></div>
+          </section>
           <div class="code-wrap" id="code-editor"></div>
+          <section id="variables" aria-label="Live game variables" hidden>
+            <div><input type="search" placeholder="Find a variable…" aria-label="Find a variable">
+              <button data-pause>Run</button><button data-step title="Advance one frame">Step</button></div>
+            <div class="value-list"></div>
+          </section>
           <section id="line-guide" aria-label="Line guide"></section>
         </div>
         <div class="splitter" id="split-code" title="Drag to make the cheat sheet wider or narrower · double-click to reset"></div>
         <aside class="cheatsheet" id="reference" aria-label="Code reference">
           <div class="ref-tools">
+            <button class="pixel-btn" id="btn-vim" title="Toggle Vim keybindings in the code editor">VIM</button>
             <input type="search" placeholder="Find a function…" aria-label="Search code reference">
             <button type="button" aria-label="Close reference" title="Close reference">×</button>
           </div>

@@ -34,7 +34,17 @@ Then open <http://localhost:8080> in Chrome (or any modern browser). The server 
 
 Releases are built by GitHub Actions: pushing a tag like `v1.0.1` builds the Mac, Windows and Linux apps and attaches them to a release ([release.yml](.github/workflows/release.yml)). Every push to `main` updates the website ([pages.yml](.github/workflows/pages.yml)).
 
-Run the headless tests with `npm test`. They boot every tutorial cart and play it with thousands of frames of random button mashing, they check that PUBLISH builds a working game and that an exported web folder loads back into the same cart and picks up edits, and they test sound effects, save data, the debugger hooks, screen filters and cartridge PNGs. They also build a full Cogworks factory through every goal, check the friendly error hints against real crashes, and make sure every LEARN challenge fails with its starter code and passes with a correct answer.
+Run the headless tests with `npm test`. They boot every tutorial cart and play it with thousands of frames of random button mashing, they check that PUBLISH builds a working game and that an exported web folder loads back into the same cart and picks up edits, and they test sound effects, save data, the debugger hooks, screen filters and cartridge PNGs. They also check the friendly error hints against real crashes, and make sure every LEARN challenge fails with its starter code and passes with a correct answer.
+
+## Your first game
+
+Choose **Start guide** on your first visit, or **File → First game guide** any time. Catch the light opens as a separate game. Run it, hold the right arrow to collect the light, then change the speed and try again.
+
+- **Code → Variables** shows values from the running game, including simple properties like `player.x`. Search by name, pause or advance one frame with Step. To see a local value, call `watch("points", points)` inside its function.
+- **Explain block** describes common JavaScript instructions near your cursor. Highlight specific lines and choose **Explain selection** for a closer look. The guide reads the code locally.
+- **Code → Files** lets you add, rename or remove optional JavaScript files. All tabs run together in order, starting with `main.js`. Share variables and functions directly. No imports are needed. The editable backup keeps every tab together. Web folder export combines them into `game.js`.
+- **History → Restore working copy** opens a separate copy of the last version that ran for a second without an error. This checks startup only. The restore point lives alongside the game in this browser.
+- A reminder appears ten minutes after your first edit. You can snooze it for an hour. After requesting a backup, check your downloads. Further edits can trigger another reminder after a day.
 
 ## Learn by making games
 
@@ -52,7 +62,7 @@ Edits save automatically in **My Games** in this browser on this device. Choose 
 
 **FILE → More formats → Export as web folder** downloads your game as a `.zip` of separate files instead of one: `index.html` to play it, `game.js` with your code, the sprite sheets as PNG pictures, and the palettes, map, music (written like a tracker) and sound effects as small readable `.js` files, plus the console itself. Change any of them in another editor or paint program, reload `index.html`, and the game picks up the change. The data files are plain scripts, not JSON, because a page opened straight from disk may load scripts but not fetch other files. One catch: browsers won't let a page opened from disk read a picture's pixels, so there the sprites come from a text copy in `data/sprites.js`. The PNGs win as soon as the folder is served by a web server (itch.io, GitHub Pages, or `python3 -m http.server` in the folder). The folder's README.txt explains every file.
 
-**FILE → Share game** puts the whole cart inside a web link (compressed, usually 3 to 20 KB). Anyone who opens it can play your game and see how it's made, with nothing uploaded anywhere. Links open the [web version](https://gsalac7.github.io/Retromium/), so they work even when you made the game in the desktop app.
+**Copy play link** copies a snapshot that opens in a dedicated player. Your friend can tap to play and use the keyboard or touch controls. Progress in this player lasts for the visit. Use **File → Share game** to preview the page, send an editable link, or download a playable file if a messaging app cuts the link short. Both links contain the game code. Nothing is uploaded and later edits need a new link.
 
 **FILE → More formats → Save as cartridge picture** saves a PNG of a game cartridge, with your game's screen on the label. The whole cart is hidden inside the image in a private `rcRt` PNG chunk, as deflate-compressed JSON. Open it with FILE → Open backup, or drag it (or a `.json` cart) onto the page.
 

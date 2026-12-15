@@ -14,7 +14,7 @@ import { KIND_INFO } from './history.js';
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 /** history: the History. openTab(name): switch to an editor tab (to show a step you went back to). */
-export function showHistory({ history, openTab }) {
+export function showHistory({ history, openTab, restore }) {
   history.checkpoint();   // whatever you just did goes in the list too
 
   const row = (s, current) => {
@@ -32,6 +32,11 @@ export function showHistory({ history, openTab }) {
     html: `<h2>HISTORY</h2>
       <p>Every change you've made to this game, in every tab, newest first. <b>Click one</b> to go back to right after it.
       Nothing is lost: steps you go back over stay here (faded) so you can click forward again, until you change something new in that tab.</p>
+      <section class="working-copy">
+        <strong>Last working version</strong>
+        <p>${restore.available() ? 'Open a separate copy from the last successful run. Your current edits stay in My Games.' : 'Run this game for a second without errors to create a restore point.'}</p>
+        ${restore.available() ? '<button class="pixel-btn" data-restore>Restore working copy</button>' : ''}
+      </section>
       <div class="history-bar">
         <button class="pixel-btn small" data-undo title="Undo the newest change, whichever tab it was in">↶ UNDO</button>
         <button class="pixel-btn small" data-redo title="Bring back the change you undid last">↷ REDO</button>
@@ -61,6 +66,7 @@ export function showHistory({ history, openTab }) {
   const show = (step) => { if (step && follow.checked) openTab(KIND_INFO[step.kind].tab.toLowerCase()); };
 
   el.addEventListener('click', (e) => {
+    if (e.target.closest('[data-restore]')) { close(); restore.open(); return; }
     if (e.target.closest('[data-undo]')) { show(history.undo()); return; }
     if (e.target.closest('[data-redo]')) { show(history.redo()); return; }
     const r = e.target.closest('.history-row');

@@ -115,6 +115,7 @@ export function toJSON(cart) {
     version: CART_VERSION,
     name: cart.name,
     code: cart.code,
+    ...(cart.files ? { files: cart.files } : {}),
     sprites: digits(cart.sprites),
     flags: hex(cart.flags),
     spritePal: digits(cart.spritePal),
@@ -153,6 +154,7 @@ export function fromJSON(obj) {
   if (obj.version > CART_VERSION) throw new Error('This cart was made by a newer version of Retromium.');
   const cart = emptyCart(obj.name || 'untitled');
   cart.code = String(obj.code ?? '');
+  if (Array.isArray(obj.files)) cart.files = obj.files;
   cart.sprites = unpackDigits(obj.sprites || '', SPRITE_COUNT * 64);
   cart.flags = unpackHex(obj.flags || '', SPRITE_COUNT);
   cart.spritePal = unpackDigits(obj.spritePal || '', SPRITE_COUNT);

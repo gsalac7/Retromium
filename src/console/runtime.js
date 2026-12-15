@@ -62,10 +62,13 @@ function copyBanks(cart) {
 // save() / load() keep data between play sessions. In a browser that's
 // localStorage (one slot per cart name); anywhere else, plain memory.
 const memoryStore = new Map();
+function browserStorage() {
+  try { return globalThis.localStorage; } catch { return null; }
+}
 const storage = {
-  get: (k) => (globalThis.localStorage ? globalThis.localStorage.getItem(k) : memoryStore.get(k) ?? null),
-  set: (k, v) => (globalThis.localStorage ? globalThis.localStorage.setItem(k, v) : memoryStore.set(k, v)),
-  remove: (k) => (globalThis.localStorage ? globalThis.localStorage.removeItem(k) : memoryStore.delete(k)),
+  get: (k) => (browserStorage() ? browserStorage().getItem(k) : memoryStore.get(k) ?? null),
+  set: (k, v) => (browserStorage() ? browserStorage().setItem(k, v) : memoryStore.set(k, v)),
+  remove: (k) => (browserStorage() ? browserStorage().removeItem(k) : memoryStore.delete(k)),
 };
 
 export class Runtime {

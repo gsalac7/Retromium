@@ -1,0 +1,80 @@
+/* Beginner tools share the editor's theme and leave the code visible. */
+:is(#first-game,#file-tabs,#backup-reminder,#variables)[hidden] { display: none; }
+:is(#first-game,#file-tabs,#backup-reminder,#variables,.working-copy) {
+  font: 14px/1.45 system-ui,sans-serif; color: var(--ink);
+}
+:is(#first-game,#file-tabs,#backup-reminder,#variables) button {
+  background: var(--panel-2); border: 1px solid var(--edge); color: var(--ink);
+  border-radius: 5px; font: 600 13px/1.4 system-ui,sans-serif; padding: 6px 11px;
+  cursor: pointer; white-space: nowrap;
+}
+:is(#first-game,#backup-reminder) button:first-child, #backup-reminder button:first-of-type {
+  background: #91e49a; color: #112b21; border-color: transparent;
+}
+:is(#first-game,#file-tabs,#backup-reminder,#variables) button:hover { border-color: var(--accent); }
+#first-game, #backup-reminder {
+  flex: none; display: flex; align-items: center; gap: 12px; padding: 12px 16px;
+  background: var(--wash); border-bottom: 1px solid var(--edge);
+}
+#first-game { box-shadow: inset 4px 0 var(--accent); max-height: 33%; overflow: auto; }
+#first-game > div:first-child, #backup-reminder span { flex: 1; }
+#first-game small { font: 600 12px var(--caption); margin-right: 10px; color: var(--accent); }
+#first-game strong { font-size: 16px; }
+#first-game p { margin: 5px 0 0; }
+#first-game > div:last-child { display: flex; gap: 6px; }
+#first-game button[data-skip] { background: transparent; border-color: transparent; }
+#backup-reminder { padding-block: 6px; }
+#file-tabs { flex: none; display: flex; padding: 6px; gap: 5px; overflow: auto; background: var(--bg); }
+#file-tabs button[aria-pressed=true] { color: var(--accent); border-color: currentColor; background: var(--wash); }
+#variables { padding: 10px 14px; background: var(--panel); border-top: 1px solid var(--edge); max-height: 31%; display: flex; flex-direction: column; gap: 8px; }
+#variables > div:first-child { display: flex; gap: 7px; }
+#variables input, .share-game input[aria-label="Play link"] {
+  background: var(--bg); border: 1px solid var(--edge); border-radius: 5px; padding: 6px 10px;
+  font: 14px system-ui; min-width: 0; flex: 1; color: var(--ink);
+}
+#variables button:disabled { opacity: .55; }
+.value-list { overflow: auto; display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,210px),1fr)); gap: 5px; }
+.value-list > div { background: var(--bg); display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 4px; font: 13px var(--caption); overflow-wrap: anywhere; }
+.value-list b { margin-left: auto; color: var(--accent); }
+.value-list canvas { width: 54px; height: 19px; }
+.file-dialog .file-list { margin-block: 14px; max-height: 30vh; overflow: auto; }
+.file-list > div { display: flex; align-items: center; gap: 6px; padding: 6px 0; border-top: 1px solid var(--edge); flex-wrap: wrap; }
+.file-list button:first-child { color: var(--accent); margin-right: auto; font: 600 14px var(--caption); }
+.file-dialog form { padding: 14px; background: var(--bg); border-radius: 8px; margin-bottom: 12px; }
+.file-dialog label { display: block; font-weight: 600; margin-bottom: 6px; }
+.dialog.library.file-dialog { width: min(94vw,560px); }
+.walk-code code { display: block; font: 14px/1.5 var(--caption); background: var(--bg); padding: 9px 12px; border-radius: 5px; margin-block: 16px 6px; }
+.walk-code p { padding-left: 10px; }
+.share-game a { color: var(--accent); margin-left: 6px; }
+.share-game input[aria-label="Play link"] { width: 100%; margin-top: 6px; }
+.working-copy { padding: 12px; border: 1px solid var(--edge); border-radius: 6px; background: var(--wash); margin-bottom: 12px; text-align: left; }
+.working-copy strong { color: var(--accent); }
+.working-copy p { margin: 5px 0; line-height: 1.45; }
+.ref-tools #btn-vim { font: 600 12px var(--caption); padding: 5px 6px; }
+.source-bar { overflow: auto; }
+@container (max-width: 640px) {
+  #first-game { display: block; font-size: 13px; padding: 9px 12px; }
+  #first-game > div:last-child { margin-top: 8px; }
+  .source-bar span { display: none; }
+  :root .source-bar button { padding-inline: 6px; font-size: 12px; }
+  .source-bar { gap: 3px; justify-content: space-between; }
+}
+@container (max-width: 365px) {
+  :root .source-bar button { padding-inline: 4px; font-size: 11px; }
+}
+@media (max-width: 640px) {
+  #backup-reminder { flex-wrap: wrap; gap: 4px; font-size: 13px; }
+  #backup-reminder span { flex-basis: 100%; }
+}
+.device-area #variables { flex: none; width: 100%; max-height: 155px; border-radius: 7px; }
+.device-area #variables .value-list { grid-template-columns: repeat(2, minmax(0,1fr)); }
+#line-guide > div > button { margin-left: auto; font-size: 12px; color: var(--accent-2); }
+#first-game strong::before { content: '✦'; margin-right: 6px; color: var(--accent); }
+@media (max-height: 580px) {
+  .source:has(#variables:not([hidden])) #line-guide:not(.problem) { max-height: 18%; }
+  #first-game { max-height: 26%; }
+}
+:root .project-bar #quick-play-link { color: var(--accent-2); }
+@media (max-width: 1040px) {
+  #quick-play-link { display: none; }
+}

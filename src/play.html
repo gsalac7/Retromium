@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Play • Retromium</title>
+  <link rel="stylesheet" href="../fonts/fonts.css">
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; display: grid; height: 100dvh; grid-template-rows: auto 1fr auto; color: #eeeafc; background: #141121; font: 14px system-ui; }
+    header, footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 4vw; }
+    header { background: #211d32; border-bottom: 1px solid #423955; }
+    strong { color: #ffce60; font: bold 16px monospace; letter-spacing: .05em; }
+    a, button { background: #332b47; border: 1px solid #574d71; border-radius: 6px; color: inherit; text-decoration: none; padding: 8px 12px; font: 600 13px system-ui; cursor: pointer; }
+    button:hover, a:hover { color: #ffce60; }
+    iframe { border: none; width: 100%; height: 100%; min-height: 0; }
+    main { min-height: 0; display: grid; place-items: center; }
+    footer { color: #bcb4d1; font-size: 13px; }
+    @media (max-height: 500px) { header, footer { display: none; } }
+  </style>
+</head>
+<body>
+  <header><strong>RETROMIUM</strong><button onclick="location.reload()">↻ Restart</button></header>
+  <main role="status">Loading game…</main>
+  <footer>Progress lasts for this visit.<a href="../">Make a game ↗</a></footer>
+  <script type="module" src="play.js"></script>
+</body>
+</html>

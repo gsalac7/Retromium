@@ -12,6 +12,8 @@ import {
   basicSetup, indentWithTab, javascript, HighlightStyle, syntaxHighlighting, indentUnit, tags as t,
   vim, Vim,
 } from '../../vendor/codemirror.js';
+import { Files } from './files.js';
+import { locate } from '../code-files.js';
 import { CodeGuide } from './code-guide.js';
 import { codeHints } from './code-hints.js';
 
@@ -154,72 +156,49 @@ export class CodeEditor {
     this.store = store;
     this.vimCompartment = new Compartment();
     this.vimEnabled = vimOn();
-    this.loading = false;
 
     // :w saves, :run runs the cart (Vim command line)
     Vim.defineEx('write', 'w', () => onSave());
     Vim.defineEx('run', 'run', () => onRun());
 
-    this.view = new EditorView({
-      parent,
-      state: EditorState.create({
-        doc: store.cart.code,
-        extensions: [
-          this.vimCompartment.of(this.vimEnabled ? vim({ status: true }) : []), // must come before other keymaps
-          Prec.highest(keymap.of([
-            { key: 'Mod-Enter', run: () => { onRun(); return true; } },
-            { key: 'Mod-s', run: () => { onSave(); return true; }, preventDefault: true },
-          ])),
-          basicSetup,
-          EditorView.lineWrapping,
-          keymap.of([indentWithTab]),
-          indentUnit.of('  '),
-          EditorState.tabSize.of(2),
-          javascript(),
-          syntaxHighlighting(highlight),
-          theme,
-          errorLineField,
-          codeHints(),
-          EditorView.updateListener.of((u) => {
-            if (this.loading) return;
-            if (u.docChanged || u.selectionSet) this.guide?.update(u.docChanged);
-            if (!u.docChanged) return;
-            this.store.cart.code = u.state.doc.toString();
-            this.store.changed('code');
-          }),
-        ],
-      }),
+    this.makeState = doc => EditorState.create({
+      doc,
+      extensions: [
+        this.vimCompartment.of(this.vimEnabled ? vim({ status: true }) : []), // must come before other keymaps
+        Prec.highest(keymap.of([
+          { key: 'Mod-Enter', run: () => { onRun(); return true; } },
+          { key: 'Mod-s', run: () => { onSave(); return true; }, preventDefault: true },
+        ])),
+        basicSetup,
+        EditorView.lineWrapping,
+        keymap.of([indentWithTab]),
+        indentUnit.of('  '),
+        EditorState.tabSize.of(2),
+        javascript(),
+        syntaxHighlighting(highlight),
+        theme,
+        errorLineField,
+        codeHints(),
+        EditorView.updateListener.of((u) => {
+          if (u.docChanged || u.selectionSet) this.guide?.update(u.docChanged);
+          if (!u.docChanged) return;
+          this.files.update(u.state.doc.toString());
+        }),
+      ],
     });
-
+    this.view = new EditorView({ parent, state: this.makeState('') });
     this.guide = new CodeGuide(this, onRun);
+    this.files = new Files(this);
     store.on((kind, info) => {
-      if (kind === 'load') {
-        this.loading = true;
-        this.view.dispatch({
-          changes: { from: 0, to: this.view.state.doc.length, insert: store.cart.code },
-          selection: { anchor: 0 },
-          effects: setErrorLine.of(null),
-        });
-        this.loading = false;
-        this.guide.reset();
-      }
-      // HISTORY went back (or forward): show that code, with the cursor on the line that changed.
-      // It's one normal edit for the editor, so Ctrl+Z inside the code still works afterwards.
-      if (kind === 'restore' && info.kind === 'code' && store.cart.code !== this.view.state.doc.toString()) {
-        this.loading = true;
-        const doc = store.cart.code;
-        const lines = doc.split('\n');
-        const line = Math.min(info.focus.line ?? 1, lines.length);
-        const at = lines.slice(0, line - 1).reduce((n, l) => n + l.length + 1, 0);
-        this.view.dispatch({
-          changes: { from: 0, to: this.view.state.doc.length, insert: doc },
-          selection: { anchor: at },
-          scrollIntoView: true,
-        });
-        this.loading = false;
-        this.guide.reset();
-      }
+      if (kind === 'load') this.files.reset();
+      if (kind === 'restore' && info.kind === 'code') this.files.reset(info.focus.line);
     });
+  }
+
+  locateLine(line) {
+    const place = locate(this.files.list, line);
+    if (place.index !== this.files.active) this.files.open(place.index);
+    return place.line;
   }
 
   render() {
@@ -227,6 +206,7 @@ export class CodeEditor {
   }
 
   setVim(on) {
+    this.files.states.clear();
     this.vimEnabled = on;
     localStorage.setItem(VIM_KEY, on ? 'on' : 'off');
     this.view.dispatch({ effects: this.vimCompartment.reconfigure(on ? vim({ status: true }) : []) });

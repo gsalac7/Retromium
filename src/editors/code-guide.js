@@ -1,5 +1,6 @@
 import { javascriptLanguage, syntaxTree, EditorView } from '../../vendor/codemirror.js';
-import { landmarks, explainLine, diagnose } from '../help/line-guide.js';
+import { panel } from '../ui.js';
+import { landmarks, explainLine, diagnose, explainBlock } from '../help/line-guide.js';
 import { API_DOCS } from '../help/api-docs.js';
 import { explainError } from '../help/errors.js';
 
@@ -66,6 +67,17 @@ export class CodeGuide {
   }
 
   report({ message, line, hint }, live = false) {
+    const files = this.editor.files;
+    if (files.list.length > 1) {
+      const all = this.editor.store.cart.code;
+      const full = this.view.state.doc.constructor.of(all.split('\n'));
+      const tip = hint || explainError(message, all, Object.keys(API_DOCS).filter(name => !API_DOCS[name].kind));
+      const result = diagnose(javascriptLanguage.parser.parse(all), full, message, line, tip);
+      line = result.line ? this.editor.locateLine(result.line) : null;
+      // Keep the game's full vocabulary for spelling suggestions, but use
+      // local line numbers for bracket hints inside the selected file.
+      hint = tip?.includes('on line ') ? null : tip;
+    }
     const { doc } = this.view.state;
     const code = doc.toString();
     const tree = javascriptLanguage.parser.parse(code);
@@ -102,7 +114,9 @@ export class CodeGuide {
       explainLine(this.tree ?? syntaxTree(this.view.state), doc, pos, this.points);
     const label = issue ? (issue.live ? 'Using last working code' : 'Game stopped') :
       this.retry ? 'Edited · run to check' : 'Line ' + line;
-    const fingerprint = JSON.stringify([label, title, detail, values, issue]);
+    const range = selection.main;
+    const selected = !range.empty;
+    const fingerprint = JSON.stringify([selected, label, title, detail, values, issue]);
     if (fingerprint === this.last) return;
     this.last = fingerprint;
     this.panel.classList.toggle('problem', !!issue);
@@ -120,6 +134,36 @@ export class CodeGuide {
     if (issue) heading.setAttribute('role', 'alert');
     add(this.panel, 'p', detail);
     if (values) add(this.panel, 'code', values);
+    if (!issue && doc.length) {
+      const explain = add(heading, 'button', selected ? 'Explain selection' : 'Explain block');
+      explain.onclick = () => {
+        const { doc, selection } = this.view.state;
+        const tree = this.tree ?? javascriptLanguage.parser.parse(doc.toString());
+        let range = selection.main;
+        if (range.empty) {
+          // A click in a function explains the whole function. At the top of a
+          // file use a small group of nearby instructions.
+          const line = doc.lineAt(range.head);
+          let node = tree.resolveInner(range.head, 1);
+          while (node && node.name !== 'FunctionDeclaration') node = node.parent;
+          range = node ?? { from: line.from, to: doc.line(Math.min(line.number + 11, doc.lines)).to };
+        }
+        const block = explainBlock(tree, doc, range);
+        const { el } = panel({ className: 'library walk-code',
+          html: '<header><h2>Lines ' + block.first + '–' + block.last + '</h2><button data-close>Close</button></header>' });
+        el.querySelector('button').focus();
+        add(el, 'p', 'Select lines in Code to focus on a smaller section. This guide explains common instructions in the order they appear.');
+        let line;
+        for (const step of block.steps) {
+          if (line !== step.line) {
+            line = step.line;
+            add(el, 'code', line + '  ' + doc.line(line).text.trim());
+          }
+          add(el, 'p', step.text);
+        }
+        if (!block.steps.length) add(el, 'p', 'No familiar instructions here. Try selecting a complete function including its opening and closing braces.');
+      };
+    }
     if (issue || this.retry) {
       const actions = add(this.panel, 'footer');
       if (issue?.line) add(actions, 'button', 'Go to line ' + issue.line).onclick = () => this.jumpToError();
@@ -130,6 +174,7 @@ export class CodeGuide {
           this.view.focus();
         };
       }
+      if (this.editor.restore?.available()) add(actions, 'button', 'Restore working copy').onclick = this.editor.restore.open;
       add(actions, 'button', '▶ Run again').onclick = this.run;
       if (issue) {
         const more = add(this.panel, 'details');

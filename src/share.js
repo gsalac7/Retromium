@@ -57,3 +57,9 @@ export async function shareLink(cart, loc = globalThis.location) {
 export function linkedCartText(loc = globalThis.location) {
   return loc?.hash?.startsWith(PREFIX) ? loc.hash.slice(PREFIX.length) : null;
 }
+
+/** Open the same snapshot in the dedicated player. Older #cart links remain editable. */
+export function playLink(editorLink) {
+  const url = new URL(editorLink);
+  return new URL('src/play.html' + url.hash, url).href;
+}

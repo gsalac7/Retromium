@@ -51,7 +51,7 @@ export async function fetchEngineSources() {
 export const scriptSafe = (s) => s.replace(/<\/script/gi, '<\\/script').replace(/<!--/g, '<\\!--');
 export const htmlSafe = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
-export function playerHtml(cart, engineSource) {
+export function playerHtml(cart, engineSource, shared = false) {
   const data = {
     name: cart.name,
     code: cart.code,
@@ -89,7 +89,7 @@ const loadCart = async () => ({
 });
 ${PLAYER_SCRIPT}
 })();
-</script>`);
+</script>`, shared);
 }
 
 /**
@@ -98,13 +98,14 @@ ${PLAYER_SCRIPT}
  * Gfx, Input, Sound, Runtime and loadCart() (an async function returning the
  * cart), then include PLAYER_SCRIPT. Shared by PUBLISH and the web folder export.
  */
-export function playerPage(name, scripts) {
+export function playerPage(name, scripts, shared = false) {
   const title = htmlSafe(name.toUpperCase());
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+${shared ? `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">` : ''}
 <title>${title}</title>
 <style>
   html, body { margin: 0; height: 100%; background: #0d0b14; overflow: hidden; }
@@ -119,13 +120,30 @@ export function playerPage(name, scripts) {
   #start b { color: #f7c23a; font-size: 28px; }
   #start .note { color: #f7c23a; max-width: 34em; }
   #start .note:empty { display: none; }
+  #start { z-index: 1; padding: 16px; overflow-wrap: anywhere; }
+  #pad { display: none; }
+  @media (pointer: coarse), (max-width: 620px) {
+    body:has(#pad) { padding-bottom: 150px; box-sizing: border-box; }
+    #pad { position: fixed; bottom: 8px; width: min(94%, 480px); height: 132px; display: grid;
+      grid-template-columns: repeat(3, 44px) 1fr auto auto; grid-template-rows: repeat(3, 44px); gap: 2px; }
+    #pad button { border: none; background: #382f4c; border-radius: 10px; color: #fff; touch-action: none; user-select: none; font-weight: bold; }
+    #pad button:active { background: #74638e; }
+    #pad button:nth-child(5), #pad button:nth-child(6) { width: 48px; border-radius: 50%; background: #ab325c; }
+    #pad button:nth-child(n+7) { align-self: end; padding: 7px; font-size: 11px; }
+  }
 </style>
 </head>
 <body>
 <canvas id="screen"></canvas>
+${shared ? `<div id="pad">
+  <button data-key="left" style="grid-area:2/1">◀</button><button data-key="right" style="grid-area:2/3">▶</button>
+  <button data-key="up" style="grid-area:1/2">▲</button><button data-key="down" style="grid-area:3/2">▼</button>
+  <button data-key="b" style="grid-area:2/5">B</button><button data-key="a" style="grid-area:1/6">A</button>
+  <button data-key="select" style="grid-area:3/5">Select</button><button data-key="start" style="grid-area:3/6">Start</button>
+</div>` : ''}
 <div id="start">
   <b>${title}</b>
-  <span>CLICK OR PRESS ANY KEY TO START</span>
+  <span>${shared ? 'Tap to play' : 'CLICK OR PRESS ANY KEY TO START'}</span>
   <small>ARROWS MOVE · Z = A · X = B · ENTER = START · SHIFT = SELECT<br>F = FULLSCREEN · GAMEPADS WORK TOO<br>MADE WITH RETROMIUM</small>
   <small class="note"></small>
 </div>
@@ -142,6 +160,15 @@ const canvas = document.getElementById('screen');
 const gfx = new Gfx(canvas);
 const input = new Input();
 input.attach(window);
+const pad = document.getElementById('pad');
+if (pad) for (const button of pad.querySelectorAll('button')) {
+  button.onpointerdown = e => {
+    e.preventDefault();
+    button.setPointerCapture(e.pointerId);
+    input.press(button.dataset.key);
+  };
+  button.onlostpointercapture = () => input.release(button.dataset.key);
+}
 const sound = new Sound();
 const runtime = new Runtime({
   gfx, input, sound,
@@ -152,7 +179,7 @@ const runtime = new Runtime({
 
 // Scale the screen by the biggest whole number that fits: crisp pixels.
 function fit() {
-  const s = Math.max(1, Math.floor(Math.min(innerWidth / ${SCREEN_W}, innerHeight / ${SCREEN_H})));
+  const s = Math.max(1, Math.floor(Math.min(innerWidth / ${SCREEN_W}, (innerHeight - (pad?.offsetHeight ? 150 : 0)) / ${SCREEN_H})));
   canvas.style.width = (${SCREEN_W} * s) + 'px';
   canvas.style.height = (${SCREEN_H} * s) + 'px';
 }

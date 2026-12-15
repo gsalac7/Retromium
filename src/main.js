@@ -2,6 +2,9 @@
 //  main.js: wires the console hardware and the editors into the page
 // =====================================================================
 
+import { setupInspector } from './editors/inspect.js';
+import { firstGame } from './first-game.js';
+import { backupReminder } from './backup-reminder.js';
 import { setupWorkspace } from './workspace.js';
 import { Gfx } from './console/gfx.js';
 import { Input, isEditable } from './console/input.js';
@@ -20,13 +23,13 @@ import { MusicEditor } from './editors/music-editor.js';
 import { SfxEditor } from './editors/sfx-editor.js';
 import { publishCart } from './publish.js';
 import { exportFolder } from './folder-export.js';
-import { dialog, toast, insertCartAnimation } from './ui.js';
+import { dialog, copyText, toast, insertCartAnimation } from './ui.js';
 import { cartToPng, extractCart } from './cart-png.js';
 import { Achievements, ACHIEVEMENTS } from './achievements.js';
 import { ALL_CHALLENGES } from './tutorials/challenges.js';
 import { SECTIONS } from './tutorials/index.js';
 import { loadProgress } from './editors/learn.js';
-import { shareLink, linkedCartText, decodeCart } from './share.js';
+import { playLink, shareLink, linkedCartText, decodeCart } from './share.js';
 import { PixelSurface, paintSprite } from './editors/shared.js';
 import { loadSettings, saveSettings, applySettings, settingsForm } from './settings.js';
 import { Shelf, newShelfId } from './shelf.js';
@@ -73,6 +76,10 @@ let shelfId = shelf.currentId ?? newShelfId();
 let onShelf = firstShelfVisit && !!savedCart;   // work from before the shelf existed is the player's own
 let shelfThumb = null;                          // the picture on its shelf card
 let shelfTimer;
+let working = null;
+let runNumber = 0;
+const reminders = backupReminder(() => fileActions.save());
+reminders.open(shelfId);
 shelf.currentId = shelfId;
 let saveVersion = 0;
 let saveState = 'checking';
@@ -92,6 +99,7 @@ const shelfReady = shelf.get(shelfId).then((game) => {
     if (!savedCart || JSON.stringify(toJSON(savedCart)) !== JSON.stringify(game.cart)) {
       shelfId = newShelfId();
       shelf.currentId = shelfId;
+      reminders.open(shelfId);
       if (savedCart) {
         onShelf = true;
         toast('Two versions found. Keeping this one separately in My Games.');
@@ -102,6 +110,7 @@ const shelfReady = shelf.get(shelfId).then((game) => {
     }
     onShelf = true;
     shelfThumb = game.thumb;
+    working = game.working ?? null;
     markSave('saved');
   } else if (onShelf) return saveToShelf();
   else markSave('starter');
@@ -116,7 +125,7 @@ async function saveToShelf() {
   try {
     if (shelf.memory) throw new Error('Browser storage unavailable');
     if (runtime.running && !runningExample) shelfThumb = pictureUrl($('#screen'));
-    await shelf.put({ id, name: store.cart.name, cart: toJSON(store.cart), thumb: shelfThumb ?? pictureUrl(labelPicture()), updated: Date.now() });
+    await shelf.put({ id, working, name: store.cart.name, cart: toJSON(store.cart), thumb: shelfThumb ?? pictureUrl(labelPicture()), updated: Date.now() });
     if (version === saveVersion) markSave('saved');
     if (!awards.has('five-carts') && awards.remember('saved-games', id) >= 5) awards.unlock('five-carts');
   } catch (err) {
@@ -183,7 +192,7 @@ async function openShelf() {
     current: { id: shelfId, name: store.cart.name, thumb: shelfThumb ?? pictureUrl(labelPicture()), cart: toJSON(store.cart) },
     onKeep: async () => { await keepGame(); openShelf(); },
     onImport: () => fileActions.open(),
-    onBackup: (game) => backup(game.cart, game.name),
+    onBackup: (game) => backup(game.cart, game.name, game.id),
     onShare: (game) => shareGame(fromJSON(game.cart)),
     onNew: () => fileActions.new(),
     // every game in LEARN that has a cart, grouped like LEARN's sections
@@ -193,13 +202,13 @@ async function openShelf() {
       const cart = fromJSON(game.cart);
       cart.name = game.name;
       // a COPY has no id yet: it becomes a new game on the shelf
-      if (await loadCart(cart, game.id ? { id: game.id, thumb: game.thumb } : { keep: true, thumb: game.thumb }) === false) return;
+      if (await loadCart(cart, game.id ? { id: game.id, thumb: game.thumb, checkpoint: game.working } : { keep: true, thumb: game.thumb }) === false) return;
       log(`opened "${cart.name}" from MY GAMES`, 'dim');
     },
   });
 }
 $('#btn-shelf').addEventListener('click', openShelf);
-$('#btn-history').addEventListener('click', () => showHistory({ history: store.history, openTab: (name) => showTab(name) }));
+$('#btn-history').addEventListener('click', () => showHistory({ history: store.history, restore: codeEditor.restore, openTab: (name) => showTab(name) }));
 
 // ---------- the editors ----------
 const codeEditor = new CodeEditor(store, {
@@ -207,6 +216,18 @@ const codeEditor = new CodeEditor(store, {
   onRun: () => run(),
   onSave: keepGame,
 });
+codeEditor.restore = {
+  available: () => !!working,
+  async open() {
+    if (!working) return;
+    const cart = fromJSON(working);
+    cart.name = cart.name.slice(0, 15) + ' restored';
+    if (await loadCart(cart, { keep: true })) {
+      showTab('code');
+      toast('Opened the last working version as a separate copy.');
+    }
+  },
+};
 const spriteEditor = new SpriteEditor(store, {
   sample: $('#spr-sample'), call: $('#spr-call'), tip: $('#spr-tip'), paletteTip: $('#palette-tip'),
   edit: $('#spr-canvas'), sheet: $('#sheet-canvas'), num: $('#spr-num'), colors: $('#spr-colors'),
@@ -276,7 +297,7 @@ function log(text, kind = 'info', line = null) {
   if (line) {
     row.classList.add('link');
     row.title = 'Jump to this line';
-    row.addEventListener('click', () => { showTab('code'); codeEditor.gotoLine(line); });
+    row.addEventListener('click', () => { showTab('code'); codeEditor.gotoLine(codeEditor.locateLine(line)); });
   }
   logEl.append(row);
   while (logEl.children.length > 200) logEl.firstChild.remove();
@@ -326,7 +347,7 @@ function setGameFocus(on) {
   document.body.classList.toggle('game-focus', on);
 }
 document.addEventListener('pointerdown', (e) => {
-  if (!e.target.closest('.dialog-backdrop')) setGameFocus(!!e.target.closest('.device-area'));
+  if (!e.target.closest('.dialog-backdrop')) setGameFocus(!!e.target.closest('.device-area, #inspect-toggle, #variables button'));
 }, true);
 document.body.classList.add('game-focus');
 
@@ -416,6 +437,9 @@ function run(cart = store.cart, example = null) {
   bootScreen.stop();
   document.activeElement?.blur?.(); // so arrow keys go to the game, not the editor
   if (example) log(`▶ running the ${example} (your game is unchanged)`, 'dim');
+  const attempt = ++runNumber;
+  const id = shelfId;
+  const snapshot = example ? null : structuredClone(toJSON(cart));
   const booted = runtime.boot(cart);
   if (booted && !example) log(`▶ running "${cart.name}"`, 'dim');
   if (example) { awards.unlock('first-example'); return; }
@@ -424,7 +448,11 @@ function run(cart = store.cart, example = null) {
   // a second later: is it still running? Then award what this run earned (fixing a crash, watch(), save())
   const wasCrashed = crashed;
   setTimeout(() => {
-    if (!runtime.running || runningExample) return;
+    if (!runtime.running || runningExample || attempt !== runNumber || id !== shelfId) return;
+    if (runtime.code === snapshot.code && runtime.frame > 0) {
+      working = snapshot;
+      intro.played();
+    }
     if (checking && !crashed && runtime.code === store.cart.code) toast('Your game is running again.');
     if (wasCrashed && !crashed) awards.unlock('bug-fixed');
     if (runtime.watches.size) awards.unlock('used-watch');
@@ -506,6 +534,7 @@ function renderDebug() {
 }
 const escapeHtml = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 setInterval(renderDebug, 200);
+setupInspector(runtime, () => run(), setPaused, stepFrame);
 
 // ---------- screen inspector ----------
 // Hover over the screen to see which pixel, color and map tile is under the mouse.
@@ -564,7 +593,7 @@ nameInput.addEventListener('input', () => {
 
 // Swap in a new cart, with the cartridge sliding into the handheld.
 // keep: put it in MY GAMES straight away. id: it's already there (opened from MY GAMES).
-async function loadCart(cart, { id = null, keep = false, thumb = null } = {}) {
+async function loadCart(cart, { id = null, keep = false, thumb = null, checkpoint = null } = {}) {
   await flushShelf();
   if (onShelf && saveState === 'error' && !await dialog({
     title: 'UNSAVED CHANGES', body: 'This game could not be saved. Cancel and use File → Download backup to keep it. Switching now can lose your edits.',
@@ -580,6 +609,8 @@ async function loadCart(cart, { id = null, keep = false, thumb = null } = {}) {
     shelf.currentId = shelfId;
     onShelf = !!id || keep;
     shelfThumb = thumb;
+    working = checkpoint;
+    reminders.open(shelfId);
     store.replace(cart);
     markSave(id ? 'saved' : keep ? 'pending' : 'starter');
     const screen = $('#screen');
@@ -596,7 +627,7 @@ store.on((kind) => {
   const firsts = { sprites: 'first-sprite', map: 'first-map', sfx: 'first-sfx', music: 'first-song' };
   if (firsts[kind]) awards.unlock(firsts[kind]);
   if (kind === 'code') codeEdited = true;
-  if (kind !== 'load') { onShelf = true; queueShelfSave(); }   // changed it: it's yours now
+  if (kind !== 'load' && kind !== 'bank' && kind !== 'restore') { reminders.change(); onShelf = true; queueShelfSave(); }   // changed it: it's yours now
   if (kind !== 'load') return;
   nameInput.value = store.cart.name;
   editors[activeTab].render();
@@ -649,10 +680,26 @@ const fileActions = {
     if (await loadCart(pick.cart, { keep: true, thumb: pick.thumb }) === false) return;
     log(`started "${pick.cart.name}" from the ${pick.title} template. Press RUN to play it, then change the numbers at the top of the CODE tab.`, 'dim');
   },
+  guide() { intro.start(); },
   shelf() { openShelf(); },
   open() { $('#file-input').click(); },
   keep: keepGame,
   save() { backup(toJSON(store.cart), store.cart.name); },
+  async playLink() {
+    const cart = fromJSON(toJSON(store.cart));
+    try {
+      const text = shareLink(cart).then(playLink);
+      if (globalThis.ClipboardItem && navigator.clipboard?.write) {
+        const data = text.then(url => new Blob([url], { type: 'text/plain' }));
+        await navigator.clipboard.write([new ClipboardItem({ 'text/plain': data })]);
+      } else if (!await copyText(await text)) {
+        shareGame(cart);
+        return;
+      }
+      awards.unlock('shared');
+      toast('Play link copied. Paste it into a message to share this version.');
+    } catch { shareGame(cart); }
+  },
   share() { shareGame(fromJSON(toJSON(store.cart))); },
   // The game as a folder of files to keep working on outside Retromium (see folder-export.js).
   async webFolder() {
@@ -668,6 +715,7 @@ const fileActions = {
     try {
       await document.fonts?.ready;
       const png = await cartToPng(store.cart, labelPicture());
+      reminders.downloaded(shelfId);
       download(new Blob([png], { type: 'image/png' }), '.rcart.png');
       awards.unlock('saved-cart');
       log('saved a cartridge picture. The whole game is hidden inside it: open it with FILE → Open backup.', 'dim');
@@ -678,7 +726,10 @@ const fileActions = {
 };
 
 
-function backup(data, name) {
+$('#quick-play-link').onclick = fileActions.playLink;
+
+function backup(data, name, id = shelfId) {
+  reminders.downloaded(id);
   download(new Blob([JSON.stringify(data)], { type: 'application/json' }), '.rcart.json', name);
   awards.unlock('saved-cart');
   toast('Check your downloads for the .rcart.json file. Use File → Open backup to edit it again.');
@@ -899,6 +950,11 @@ window.addEventListener('pagehide', () => { if (shelfTimer) { store.saveNow(); s
     get: () => list.offsetWidth, set: (w) => { list.style.width = `${w}px`; }, reset: () => { list.style.width = ''; },
   });
 }
+
+const intro = firstGame({
+  editor: codeEditor, load: loadCart, run: () => run(), backup: fileActions.save,
+  fresh: firstShelfVisit && !savedCart, store, edit: () => showTab('code'),
+});
 
 // ---------- power on ----------
 showTab(location.hash === '#learn' ? 'learn' : 'code');

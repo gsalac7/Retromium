@@ -80,7 +80,9 @@ export class Input {
   update() {
     this.prev = this.cur;
     const now = new Set([...this.keys, ...this.virtual]);
-    const pads = typeof navigator !== 'undefined' && navigator.getGamepads ? navigator.getGamepads() : [];
+    let pads = [];
+    try { pads = globalThis.navigator?.getGamepads?.() ?? []; }
+    catch { /* Embedded players can have gamepads disabled. */ }
     // the first gamepad is player 1, the second is player 2
     [...pads].filter(Boolean).slice(0, 2).forEach((pad, n) => {
       const add = (name) => { now.add(n === 0 ? name : `2:${name}`); if (n === 0) this.device = 'pad'; };

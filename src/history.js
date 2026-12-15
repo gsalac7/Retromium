@@ -23,7 +23,7 @@ import { emptySheet, sheetInUse } from './cart.js';
 
 /** The parts of the cart that each kind of change touches. */
 export const PARTS = {
-  code: ['code'],
+  code: ['code', 'files'],
   sprites: ['sprites', 'flags', 'spritePal', 'palettes', 'banks'],   // banks: sheets 1-7
   map: ['map', 'mapTop'],
   sfx: ['sfx'],
@@ -100,6 +100,8 @@ function listNumbers(nums, noun) {
 /** Name a step in words, and say where it happened (so going back can show it). */
 export function describe(kind, before, after) {
   if (kind === 'code') {
+    const names = state => (state.files ?? []).map(f => f.name).join(', ');
+    if (names(before) !== names(after)) return { label: 'Changed code files', focus: { line: 1 } };
     const a = String(before.code ?? '').split('\n'), b = String(after.code ?? '').split('\n');
     let top = 0;
     while (top < a.length && top < b.length && a[top] === b[top]) top++;

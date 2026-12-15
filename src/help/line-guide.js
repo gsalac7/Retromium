@@ -53,7 +53,7 @@ export function explainLine(tree, doc, pos, points) {
     const value = doc.sliceString(points.jump.anchor, points.jump.head);
     return ['Jump strength', `JUMP stores the starting speed of a jump. ${value === '3.8' ? 'Change 3.8 to 4.5' : 'Try 3.8 for the original jump'}, press Run, then Z to compare. A bigger number sends the hero higher.`];
   }
-  if (first === 0 && points.jump) return ['Try a higher jump', 'Choose ★ Jump speed above, type 4.5, then press Run and use Z to jump. Click a line to explore what it does.'];
+  if (first === 0 && points.jump) return ['Read the code', 'Click a line to see what it does. Select several lines to explain them together, or choose ★ Jump speed to try an edit.'];
   if (first === 0 && text.startsWith('//')) return ['Read the code', 'Lines starting with // are notes. Click an instruction to explore what it does, or choose Run to try the game.'];
   if (text === '}') return ['End of a block', 'This closes the instructions that began at the matching { above. Click next to the brace to see its partner.'];
   for (const at of [Math.max(first, pos), first]) {
@@ -122,4 +122,48 @@ export function diagnose(tree, doc, message, line, hint) {
     tip: hint || 'Look at the last change you made. Try undoing it and running again to narrow down the problem.',
     fix: suggested && matches.length === 1 ? { ...matches[0], insert: suggested } : null,
   };
+}
+
+// Walk selected statements in source order. Keep the line references next to
+// the explanation so a reader can connect each step with the actual code.
+export function explainBlock(tree, doc, range) {
+  const first = doc.lineAt(range.from).number;
+  const last = doc.lineAt(Math.max(range.from, range.to - 1)).number;
+  const steps = [];
+  tree.iterate({ from: range.from, to: range.to, enter(node) {
+    if (node.to <= range.from || node.from >= range.to || node.from < range.from) return;
+    const source = doc.sliceString(node.from, node.to);
+    const line = doc.lineAt(node.from).number;
+    const add = text => steps.push({ line, text });
+    if (node.name === 'FunctionDeclaration') {
+      const id = node.node.getChild('VariableDefinition');
+      if (!id) return;
+      const name = doc.sliceString(id.from, id.to);
+      add(Object.hasOwn(stages, name) ? name + '() • ' + stages[name][1] : `Define ${name}(). Its instructions run when you call it.`);
+    } else if (node.name === 'VariableDeclaration') {
+      add(`Remember ${source.replace(/^(let|const|var)\s+/, '').replace(/;$/, '').replace(/ = /g, ' with the starting value ')}.`);
+    } else if (node.name === 'IfStatement' || node.name === 'WhileStatement') {
+      const test = node.node.getChild('ParenthesizedExpression');
+      if (test) add(`${node.name === 'IfStatement' ? 'Run the next block if' : 'Repeat while'} ${doc.sliceString(test.from + 1, test.to - 1)} is true.`);
+    } else if (node.name === 'else') add('If the test failed, take this path instead.');
+    else if (/^For.*Statement$/.test(node.name)) add('Repeat the next block using the loop rules inside the parentheses.');
+    else if (node.name === 'AssignmentExpression') {
+      const lhs = node.node.firstChild, op = lhs?.nextSibling;
+      if (op) {
+        const dest = doc.sliceString(lhs.from, lhs.to);
+        const rhs = doc.sliceString(op.to, node.to).trim();
+        const symbol = doc.sliceString(op.from, op.to);
+        add(symbol === '+=' ? `Add ${rhs} to ${dest}.` : symbol === '-=' ? `Subtract ${rhs} from ${dest}.` :
+          symbol === '=' ? `Set ${dest} to ${rhs}.` : `Update ${dest} using ${symbol} and ${rhs}.`);
+      }
+    } else if (node.name === 'CallExpression') {
+      const help = explainCall(node.node, doc);
+      const button = /^btn(p?)\(["'](left|right|up|down|a|b|start|select)["']\)$/.exec(source);
+      if (button) add(`Check if ${button[2]} is ${button[1] ? 'newly pressed' : 'held down'}.`);
+      else add(help ? help.filter(Boolean).join('  ') : `Call ${source.split('(')[0]} with the values inside the parentheses.`);
+    } else if (node.name === 'ReturnStatement') add(`Leave the function. ${source.length > 7 ? 'Send back ' + source.slice(6).trim() : ''}`);
+    else if (node.name === 'PostfixExpression') add(`Change ${source.slice(0, -2)} by ${source.endsWith('++') ? '+1' : '−1'}.`);
+    else if (node.type.isError) add('This part looks unfinished. Check the punctuation, then press Run.');
+  } });
+  return { first, last, steps };
 }
